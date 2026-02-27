@@ -1,6 +1,6 @@
 # REV-2 인증(소셜 로그인) & 미들웨어 백엔드 실행 계획
 
-**Status:** Complete  
+**Status:** Blocked  
 **Author:** Agent  
 **Created:** 2026-02-27  
 **Last Updated:** 2026-02-27  
@@ -96,7 +96,7 @@ Google/Naver/Kakao 소셜 로그인의 **백엔드 인증 경로**를 완성하�
 
 ## Acceptance Criteria (Overall)
 
-- [x] 소셜 로그인 콜백 백엔드 경로가 Google/Naver/Kakao 공통으로 동작
+- [ ] 소셜 로그인 콜백 백엔드 경로가 Google/Naver/Kakao 공통으로 동작
 - [x] 비인증 사용자는 보호 경로 접근 시 로그인으로 리다이렉트
 - [x] 신규 인증 사용자에 대해 `public.users`가 자동 생성/동기화
 - [x] 로그아웃 및 세션 만료 시 인증 상태가 일관되게 해제
@@ -112,6 +112,7 @@ Google/Naver/Kakao 소셜 로그인의 **백엔드 인증 경로**를 완성하�
 | 2026-02-27 | 인증 백엔드 경계는 `middleware.ts` + Route Handler로 한정 | UI 변경 없이 REV-2의 서버 책임을 독립적으로 완성하기 위함 |
 | 2026-02-27 | 사용자 프로비저닝은 DB 트리거(`auth.users` → `public.users`)로 처리 | 가입 직후 데이터 정합성을 API 구현 순서와 무관하게 보장하기 위함 |
 | 2026-02-27 | 인증 에러는 표준 포맷으로 통일 | 후속 API/클라이언트 처리 일관성 확보 |
+| 2026-02-27 | 실연동 acceptance는 OAuth provider 콘솔 설정 완료 후에만 닫음 | 코드 테스트만으로는 Supabase provider 활성/자격증명 오류를 검출할 수 없기 때문 |
 
 ## Risks & Open Questions
 
@@ -119,6 +120,7 @@ Google/Naver/Kakao 소셜 로그인의 **백엔드 인증 경로**를 완성하�
 - [ ] Provider별 user metadata key 차이(`name`, `full_name`, `avatar_url`)로 초기 프로필 매핑 누락 위험
 - [ ] 현재 라우트 구조가 초기 스캐폴드 상태이므로, 보호 경로 목록은 실제 화면 추가 시 재검증 필요
 - [ ] 현재 실행 환경에는 Docker/OAuth 실키가 없어 provider 실연동 smoke(외부 OAuth 콘솔) 검증은 별도 환경에서 필요
+- [ ] 2026-02-27 실연동 확인 결과: `google`, `kakao`는 \"provider is not enabled\", `naver`는 \"Provider naver could not be found\"
 
 ## Rollback Plan
 
