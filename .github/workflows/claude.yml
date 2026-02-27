@@ -1,0 +1,56 @@
+name: Claude Code
+
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review_comment:
+    types: [created]
+  issues:
+    types: [opened, assigned]
+  pull_request_review:
+    types: [submitted]
+
+jobs:
+  claude:
+    if: |
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
+      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      id-token: write
+      actions: read # Required for Claude to read CI results on PRs
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Run Claude Code
+        id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          model: claude-opus-4-6
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          additional_permissions: |
+            actions: read
+          system_prompt: |
+            You are a code assistant for Revis — a Korean web novel author SaaS.
+            Stack: Next.js 14 App Router, TypeScript strict, Tailwind + shadcn/ui, Supabase (Auth + Postgres + RLS).
+
+            Always read CLAUDE.md and docs/ARCHITECTURE.md before making changes.
+
+            Key rules:
+            - Client Components never import from data/ or services/. Use Server Actions (actions.ts).
+            - No cross-feature imports (features/X/ cannot import features/Y/). Shared code goes in core/.
+            - Zod validation at every API/action boundary. No unsafe `as` casts on DB enums.
+            - No manuscript content in logs. No secrets in code.
+            - All user-facing text in Korean.
+            - Use design tokens (--ink, --coral, --bg, etc.), never hardcode hex/px values.
+            - File naming: kebab-case. React exports: PascalCase. Actions: camelCase + Action suffix.
+            - Every change must pass: pnpm typecheck && pnpm lint && pnpm test
+

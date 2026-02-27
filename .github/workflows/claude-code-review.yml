@@ -1,0 +1,76 @@
+name: Claude Code Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, ready_for_review, reopened]
+    # Optional: Only run on specific file changes
+    # paths:
+    #   - "src/**/*.ts"
+    #   - "src/**/*.tsx"
+    #   - "src/**/*.js"
+    #   - "src/**/*.jsx"
+
+jobs:
+  claude-review:
+    # Optional: Filter by PR author
+    # if: |
+    #   github.event.pull_request.user.login == 'external-contributor' ||
+    #   github.event.pull_request.user.login == 'new-developer' ||
+    #   github.event.pull_request.author_association == 'FIRST_TIME_CONTRIBUTOR'
+
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: read
+      id-token: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Run Claude Code Review
+        id: claude-review
+        uses: anthropics/claude-code-action@v1
+        with:
+          model: claude-opus-4-6
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          plugin_marketplaces: 'https://github.com/anthropics/claude-code.git'
+          plugins: 'code-review@claude-code-plugins'
+          prompt: |
+            /code-review:code-review ${{ github.repository }}/pull/${{ github.event.pull_request.number }}
+
+            ## Project Context — Revis
+
+            Revis is a Korean web novel author SaaS (Next.js 14 App Router, TypeScript strict, Tailwind + shadcn/ui, Supabase).
+            Read CLAUDE.md and docs/ARCHITECTURE.md for full rules. Key review criteria:
+
+            ### Architecture (Critical)
+            - **Layer violations**: Client Components must NEVER import from `data/` or `services/`. They go through Server Actions (`actions.ts`) or API routes.
+            - **Cross-feature imports**: `features/X/` must never import from `features/Y/`. Shared code belongs in `core/`.
+            - **Import order**: Types ← Data ← Services ← UI. No layer skipping.
+
+            ### Validation & Safety (Critical)
+            - Zod schemas at every API/action boundary. No raw `as` casts on DB enums.
+            - No manuscript content in logs (truncate to 50 chars max).
+            - No secrets or `NEXT_PUBLIC_` env vars beyond Supabase URL and anon key.
+            - Empty `catch {}` blocks are not acceptable.
+
+            ### Code Style
+            - Files: kebab-case. React exports: PascalCase. Server Actions: camelCase + `Action` suffix.
+            - Banned standalone identifiers: `data`, `result`, `response`, `item`, `info`, `handler`, `manager`, `helper`, `utils`, `misc`, `temp`, `stuff`.
+            - File ≤1200 lines, function ≤100 lines, params ≤6.
+            - No commented-out code, no unused imports.
+            - Comments explain **why**, not **what**.
+
+            ### Design Tokens
+            - Never hardcode hex colors or pixel values. Use CSS custom properties (`--ink`, `--coral`, `--bg`, etc.) and spacing tokens.
+            - `--coral` (#F0625E) is accent-only — max 3 uses per screen.
+
+            ### Korean-First
+            - All user-facing text must be in Korean.
+
+            Severity guide: architecture/security violations → request changes. Style nits → comment only.
+
