@@ -209,9 +209,9 @@ export default function RevisLight() {
           <a href="#features" className="nav-link">기능</a>
           <a href="#codex" className="nav-link">코덱스</a>
           <a href="#pricing" className="nav-link">요금제</a>
-          <button className="btn-coral" style={{padding:"8px 20px",borderRadius:9,fontSize:13,fontWeight:600,letterSpacing:.3}}>
+          <a href="/login" className="btn-coral" style={{padding:"8px 20px",borderRadius:9,fontSize:13,fontWeight:600,letterSpacing:.3}}>
             무료로 시작
-          </button>
+          </a>
         </div>
 
         <div className="show-mobile" style={{display:"none",cursor:"pointer",color:C.ink}} onClick={()=>setMobNav(!mobNav)}>
@@ -231,10 +231,10 @@ export default function RevisLight() {
               {t}
             </a>
           ))}
-          <button className="btn-coral" onClick={()=>setMobNav(false)}
+          <a href="/login" className="btn-coral" onClick={()=>setMobNav(false)}
             style={{padding:"14px 36px",borderRadius:12,fontSize:15,fontWeight:600,marginTop:12,animation:"fadeUp .4s ease .4s both"}}>
             무료로 시작
-          </button>
+          </a>
         </div>
       )}
 
@@ -287,12 +287,12 @@ export default function RevisLight() {
         {/* CTA */}
         <Reveal delay={0.24}>
           <div style={{display:"flex",gap:14,marginTop:40,flexWrap:"wrap",justifyContent:"center"}}>
-            <button className="btn-coral" style={{
+            <a href="/login" className="btn-coral" style={{
               padding:"14px 32px",borderRadius:12,fontSize:15,fontWeight:600,
-              display:"flex",alignItems:"center",gap:8,letterSpacing:.3
+              display:"flex",alignItems:"center",gap:8,letterSpacing:.3,textDecoration:"none",color:"#fff"
             }}>
               무료로 시작하기 {I.arrow}
-            </button>
+            </a>
             <button className="btn-ghost" style={{padding:"14px 28px",borderRadius:12,fontSize:15,fontWeight:400}}>
               기능 둘러보기
             </button>
@@ -737,9 +737,9 @@ export default function RevisLight() {
                   </span>
                   <span style={{fontSize:14,color:C.inkMuted}}>{p.price==="0"?"원":"원/월"}</span>
                 </div>
-                <button className={p.hl?"btn-coral":"btn-ghost"} style={{
-                  width:"100%",textAlign:"center",padding:"12px 0",borderRadius:10,fontSize:14,fontWeight:600,marginBottom:24
-                }}>{p.cta}</button>
+                <a href="/login" className={p.hl?"btn-coral":"btn-ghost"} style={{
+                  width:"100%",textAlign:"center",padding:"12px 0",borderRadius:10,fontSize:14,fontWeight:600,marginBottom:24,display:"block",textDecoration:"none"
+                }}>{p.cta}</a>
                 <div style={{display:"flex",flexDirection:"column",gap:11}}>
                   {p.feats.map((f,j)=>(
                     <div key={j} style={{display:"flex",alignItems:"center",gap:9,fontSize:13,color:C.inkLight}}>
@@ -775,12 +775,12 @@ export default function RevisLight() {
           </p>
         </Reveal>
         <Reveal delay={0.16}>
-          <button className="btn-coral" style={{
+          <a href="/login" className="btn-coral" style={{
             display:"inline-flex",alignItems:"center",gap:8,
-            padding:"15px 36px",borderRadius:13,fontSize:16,fontWeight:600,letterSpacing:.3
+            padding:"15px 36px",borderRadius:13,fontSize:16,fontWeight:600,letterSpacing:.3,textDecoration:"none",color:"#fff"
           }}>
             무료로 시작하기 {I.arrow}
-          </button>
+          </a>
         </Reveal>
       </section>
 
