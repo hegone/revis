@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
 import { getPublicEnvironment } from "@/core/config/env";
+import { getSupabaseSessionCookieOptions } from "@/core/db/supabase/cookie-options";
 
 const PROTECTED_ROUTE_PREFIXES = ["/works", "/editor", "/codex", "/dashboard", "/settings"];
 
@@ -28,6 +29,7 @@ export async function middleware(request: NextRequest) {
     publicEnvironment.NEXT_PUBLIC_SUPABASE_URL,
     publicEnvironment.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
+      cookieOptions: getSupabaseSessionCookieOptions(),
       cookies: {
         getAll() {
           return request.cookies.getAll();

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GET } from "../../../../app/auth/callback/route";
 import { createServerSupabaseClient } from "@/core/db/supabase/server";
 
@@ -9,6 +9,10 @@ vi.mock("@/core/db/supabase/server", () => ({
 describe("GET /auth/callback", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it("redirects to login when code is missing", async () => {
@@ -65,6 +69,33 @@ describe("GET /auth/callback", () => {
 
     expect(response.status).toBe(307);
     expect(redirectUrl).toBe("http://localhost:3000/works");
+  });
+
+  it("uses NEXT_PUBLIC_APP_URL as canonical redirect origin when configured", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://revis.example.com");
+    vi.mocked(createServerSupabaseClient).mockResolvedValue({
+      auth: {
+        exchangeCodeForSession: vi.fn().mockResolvedValue({
+          data: {
+            user: {
+              id: "user-1",
+            },
+            session: {
+              access_token: "token",
+            },
+          },
+          error: null,
+        }),
+      },
+    } as never);
+
+    const response = await GET(
+      new Request("http://malicious.example/auth/callback?code=oauth-code&next=%2Fworks"),
+    );
+    const redirectUrl = response.headers.get("location");
+
+    expect(response.status).toBe(307);
+    expect(redirectUrl).toBe("https://revis.example.com/works");
   });
 
   it.each(["google", "kakao", "naver"])(

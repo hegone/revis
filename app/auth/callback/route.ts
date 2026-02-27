@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { resolveAppOrigin } from "@/core/config/app-origin";
 import { createServerSupabaseClient } from "@/core/db/supabase/server";
 
 /**
@@ -6,6 +7,7 @@ import { createServerSupabaseClient } from "@/core/db/supabase/server";
  */
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
+  const appOrigin = resolveAppOrigin(requestUrl.origin);
   const oauthCode = requestUrl.searchParams.get("code");
   const requestedNextPath = requestUrl.searchParams.get("next");
   const safeNextPath =
@@ -14,7 +16,7 @@ export async function GET(request: Request) {
       : "/dashboard";
 
   if (!oauthCode) {
-    const loginRedirectUrl = new URL("/login", requestUrl.origin);
+    const loginRedirectUrl = new URL("/login", appOrigin);
     loginRedirectUrl.searchParams.set("error", "AUTH_CALLBACK_CODE_MISSING");
     return NextResponse.redirect(loginRedirectUrl);
   }
@@ -23,10 +25,10 @@ export async function GET(request: Request) {
   const { error } = await supabaseClient.auth.exchangeCodeForSession(oauthCode);
 
   if (error) {
-    const loginRedirectUrl = new URL("/login", requestUrl.origin);
+    const loginRedirectUrl = new URL("/login", appOrigin);
     loginRedirectUrl.searchParams.set("error", "AUTH_CALLBACK_FAILED");
     return NextResponse.redirect(loginRedirectUrl);
   }
 
-  return NextResponse.redirect(new URL(safeNextPath, requestUrl.origin));
+  return NextResponse.redirect(new URL(safeNextPath, appOrigin));
 }

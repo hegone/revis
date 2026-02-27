@@ -10,8 +10,9 @@ vi.mock("@supabase/ssr", () => ({
 describe("middleware", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
+    vi.unstubAllEnvs();
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://example.supabase.co");
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "anon-key");
   });
 
   it("redirects unauthenticated protected route access to login with next path", async () => {
@@ -31,6 +32,18 @@ describe("middleware", () => {
 
     expect(response.status).toBe(307);
     expect(redirectLocation).toBe("http://localhost:3000/login?next=%2Fdashboard");
+    expect(createServerClient).toHaveBeenCalledWith(
+      "https://example.supabase.co",
+      "anon-key",
+      expect.objectContaining({
+        cookieOptions: expect.objectContaining({
+          path: "/",
+          sameSite: "lax",
+          httpOnly: true,
+          secure: false,
+        }),
+      }),
+    );
   });
 
   it("allows authenticated protected route access", async () => {
