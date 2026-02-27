@@ -1,0 +1,32 @@
+import { NextResponse } from "next/server";
+import { createServerSupabaseClient } from "@/core/db/supabase/server";
+
+/**
+ * Exchanges an OAuth authorization code for a Supabase session and redirects accordingly.
+ */
+export async function GET(request: Request) {
+  const requestUrl = new URL(request.url);
+  const oauthCode = requestUrl.searchParams.get("code");
+  const requestedNextPath = requestUrl.searchParams.get("next");
+  const safeNextPath =
+    requestedNextPath && requestedNextPath.startsWith("/") && !requestedNextPath.startsWith("//")
+      ? requestedNextPath
+      : "/dashboard";
+
+  if (!oauthCode) {
+    const loginRedirectUrl = new URL("/login", requestUrl.origin);
+    loginRedirectUrl.searchParams.set("error", "AUTH_CALLBACK_CODE_MISSING");
+    return NextResponse.redirect(loginRedirectUrl);
+  }
+
+  const supabaseClient = await createServerSupabaseClient();
+  const { error } = await supabaseClient.auth.exchangeCodeForSession(oauthCode);
+
+  if (error) {
+    const loginRedirectUrl = new URL("/login", requestUrl.origin);
+    loginRedirectUrl.searchParams.set("error", "AUTH_CALLBACK_FAILED");
+    return NextResponse.redirect(loginRedirectUrl);
+  }
+
+  return NextResponse.redirect(new URL(safeNextPath, requestUrl.origin));
+}
