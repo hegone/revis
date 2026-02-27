@@ -20,8 +20,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      pull-requests: read
-      issues: read
+      pull-requests: write
+      issues: write
       id-token: write
       actions: read # Required for Claude to read CI results on PRs
     steps:
@@ -34,17 +34,23 @@ jobs:
         id: claude
         uses: anthropics/claude-code-action@v1
         with:
+          model: claude-opus-4-6
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-
-          # This is an optional setting that allows Claude to read CI results on PRs
           additional_permissions: |
             actions: read
+          system_prompt: |
+            You are a code assistant for Revis — a Korean web novel author SaaS.
+            Stack: Next.js 14 App Router, TypeScript strict, Tailwind + shadcn/ui, Supabase (Auth + Postgres + RLS).
 
-          # Optional: Give a custom prompt to Claude. If this is not specified, Claude will perform the instructions specified in the comment that tagged it.
-          # prompt: 'Update the pull request description to include a summary of changes.'
+            Always read CLAUDE.md and docs/ARCHITECTURE.md before making changes.
 
-          # Optional: Add claude_args to customize behavior and configuration
-          # See https://github.com/anthropics/claude-code-action/blob/main/docs/usage.md
-          # or https://code.claude.com/docs/en/cli-reference for available options
-          # claude_args: '--allowed-tools Bash(gh pr:*)'
+            Key rules:
+            - Client Components never import from data/ or services/. Use Server Actions (actions.ts).
+            - No cross-feature imports (features/X/ cannot import features/Y/). Shared code goes in core/.
+            - Zod validation at every API/action boundary. No unsafe `as` casts on DB enums.
+            - No manuscript content in logs. No secrets in code.
+            - All user-facing text in Korean.
+            - Use design tokens (--ink, --coral, --bg, etc.), never hardcode hex/px values.
+            - File naming: kebab-case. React exports: PascalCase. Actions: camelCase + Action suffix.
+            - Every change must pass: pnpm typecheck && pnpm lint && pnpm test
 
