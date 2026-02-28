@@ -61,6 +61,7 @@ pnpm db:migrate
 
 Vercel 프로젝트에는 최소 아래 변수를 등록하세요.
 
+- `NEXT_PUBLIC_APP_URL` (예: `https://revis.example.com`)
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `SUPABASE_SERVICE_ROLE_KEY`

@@ -12,8 +12,10 @@
   to the repository.
 - Server-side secrets: injected via Vercel environment variables.
   - `SUPABASE_SERVICE_ROLE_KEY`, `OPENAI_API_KEY`, `DATABASE_URL`
-- Client-side env vars: only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`.
-  These are safe to expose (RLS enforces access control).
+- Public env vars (`NEXT_PUBLIC_*`): safe to expose (no secrets).
+  - `NEXT_PUBLIC_APP_URL`
+  - `NEXT_PUBLIC_SUPABASE_URL`
+  - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
 - `.env.local` is `.gitignored`. `.env.example` is committed with placeholder values.
 - CI secrets managed via Vercel/GitHub secret stores, never in config files.
 
