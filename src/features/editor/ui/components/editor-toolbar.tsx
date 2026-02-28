@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useCallback, useState, useRef } from "react";
 import {
   Bold,
   Italic,
@@ -19,6 +19,7 @@ import {
   FileText,
 } from "lucide-react";
 import type { Editor } from "@tiptap/react";
+import { useClickOutside } from "@/core/hooks/use-click-outside";
 import type { EditorDocumentSettings } from "@/features/editor/types";
 import {
   EDITOR_FONTS,
@@ -76,32 +77,8 @@ export function EditorToolbar({
 }: EditorToolbarProps) {
   const [openDropdown, setOpenDropdown] = useState<DropdownId>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!openDropdown) return;
-
-    function handleClickOutside(event: MouseEvent) {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
-        setOpenDropdown(null);
-      }
-    }
-
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setOpenDropdown(null);
-      }
-    }
-
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleEscape);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [openDropdown]);
+  const closeAllDropdowns = useCallback(() => setOpenDropdown(null), []);
+  useClickOutside(dropdownRef, closeAllDropdowns, openDropdown !== null);
 
   const currentFont = EDITOR_FONTS.find((f) => f.id === fontId);
   const currentFontLabel = currentFont?.label.split(" ")[0] ?? "";

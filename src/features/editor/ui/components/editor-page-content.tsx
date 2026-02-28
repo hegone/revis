@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import type { JSONContent } from "@tiptap/react";
 import type { Episode, EpisodeStatus } from "@/core/types/episode";
@@ -32,6 +32,11 @@ interface EditorPageContentProps {
   episodes: Episode[];
 }
 
+function updateCharCounts(editor: Editor) {
+  const plainText = editor.getText();
+  return computeEditorCharCounts(plainText);
+}
+
 export function EditorPageContent({
   work,
   episode,
@@ -39,6 +44,7 @@ export function EditorPageContent({
 }: EditorPageContentProps) {
   const { addToast } = useToast();
   const editorRef = useRef<Editor | null>(null);
+  const [editorInstance, setEditorInstance] = useState<Editor | null>(null);
 
   // Panel visibility state
   const [leftOpen, setLeftOpen] = useState(true);
@@ -51,7 +57,6 @@ export function EditorPageContent({
   // Formatting state
   const [fontId, setFontId] = useState("noto-sans");
   const [fontSize, setFontSize] = useState(16);
-  const [align] = useState<"left" | "center" | "right">("left");
   const [documentSettings, setDocumentSettings] = useState<EditorDocumentSettings>(
     DEFAULT_DOCUMENT_SETTINGS,
   );
@@ -70,6 +75,8 @@ export function EditorPageContent({
     paragraphCount: 0,
   });
 
+  // Remove unused state - editorInstance tracks readiness
+
   const currentFont =
     EDITOR_FONTS.find((f) => f.id === fontId) ?? EDITOR_FONTS[0];
 
@@ -80,33 +87,38 @@ export function EditorPageContent({
     initialSeconds: episode.writingTimeSeconds,
   });
 
+  // Refs for callbacks to avoid temporal dead zone and stale closure issues
+  const clearBackupRef = useRef<() => void>(() => {});
+  const addToastRef = useRef(addToast);
+  useEffect(() => {
+    addToastRef.current = addToast;
+  }, [addToast]);
+
+  const onSaveSuccess = useCallback((savedAt: string) => {
+    clearBackupRef.current();
+    addToastRef.current(
+      `저장 완료 (${new Date(savedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })})`,
+    );
+  }, []);
+
+  const onSaveError = useCallback((code: string) => {
+    if (code === "CONCURRENT_UPDATE") {
+      addToastRef.current("다른 탭에서 수정된 내용이 있습니다. 새로고침해주세요.", "error");
+    } else {
+      addToastRef.current("저장에 실패했습니다. 재시도해주세요.", "error");
+    }
+  }, []);
+
   const autosave = useAutosave({
-    editor: editorRef.current,
+    editor: editorInstance,
     workId: work.id,
     episodeId: episode.id,
     initialVersion: episode.version,
     autosaveFn: editorApi.autosave,
     createSnapshotFn: editorApi.createSnapshot,
     consumeTimerDelta: writingTimer.consumeDelta,
-    onSaveSuccess: useCallback(
-      (savedAt: string) => {
-        localBackupControls.clearBackup();
-        addToast(`저장 완료 (${new Date(savedAt).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })})`);
-      },
-      // eslint-disable-next-line react-hooks/exhaustive-deps -- stable references
-      [],
-    ),
-    onSaveError: useCallback(
-      (code: string) => {
-        if (code === "CONCURRENT_UPDATE") {
-          addToast("다른 탭에서 수정된 내용이 있습니다. 새로고침해주세요.", "error");
-        } else {
-          addToast("저장에 실패했습니다. 재시도해주세요.", "error");
-        }
-      },
-      // eslint-disable-next-line react-hooks/exhaustive-deps -- stable references
-      [],
-    ),
+    onSaveSuccess,
+    onSaveError,
   });
 
   // Local backup requires a stable getContent callback
@@ -126,37 +138,26 @@ export function EditorPageContent({
     currentVersion: autosave.currentVersion,
   });
 
+  // Wire the backup ref after useLocalBackup is initialized
+  useEffect(() => {
+    clearBackupRef.current = localBackupControls.clearBackup;
+  }, [localBackupControls.clearBackup]);
+
   // --- Editor callbacks ---
   const handleEditorUpdate = useCallback((editor: Editor) => {
-    const plainText = editor.getText();
-    const counts = computeEditorCharCounts(plainText);
-    const paragraphs = plainText.split("\n").filter((line) => line.trim().length > 0).length;
-    setCharCounts({
-      charCount: counts.charCount,
-      charCountWithSpaces: counts.charCountWithSpaces,
-      paragraphCount: paragraphs,
-    });
+    setCharCounts(updateCharCounts(editor));
   }, []);
 
   const handleEditorReady = useCallback((editor: Editor) => {
     editorRef.current = editor;
-    // Compute initial char counts from editor content
-    const plainText = editor.getText();
-    const counts = computeEditorCharCounts(plainText);
-    const paragraphs = plainText.split("\n").filter((line) => line.trim().length > 0).length;
-    setCharCounts({
-      charCount: counts.charCount,
-      charCountWithSpaces: counts.charCountWithSpaces,
-      paragraphCount: paragraphs,
-    });
+    setEditorInstance(editor);
+    setCharCounts(updateCharCounts(editor));
   }, []);
 
   // --- Title bar callbacks ---
   const handleTitleChange = useCallback(
     (newTitle: string) => {
       setEpisodeTitle(newTitle || null);
-      // Title changes are persisted via the next autosave or could use a separate action
-      // For now, just update local state
     },
     [],
   );
@@ -180,9 +181,7 @@ export function EditorPageContent({
   const handleLoadVersions = useCallback(async () => {
     const versionsResult = await editorApi.listVersions();
     if (versionsResult.success) {
-      setVersions(
-        (versionsResult.data as { versions: VersionMetadata[] }).versions,
-      );
+      setVersions(versionsResult.data.versions);
     }
   }, [editorApi]);
 
@@ -191,7 +190,6 @@ export function EditorPageContent({
       const rollbackResult = await editorApi.rollback(targetVersionNo);
       if (rollbackResult.success) {
         addToast(`버전 ${targetVersionNo}으로 복원되었습니다.`);
-        // Reload the page to get fresh data from server
         window.location.reload();
       } else {
         addToast("버전 복원에 실패했습니다.", "error");
@@ -205,20 +203,30 @@ export function EditorPageContent({
     setFocusMode((prev) => !prev);
   }, []);
 
+  // Stable panel toggle callbacks
+  const handleToggleLeftPanel = useCallback(() => {
+    setLeftOpen((prev) => !prev);
+  }, []);
+
+  const handleToggleRightPanel = useCallback(() => {
+    setRightOpen((prev) => !prev);
+  }, []);
+
   // --- Keyboard shortcuts ---
+  const { triggerManualSave } = autosave;
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       const isMod = event.metaKey || event.ctrlKey;
 
       if (isMod && event.key === "s") {
         event.preventDefault();
-        autosave.triggerManualSave();
+        triggerManualSave();
       }
     }
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [autosave]);
+  }, [triggerManualSave]);
 
   // --- Export TXT ---
   const handleExportTxt = useCallback(() => {
@@ -235,9 +243,6 @@ export function EditorPageContent({
     addToast("텍스트 파일을 다운로드했습니다.");
   }, [episode.episodeNumber, episodeTitle, addToast]);
 
-  // Memoize align for toolbar sync
-  const currentAlign = useMemo(() => align, [align]);
-
   return (
     <div className="flex h-screen flex-col bg-bg font-sans text-ink">
       {/* Title bar */}
@@ -253,19 +258,19 @@ export function EditorPageContent({
         versions={versions}
         onTitleChange={handleTitleChange}
         onStatusChange={handleStatusChange}
-        onManualSave={autosave.triggerManualSave}
+        onManualSave={triggerManualSave}
         onRetrySave={autosave.retrySave}
         onRollback={handleRollback}
         onLoadVersions={handleLoadVersions}
-        onToggleLeftPanel={() => setLeftOpen((prev) => !prev)}
-        onToggleRightPanel={() => setRightOpen((prev) => !prev)}
+        onToggleLeftPanel={handleToggleLeftPanel}
+        onToggleRightPanel={handleToggleRightPanel}
         onToggleFocusMode={handleToggleFocusMode}
       />
 
       {/* Toolbar — hidden in focus mode */}
       {!focusMode && (
         <EditorToolbar
-          editor={editorRef.current}
+          editor={editorInstance}
           fontId={fontId}
           fontSize={fontSize}
           documentSettings={documentSettings}
@@ -297,7 +302,7 @@ export function EditorPageContent({
               fontSize={fontSize}
               lineHeight={documentSettings.lineHeight}
               textIndent={documentSettings.textIndent}
-              textAlign={currentAlign}
+              textAlign="left"
               onUpdate={handleEditorUpdate}
               onEditorReady={handleEditorReady}
             />

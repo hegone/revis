@@ -101,6 +101,31 @@ export const VERSION_TRIGGER_DISPLAY: Record<
 };
 
 /**
+ * Payload for the autosave PATCH request.
+ */
+export interface AutosavePayload {
+  contentJson: unknown;
+  contentText: string;
+  writingTimeDeltaSeconds: number;
+  clientVersion: number;
+}
+
+/**
+ * Response shape from the autosave PATCH endpoint.
+ */
+export interface AutosaveResponse {
+  savedAt: string;
+  version: number;
+}
+
+/**
+ * Response shape from the versions GET endpoint.
+ */
+export interface VersionsListResponse {
+  versions: VersionMetadata[];
+}
+
+/**
  * Autosave debounce interval in milliseconds.
  */
 export const AUTOSAVE_DEBOUNCE_MS = 30_000;

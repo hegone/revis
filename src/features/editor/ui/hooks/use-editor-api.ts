@@ -1,6 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import type {
+  AutosavePayload,
+  AutosaveResponse,
+  VersionsListResponse,
+} from "@/features/editor/types";
 
 const BASE = "/api/works";
 
@@ -8,24 +13,12 @@ function episodePath(workId: string, episodeId: string) {
   return `${BASE}/${workId}/episodes/${episodeId}`;
 }
 
-interface AutosavePayload {
-  contentJson: unknown;
-  contentText: string;
-  writingTimeDeltaSeconds: number;
-  clientVersion: number;
-}
-
-interface AutosaveResponse {
-  savedAt: string;
-  version: number;
-}
-
 interface ApiError {
   code: string;
   message: string;
 }
 
-type ApiResult<T> =
+export type ApiResult<T> =
   | { success: true; data: T }
   | { success: false; error: ApiError };
 
@@ -82,7 +75,7 @@ export function useEditorApi(workId: string, episodeId: string) {
 
   const createSnapshot = useCallback(
     async (trigger: "manual" | "analysis") => {
-      return apiFetch(
+      return apiFetch<{ version: number }>(
         `${episodePath(workIdRef.current, episodeIdRef.current)}/versions`,
         { method: "POST", body: JSON.stringify({ trigger }) },
       );
@@ -91,13 +84,13 @@ export function useEditorApi(workId: string, episodeId: string) {
   );
 
   const listVersions = useCallback(async () => {
-    return apiFetch(
+    return apiFetch<VersionsListResponse>(
       `${episodePath(workIdRef.current, episodeIdRef.current)}/versions`,
     );
   }, []);
 
   const rollback = useCallback(async (targetVersionNo: number) => {
-    return apiFetch(
+    return apiFetch<{ restored_version_no: number; new_version: number }>(
       `${episodePath(workIdRef.current, episodeIdRef.current)}/rollback`,
       {
         method: "POST",
@@ -106,5 +99,9 @@ export function useEditorApi(workId: string, episodeId: string) {
     );
   }, []);
 
-  return { autosave, createSnapshot, listVersions, rollback };
+  // Stable object identity to avoid cascading re-renders
+  return useMemo(
+    () => ({ autosave, createSnapshot, listVersions, rollback }),
+    [autosave, createSnapshot, listVersions, rollback],
+  );
 }

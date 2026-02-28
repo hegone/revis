@@ -2,27 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
-import type { EditorSaveState } from "@/features/editor/types";
+import type { EditorSaveState, AutosavePayload } from "@/features/editor/types";
 import { AUTOSAVE_DEBOUNCE_MS } from "@/features/editor/types";
+import type { ApiResult } from "./use-editor-api";
+import type { AutosaveResponse } from "@/features/editor/types";
 
-interface AutosavePayload {
-  contentJson: unknown;
-  contentText: string;
-  writingTimeDeltaSeconds: number;
-  clientVersion: number;
-}
-
-interface AutosaveSuccessResult {
-  success: true;
-  data: { savedAt: string; version: number };
-}
-
-interface AutosaveErrorResult {
-  success: false;
-  error: { code: string; message: string };
-}
-
-type AutosaveResult = AutosaveSuccessResult | AutosaveErrorResult;
+type AutosaveResult = ApiResult<AutosaveResponse>;
 
 interface UseAutosaveOptions {
   editor: Editor | null;
@@ -88,7 +73,7 @@ export function useAutosave({
     }
   }, []);
 
-  const executeSave = useCallback(async () => {
+  const executeSave = useCallback(async (createSnapshot = false) => {
     const currentEditor = editorRef.current;
     if (!currentEditor || isSavingRef.current) return;
 
@@ -116,6 +101,10 @@ export function useAutosave({
       setLastSavedAt(new Date(savedAt));
       setSaveState("saved");
       onSaveSuccessRef.current?.(savedAt, nextVersion);
+
+      if (createSnapshot) {
+        await createSnapshotFnRef.current?.("manual");
+      }
     } else {
       setSaveState("error");
       onSaveErrorRef.current?.(saveResult.error.code, saveResult.error.message);
@@ -132,47 +121,8 @@ export function useAutosave({
 
   const triggerManualSave = useCallback(() => {
     clearDebounce();
-
-    const currentEditor = editorRef.current;
-    if (!currentEditor || isSavingRef.current) return;
-
-    isSavingRef.current = true;
-    setSaveState("saving");
-
-    const contentJson = currentEditor.getJSON();
-    const contentText = currentEditor.getText();
-    const writingTimeDeltaSeconds = consumeTimerDeltaRef.current?.() ?? 0;
-
-    void autosaveFnRef
-      .current({
-        contentJson,
-        contentText,
-        writingTimeDeltaSeconds,
-        clientVersion: versionRef.current,
-      })
-      .then(async (saveResult) => {
-        isSavingRef.current = false;
-
-        if (saveResult.success) {
-          const savedAt = saveResult.data.savedAt;
-          const nextVersion = saveResult.data.version;
-          setCurrentVersion(nextVersion);
-          versionRef.current = nextVersion;
-          setLastSavedAt(new Date(savedAt));
-          setSaveState("saved");
-          onSaveSuccessRef.current?.(savedAt, nextVersion);
-
-          // Manual save also creates a version snapshot
-          await createSnapshotFnRef.current?.("manual");
-        } else {
-          setSaveState("error");
-          onSaveErrorRef.current?.(
-            saveResult.error.code,
-            saveResult.error.message,
-          );
-        }
-      });
-  }, [clearDebounce]);
+    void executeSave(true);
+  }, [clearDebounce, executeSave]);
 
   const retrySave = useCallback(() => {
     setSaveState("idle");

@@ -1,17 +1,13 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useCallback, useState, useRef } from "react";
 import { ChevronDown, Check } from "lucide-react";
 import type { EpisodeStatus } from "@/core/types/episode";
+import { episodeStatusSchema } from "@/core/types/episode";
+import { useClickOutside } from "@/core/hooks/use-click-outside";
 import { EDITOR_STATUS_DISPLAY } from "@/features/editor/types";
 
-const EPISODE_STATUSES: EpisodeStatus[] = [
-  "draft",
-  "reviewing",
-  "proofread",
-  "ready",
-  "published",
-];
+const EPISODE_STATUSES = episodeStatusSchema.options;
 
 interface StatusDropdownProps {
   currentStatus: EpisodeStatus;
@@ -24,32 +20,8 @@ export function StatusDropdown({
 }: StatusDropdownProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-
-    function handleClickOutside(event: MouseEvent) {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
-        setOpen(false);
-      }
-    }
-
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
-    }
-
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleEscape);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [open]);
+  const closeDropdown = useCallback(() => setOpen(false), []);
+  useClickOutside(containerRef, closeDropdown, open);
 
   const currentDisplay = EDITOR_STATUS_DISPLAY[currentStatus];
 
