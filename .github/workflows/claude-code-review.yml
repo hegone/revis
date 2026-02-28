@@ -22,8 +22,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-      issues: read
-      id-token: write
+      issues: write
 
     steps:
       - name: Checkout repository
@@ -33,19 +32,28 @@ jobs:
 
       - name: Run Claude Code Review
         id: claude-review
+        continue-on-error: true
         uses: anthropics/claude-code-action@v1
         with:
-          model: claude-opus-4-6
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          plugin_marketplaces: 'https://github.com/anthropics/claude-code.git'
-          plugins: 'code-review@claude-code-plugins'
+          github_token: ${{ github.token }}
+          plugin_marketplaces: "https://github.com/anthropics/claude-code.git"
+          plugins: "code-review@claude-code-plugins"
+          claude_args: "--model claude-opus-4-6"
           prompt: |
             /code-review:code-review ${{ github.repository }}/pull/${{ github.event.pull_request.number }}
 
             ## Project Context — Revis
 
-            Revis is a Korean web novel author SaaS (Next.js 14 App Router, TypeScript strict, Tailwind + shadcn/ui, Supabase).
+            Revis is a Korean web novel author SaaS (Next.js 16 App Router, TypeScript strict, Tailwind + shadcn/ui, Supabase).
             Read CLAUDE.md and docs/ARCHITECTURE.md for full rules. Key review criteria:
+
+            ### Best-Practice Checklists (Required)
+            Apply these checklists based on what the PR changes:
+            - `security-best-practices`: auth/session/cookies, redirects/origin handling, CSP/headers, request-facing endpoints, user-generated content rendering, uploads, secrets/env vars.
+            - `next-best-practices`: Route Handlers (`route.ts`), Server Actions, RSC boundaries (`'use client'` / `'use server'`), async `params/searchParams`, edge entrypoints (`proxy.ts` in Next.js 16).
+            - `vercel-react-best-practices`: waterfalls, bundle size, hydration, global event listeners, re-renders, rendering performance.
+            - `supabase-postgres-best-practices`: migrations/RLS, indexes, query performance, schema design, connection management.
 
             ### Architecture (Critical)
             - **Layer violations**: Client Components must NEVER import from `data/` or `services/`. They go through Server Actions (`actions.ts`) or API routes.
@@ -73,4 +81,3 @@ jobs:
             - All user-facing text must be in Korean.
 
             Severity guide: architecture/security violations → request changes. Style nits → comment only.
-

@@ -69,7 +69,7 @@ This is the most sensitive security area. Authors' manuscripts are sent to exter
 
 - Supabase Auth with social login (Google, Kakao).
 - JWT stored in `httpOnly`, `Secure`, `SameSite=Lax` cookies.
-- Session refresh via Supabase middleware in `middleware.ts`.
+- Session refresh via Supabase proxy in `proxy.ts`.
 - No custom auth implementation. Supabase Auth handles all flows.
 
 ### Authorization — Two-Level Ownership Check
@@ -122,7 +122,7 @@ Ownership chain: User → Works → (Episodes, Codex, Contradictions, Analysis J
 - Source maps uploaded to Sentry for error deobfuscation (not publicly accessible).
 - CSP (Content Security Policy) headers configured in `next.config.js`:
   - `default-src 'self'`
-  - `script-src 'self' 'unsafe-eval'` (for ProseMirror, tightened in Phase 2)
+  - `script-src 'self'`
   - `connect-src` limited to Supabase, OpenAI, Vercel, PostHog, Sentry domains
   - `img-src 'self' data: blob:` (for editor images if needed)
 
