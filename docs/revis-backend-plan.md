@@ -231,7 +231,7 @@ CREATE TABLE works (
   user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   title TEXT NOT NULL,
   genre TEXT,                    -- regression, hunter, academy, possession, ...
-  platform TEXT,                 -- kakaopage, munpia, novelpia
+  platform TEXT,                 -- kakaopage, munpia, novelpia, series, ridi
   status TEXT NOT NULL DEFAULT 'active',  -- active | completed | hiatus | archived
   settings JSONB DEFAULT '{}',  -- 장르별 설정, 목표 글자수 등
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
