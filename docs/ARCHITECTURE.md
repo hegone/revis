@@ -6,34 +6,34 @@
 
 ## Current State
 
-**Next.js 14 App Router monorepo.** All code lives in a single Next.js project.
-The layering rules below are enforced by **directory structure** within `src/`,
-not by separate packages. Workspace-based monorepo migration is a future goal,
-not a current requirement.
+**Next.js 16 App Router project.** All code lives in a single Next.js project.
+Domain layering rules are enforced by **directory structure** within `src/` (core
+and feature modules), not by separate packages. Workspace-based monorepo
+migration is a future goal, not a current requirement.
 
 ```
+app/                            # Next.js App Router pages & layouts
+├── (auth)/                     # Auth-required route group
+│   ├── works/
+│   ├── editor/
+│   ├── codex/
+│   ├── dashboard/
+│   └── settings/
+├── (marketing)/                # Public pages
+│   ├── page.tsx                # Landing
+│   ├── pricing/
+│   └── docs/
+├── api/                        # Route handlers
+│   ├── works/
+│   ├── episodes/
+│   ├── codex/
+│   ├── analysis/
+│   ├── contradictions/
+│   ├── foreshadowing/
+│   ├── notifications/
+│   └── import-export/
+└── layout.tsx
 src/
-├── app/                        # Next.js App Router pages & layouts
-│   ├── (auth)/                 # Auth-required route group
-│   │   ├── works/
-│   │   ├── editor/
-│   │   ├── codex/
-│   │   ├── dashboard/
-│   │   └── settings/
-│   ├── (marketing)/            # Public pages
-│   │   ├── page.tsx            # Landing
-│   │   ├── pricing/
-│   │   └── docs/
-│   ├── api/                    # API Routes
-│   │   ├── works/
-│   │   ├── episodes/
-│   │   ├── codex/
-│   │   ├── analysis/
-│   │   ├── contradictions/
-│   │   ├── foreshadowing/
-│   │   ├── notifications/
-│   │   └── import-export/
-│   └── layout.tsx
 ├── features/
 │   ├── editor/
 │   ├── codex/
@@ -43,16 +43,16 @@ src/
 │   ├── dashboard/
 │   ├── import-export/
 │   └── settings/
-├── core/
-│   ├── types/
-│   ├── db/
-│   ├── auth/
-│   ├── ai/
-│   ├── ui/
-│   ├── hooks/
-│   ├── utils/
-│   └── config/
-└── proxy.ts
+└── core/
+    ├── types/
+    ├── db/
+    ├── auth/
+    ├── ai/
+    ├── ui/
+    ├── hooks/
+    ├── utils/
+    └── config/
+proxy.ts
 ```
 
 ## Layering Model
