@@ -7,7 +7,9 @@ import type {
 import type { ActionResult, ApiError } from "@/core/types/api-error";
 import type { CreateWorkInput, UpdateWorkInput, Work } from "@/core/types/work";
 import { logger } from "@/core/utils/logger";
+import { computeEditorCharCounts } from "@/core/utils/text-metrics";
 import { episodesRepository as defaultEpisodesRepository } from "@/features/works/data/episodes-repository";
+import { episodeVersionsRepository } from "@/features/works/data/episode-versions-repository";
 import { RepositoryError } from "@/features/works/data/repository-error";
 import { worksRepository as defaultWorksRepository } from "@/features/works/data/works-repository";
 
@@ -706,6 +708,29 @@ export async function updateEpisodeStatusForUser(
           message: "회차 상태가 다른 요청에서 먼저 변경되었습니다. 새로고침 후 다시 시도해주세요.",
         },
       };
+    }
+
+    if (updatedEpisode.contentJson && updatedEpisode.contentText !== null) {
+      try {
+        const { charCount } = computeEditorCharCounts(updatedEpisode.contentText);
+        await episodeVersionsRepository.createSnapshotForEpisode(context.supabaseClient, {
+          episodeId: updatedEpisode.id,
+          contentJson: updatedEpisode.contentJson,
+          contentText: updatedEpisode.contentText,
+          charCount,
+          trigger: "status_change",
+        });
+      } catch (error: unknown) {
+        logger.error(
+          "works_service.update_episode_status.snapshot_failed",
+          {
+            userId: context.user.id,
+            workId: input.workId,
+            episodeId: input.episodeId,
+          },
+          error,
+        );
+      }
     }
 
     return {
