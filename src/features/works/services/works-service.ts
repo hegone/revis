@@ -695,6 +695,13 @@ export async function updateEpisodeStatusForUser(
       };
     }
 
+    if (episode.status === input.status) {
+      return {
+        success: true,
+        data: { episode },
+      };
+    }
+
     const updatedEpisode = await episodesRepository.updateEpisodeStatusForWork(
       context.supabaseClient,
       {

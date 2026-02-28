@@ -266,7 +266,7 @@ export async function rollbackEpisodeToVersionForUser(
       };
     }
 
-    const preRollbackCharCount = computeEditorCharCounts(episode.contentText).charCount;
+    const preRollbackCounts = computeEditorCharCounts(episode.contentText);
 
     const restoredCounts = computeEditorCharCounts(targetSnapshot.contentText);
     const newVersion = episode.version + 1;
@@ -300,7 +300,7 @@ export async function rollbackEpisodeToVersionForUser(
         episodeId: input.episodeId,
         contentJson: episode.contentJson,
         contentText: episode.contentText,
-        charCount: preRollbackCharCount,
+        charCount: preRollbackCounts.charCount,
         trigger: "pre_rollback",
       });
     } catch (error: unknown) {
@@ -314,6 +314,38 @@ export async function rollbackEpisodeToVersionForUser(
         },
         error,
       );
+
+      const revertEpisode = await episodesRepository.restoreEpisodeFromVersionForWork(
+        context.supabaseClient,
+        {
+          workId: input.workId,
+          episodeId: input.episodeId,
+          contentJson: episode.contentJson,
+          contentText: episode.contentText,
+          charCount: preRollbackCounts.charCount,
+          charCountWithSpaces: preRollbackCounts.charCountWithSpaces,
+          version: restoredEpisode.version + 1,
+          expectedCurrentVersion: restoredEpisode.version,
+        },
+      );
+
+      if (!revertEpisode) {
+        return {
+          success: false,
+          error: {
+            code: "CONCURRENT_UPDATE",
+            message: "회차가 다른 요청에서 먼저 저장되었습니다. 새로고침 후 다시 시도해주세요.",
+          },
+        };
+      }
+
+      return {
+        success: false,
+        error: {
+          code: "UNEXPECTED_ERROR",
+          message: "롤백 기록 저장에 실패했습니다. 잠시 후 다시 시도해주세요.",
+        },
+      };
     }
 
     return {
