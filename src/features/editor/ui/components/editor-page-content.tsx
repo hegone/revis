@@ -264,12 +264,17 @@ export function EditorPageContent({
     addToast("텍스트 파일을 다운로드했습니다.");
   }, [episode.episodeNumber, episodeTitle, addToast]);
 
+  // Apply 125% zoom at the document level so viewport units adjust naturally
+  useEffect(() => {
+    const root = document.documentElement;
+    root.style.zoom = "1.25";
+    return () => {
+      root.style.zoom = "";
+    };
+  }, []);
+
   return (
-    <div className="h-screen w-screen overflow-hidden">
-    <div
-      className="flex flex-col bg-bg font-sans text-ink"
-      style={{ zoom: 1.25, height: "calc(100% / 1.25)", width: "calc(100% / 1.25)" }}
-    >
+    <div className="flex h-screen flex-col bg-bg font-sans text-ink">
       {/* Title bar */}
       <EditorTitleBar
         episodeNumber={episode.episodeNumber}
@@ -376,7 +381,6 @@ export function EditorPageContent({
         onToggleTimer={writingTimer.toggle}
         onTargetChange={setTargetChars}
       />
-    </div>
     </div>
   );
 }
