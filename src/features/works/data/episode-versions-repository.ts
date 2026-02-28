@@ -70,49 +70,75 @@ async function trimEpisodeVersionsToLimit(
   supabaseClient: ServerSupabaseClient,
   input: { episodeId: string; limit: number },
 ): Promise<void> {
-  const pageSize = 100;
-  let offset = input.limit;
+  const { count, error } = await supabaseClient
+    .from("episode_versions")
+    .select("id", { count: "exact", head: true })
+    .eq("episode_id", input.episodeId);
 
-  while (true) {
-    const { data, error } = await supabaseClient
-      .from("episode_versions")
-      .select("id")
-      .eq("episode_id", input.episodeId)
-      .order("created_at", { ascending: false })
-      .range(offset, offset + pageSize - 1);
-
-    if (error) {
-      throw createRepositoryError(
-        "EPISODE_VERSION_TRIM_FAILED",
-        "회차 스냅샷 보관 정책 적용에 실패했습니다.",
-        error,
-      );
-    }
-
-    const ids = (data ?? []).map((row) => row.id).filter(Boolean);
-    if (ids.length === 0) {
-      return;
-    }
-
-    const deleteResult = await supabaseClient
-      .from("episode_versions")
-      .delete()
-      .in("id", ids);
-
-    if (deleteResult.error) {
-      throw createRepositoryError(
-        "EPISODE_VERSION_TRIM_DELETE_FAILED",
-        "회차 스냅샷 삭제에 실패했습니다.",
-        deleteResult.error,
-      );
-    }
-
-    if (ids.length < pageSize) {
-      return;
-    }
-
-    offset += pageSize;
+  if (error) {
+    throw createRepositoryError(
+      "EPISODE_VERSION_TRIM_COUNT_FAILED",
+      "회차 스냅샷 보관 정책을 확인하지 못했습니다.",
+      error,
+    );
   }
+
+  const total = count ?? 0;
+  if (total <= input.limit) {
+    return;
+  }
+
+  let remainingToDelete = total - input.limit;
+
+  const deleteOldestByTrigger = async (trigger: string | null) => {
+    const pageSize = 100;
+
+    while (remainingToDelete > 0) {
+      let query = supabaseClient
+        .from("episode_versions")
+        .select("id")
+        .eq("episode_id", input.episodeId)
+        .order("created_at", { ascending: true })
+        .limit(Math.min(pageSize, remainingToDelete));
+
+      if (trigger !== null) {
+        query = query.eq("trigger", trigger);
+      }
+
+      const { data, error: listError } = await query;
+
+      if (listError) {
+        throw createRepositoryError(
+          "EPISODE_VERSION_TRIM_FAILED",
+          "회차 스냅샷 보관 정책 적용에 실패했습니다.",
+          listError,
+        );
+      }
+
+      const ids = (data ?? []).map((row) => row.id).filter(Boolean);
+      if (ids.length === 0) {
+        return;
+      }
+
+      const deleteResult = await supabaseClient
+        .from("episode_versions")
+        .delete()
+        .in("id", ids);
+
+      if (deleteResult.error) {
+        throw createRepositoryError(
+          "EPISODE_VERSION_TRIM_DELETE_FAILED",
+          "회차 스냅샷 삭제에 실패했습니다.",
+          deleteResult.error,
+        );
+      }
+
+      remainingToDelete -= ids.length;
+    }
+  };
+
+  await deleteOldestByTrigger("auto");
+  await deleteOldestByTrigger(null);
 }
 
 /**
@@ -280,4 +306,3 @@ export const episodeVersionsRepository: EpisodeVersionsRepository = {
     return mapEpisodeVersionSnapshot(parsed.data);
   },
 };
-
