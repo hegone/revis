@@ -111,7 +111,7 @@ export function EditorTitleBar({
             }`}
             aria-label={leftPanelOpen ? "왼쪽 패널 닫기" : "왼쪽 패널 열기"}
           >
-            <LeftPanelIcon size={16} />
+            <LeftPanelIcon size={15} />
           </button>
         </div>
       )}
@@ -131,7 +131,7 @@ export function EditorTitleBar({
       <div className="h-[18px] w-px shrink-0 bg-border-light" />
 
       {/* Episode number */}
-      <span className="font-mono text-xs font-semibold text-coral">
+      <span className="font-mono text-[11px] font-semibold text-coral">
         {episodeNumber}화
       </span>
 
@@ -143,7 +143,7 @@ export function EditorTitleBar({
           onChange={(event) => setTitleDraft(event.target.value)}
           onBlur={commitTitle}
           onKeyDown={handleTitleKeyDown}
-          className="w-[180px] rounded-[5px] border-[1.5px] border-coral bg-surface px-[7px] py-[2px] text-[13px] font-semibold text-ink outline-none"
+          className="w-[180px] rounded-[5px] border-[1.5px] border-coral bg-surface px-[7px] py-[2px] text-[12.5px] font-semibold text-ink outline-none"
         />
       ) : (
         <button
@@ -152,7 +152,7 @@ export function EditorTitleBar({
             setTitleDraft(episodeTitle ?? "");
             setEditingTitle(true);
           }}
-          className="border-b border-dashed border-border pb-[1px] text-[13px] font-semibold"
+          className="border-b border-dashed border-border pb-[1px] text-[12.5px] font-semibold"
         >
           {episodeTitle || `${episodeNumber}화`}
         </button>
@@ -182,7 +182,7 @@ export function EditorTitleBar({
         <button
           type="button"
           onClick={onManualSave}
-          className="rounded-[5px] px-2 py-1 text-xs font-medium text-ink-muted transition-colors hover:bg-bg-alt hover:text-ink-light"
+          className="rounded-[5px] px-2 py-1 text-[11px] font-medium text-ink-muted transition-colors hover:bg-bg-alt hover:text-ink-light"
           title="저장 ⌘S"
         >
           저장
@@ -204,7 +204,7 @@ export function EditorTitleBar({
           }`}
           aria-label={focusMode ? "집중 모드 해제" : "집중 모드"}
         >
-          <FocusIcon size={16} />
+          <FocusIcon size={15} />
         </button>
 
         {!focusMode && (
@@ -218,7 +218,7 @@ export function EditorTitleBar({
             }`}
             aria-label={rightPanelOpen ? "오른쪽 패널 닫기" : "오른쪽 패널 열기"}
           >
-            <RightPanelIcon size={16} />
+            <RightPanelIcon size={15} />
           </button>
         )}
       </div>

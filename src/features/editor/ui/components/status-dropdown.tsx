@@ -30,11 +30,11 @@ export function StatusDropdown({
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="flex items-center gap-1.5 rounded-[5px] border border-border-light bg-surface px-2.5 py-[3px] text-xs font-semibold transition-colors hover:bg-background"
+        className="flex items-center gap-1.5 rounded-[5px] border border-border-light bg-surface px-2.5 py-[3px] text-[10.5px] font-semibold transition-colors hover:bg-background"
         style={{ color: currentDisplay.color }}
       >
         <span
-          className="h-1.5 w-1.5 shrink-0 rounded-full"
+          className="h-[5px] w-[5px] shrink-0 rounded-full"
           style={{ backgroundColor: currentDisplay.color }}
         />
         {currentDisplay.label}
@@ -54,12 +54,12 @@ export function StatusDropdown({
                   onStatusChange(status);
                   setOpen(false);
                 }}
-                className={`flex w-full items-center gap-[7px] rounded-[6px] px-[9px] py-[5px] text-left text-xs transition-colors hover:bg-bg-alt ${
+                className={`flex w-full items-center gap-[7px] rounded-[6px] px-[9px] py-[5px] text-left text-[11.5px] transition-colors hover:bg-bg-alt ${
                   isActive ? "font-semibold text-coral" : "text-ink-light"
                 }`}
               >
                 <span
-                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                  className="h-[5px] w-[5px] shrink-0 rounded-full"
                   style={{ backgroundColor: display.color }}
                 />
                 {display.label}

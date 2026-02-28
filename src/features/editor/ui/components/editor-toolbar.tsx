@@ -89,7 +89,7 @@ export function EditorToolbar({
 
   // Active state class for formatting toggle buttons
   const tbBase =
-    "inline-flex h-[30px] min-w-[30px] shrink-0 items-center justify-center rounded-[5px] border-none px-[5px] text-ink-muted transition-colors hover:bg-bg-alt hover:text-ink-light cursor-pointer";
+    "inline-flex h-[26px] min-w-[26px] shrink-0 items-center justify-center rounded-[5px] border-none px-[5px] text-ink-muted transition-colors hover:bg-bg-alt hover:text-ink-light cursor-pointer";
   const tbActive = "bg-coral-light text-coral";
 
   function tbClass(active: boolean): string {
@@ -107,7 +107,7 @@ export function EditorToolbar({
     <div
       ref={dropdownRef}
       className="flex shrink-0 flex-wrap items-center gap-0.5 border-b border-border-light bg-surface px-3.5 py-1"
-      style={{ minHeight: 40 }}
+      style={{ minHeight: 34 }}
     >
       {/* ── Font selector ── */}
       <div className="relative">
@@ -116,8 +116,8 @@ export function EditorToolbar({
           onClick={() => toggleDropdown("font")}
           className={`${tbBase} min-w-[80px] gap-[3px] text-[11px] ${openDropdown === "font" ? tbActive : ""}`}
         >
-          <Type size={16} />
-          <span className="max-w-[60px] overflow-hidden text-ellipsis whitespace-nowrap text-[11px]">
+          <Type size={14} />
+          <span className="max-w-[60px] overflow-hidden text-ellipsis whitespace-nowrap text-[10px]">
             {currentFontLabel}
           </span>
           <ChevronDown size={12} />
@@ -134,7 +134,7 @@ export function EditorToolbar({
                     onFontChange(font.id);
                     setOpenDropdown(null);
                   }}
-                  className={`flex w-full items-center gap-[7px] rounded-[6px] px-[9px] py-[5px] text-left text-xs transition-colors hover:bg-bg-alt ${
+                  className={`flex w-full items-center gap-[7px] rounded-[6px] px-[9px] py-[5px] text-left text-[11.5px] transition-colors hover:bg-bg-alt ${
                     isActive ? "font-semibold text-coral" : "text-ink-light"
                   }`}
                   style={{ fontFamily: font.css }}
@@ -170,7 +170,7 @@ export function EditorToolbar({
                     onFontSizeChange(size);
                     setOpenDropdown(null);
                   }}
-                  className={`flex w-full items-center gap-[7px] rounded-[6px] px-[9px] py-[5px] text-left text-xs transition-colors hover:bg-bg-alt ${
+                  className={`flex w-full items-center gap-[7px] rounded-[6px] px-[9px] py-[5px] text-left text-[11.5px] transition-colors hover:bg-bg-alt ${
                     isActive ? "font-semibold text-coral" : "text-ink-light"
                   }`}
                 >
@@ -194,7 +194,7 @@ export function EditorToolbar({
         title="볼드 ⌘B"
         aria-label="볼드"
       >
-        <Bold size={16} />
+        <Bold size={14} />
       </button>
       <button
         type="button"
@@ -203,7 +203,7 @@ export function EditorToolbar({
         title="이탤릭 ⌘I"
         aria-label="이탤릭"
       >
-        <Italic size={16} />
+        <Italic size={14} />
       </button>
       <button
         type="button"
@@ -212,7 +212,7 @@ export function EditorToolbar({
         title="밑줄 ⌘U"
         aria-label="밑줄"
       >
-        <Underline size={16} />
+        <Underline size={14} />
       </button>
       <button
         type="button"
@@ -221,7 +221,7 @@ export function EditorToolbar({
         title="취소선"
         aria-label="취소선"
       >
-        <Strikethrough size={16} />
+        <Strikethrough size={14} />
       </button>
 
       {/* Divider */}
@@ -235,7 +235,7 @@ export function EditorToolbar({
         title="왼쪽 정렬"
         aria-label="왼쪽 정렬"
       >
-        <AlignLeft size={16} />
+        <AlignLeft size={14} />
       </button>
       <button
         type="button"
@@ -244,7 +244,7 @@ export function EditorToolbar({
         title="가운데 정렬"
         aria-label="가운데 정렬"
       >
-        <AlignCenter size={16} />
+        <AlignCenter size={14} />
       </button>
       <button
         type="button"
@@ -253,7 +253,7 @@ export function EditorToolbar({
         title="오른쪽 정렬"
         aria-label="오른쪽 정렬"
       >
-        <AlignRight size={16} />
+        <AlignRight size={14} />
       </button>
 
       {/* Divider */}
@@ -267,7 +267,7 @@ export function EditorToolbar({
         title="가로줄"
         aria-label="가로줄"
       >
-        <Minus size={16} />
+        <Minus size={14} />
       </button>
       <button
         type="button"
@@ -276,7 +276,7 @@ export function EditorToolbar({
         title="인용"
         aria-label="인용"
       >
-        <TextQuote size={16} />
+        <TextQuote size={14} />
       </button>
 
       {/* Spacer pushes settings/export to the right */}
@@ -290,8 +290,8 @@ export function EditorToolbar({
           className={`${tbBase} gap-[3px] ${openDropdown === "settings" ? tbActive : ""}`}
           title="문서 설정"
         >
-          <Settings size={16} />
-          <span className="text-[11px]">설정</span>
+          <Settings size={14} />
+          <span className="text-[10px]">설정</span>
         </button>
         {openDropdown === "settings" && (
           <div className="absolute right-0 top-[calc(100%+4px)] z-[120] w-[260px] rounded-[10px] border border-border-light bg-surface p-3 shadow-lg">
@@ -412,8 +412,8 @@ export function EditorToolbar({
           className={`${tbBase} gap-[3px] ${openDropdown === "export" ? tbActive : ""}`}
           title="내보내기"
         >
-          <Download size={16} />
-          <span className="text-[11px]">내보내기</span>
+          <Download size={14} />
+          <span className="text-[10px]">내보내기</span>
         </button>
         {openDropdown === "export" && (
           <div className="absolute right-0 top-[calc(100%+4px)] z-[120] min-w-[180px] rounded-[9px] border border-border-light bg-surface p-[3px] shadow-lg">
@@ -431,13 +431,13 @@ export function EditorToolbar({
                   }
                 }}
                 disabled={!format.active}
-                className={`flex w-full items-center gap-[7px] rounded-[6px] px-[9px] py-[5px] text-left text-xs transition-colors ${
+                className={`flex w-full items-center gap-[7px] rounded-[6px] px-[9px] py-[5px] text-left text-[11.5px] transition-colors ${
                   format.active
                     ? "text-ink-light hover:bg-bg-alt"
                     : "cursor-not-allowed text-ink-muted opacity-50"
                 }`}
               >
-                <FileText size={16} />
+                <FileText size={14} />
                 <div>
                   <div className="font-medium">{format.label}</div>
                   <div className="text-[10px] text-ink-muted">
@@ -446,7 +446,7 @@ export function EditorToolbar({
                 </div>
                 {format.active && (
                   <span
-                    className="ml-auto inline-flex items-center rounded-[5px] px-[7px] py-[2px] text-[10px] font-semibold text-success"
+                    className="ml-auto inline-flex items-center rounded-[5px] px-[7px] py-[2px] text-[8px] font-semibold text-success"
                     style={{
                       backgroundColor:
                         "color-mix(in srgb, var(--success) 10%, transparent)",

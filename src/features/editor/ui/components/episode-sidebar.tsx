@@ -60,7 +60,7 @@ export function EpisodeSidebar({
           className="flex items-center gap-[5px] rounded-[7px] px-[9px] py-[5px]"
           style={{ background: "var(--bg-alt)" }}
         >
-          <Search size={16} style={{ color: "var(--ink-muted)" }} />
+          <Search size={15} style={{ color: "var(--ink-muted)" }} />
           <input
             type="text"
             placeholder="회차 검색..."
@@ -92,7 +92,7 @@ export function EpisodeSidebar({
             <button
               key={ep.id}
               type="button"
-              className={`flex w-full items-center gap-[7px] rounded-[7px] px-2.5 py-2 text-left text-xs transition-all duration-100 ${
+              className={`flex w-full items-center gap-[7px] rounded-[7px] px-2.5 py-1.5 text-left text-xs transition-all duration-100 ${
                 isActive ? "font-semibold" : ""
               }`}
               style={{
@@ -103,7 +103,7 @@ export function EpisodeSidebar({
               data-active={isActive}
             >
               <span
-                className="min-w-[28px] shrink-0 font-mono text-[11px] font-semibold"
+                className="min-w-[28px] shrink-0 font-mono text-[10px] font-semibold"
                 style={{
                   color: isActive ? "var(--coral)" : "var(--ink-muted)",
                 }}
@@ -114,7 +114,7 @@ export function EpisodeSidebar({
                 {ep.title ?? `${ep.episodeNumber}화`}
               </span>
               <div
-                className="h-1.5 w-1.5 shrink-0 rounded-full"
+                className="h-[5px] w-[5px] shrink-0 rounded-full"
                 style={{ background: statusDisplay.color }}
                 aria-label={statusDisplay.label}
               />

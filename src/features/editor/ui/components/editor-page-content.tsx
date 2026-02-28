@@ -265,7 +265,11 @@ export function EditorPageContent({
   }, [episode.episodeNumber, episodeTitle, addToast]);
 
   return (
-    <div className="flex h-screen flex-col bg-bg font-sans text-ink">
+    <div className="h-screen w-screen overflow-hidden">
+    <div
+      className="flex flex-col bg-bg font-sans text-ink"
+      style={{ zoom: 1.25, height: "calc(100% / 1.25)", width: "calc(100% / 1.25)" }}
+    >
       {/* Title bar */}
       <EditorTitleBar
         episodeNumber={episode.episodeNumber}
@@ -372,6 +376,7 @@ export function EditorPageContent({
         onToggleTimer={writingTimer.toggle}
         onTargetChange={setTargetChars}
       />
+    </div>
     </div>
   );
 }
