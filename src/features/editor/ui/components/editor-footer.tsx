@@ -43,7 +43,7 @@ export function EditorFooter({
 
   return (
     <footer
-      className="flex h-8 shrink-0 items-center gap-3.5 border-t px-[18px] transition-opacity duration-300"
+      className="flex h-10 shrink-0 items-center gap-3.5 border-t px-[18px] transition-opacity duration-300"
       style={{
         background: "var(--bg-alt)",
         borderColor: "var(--border-light)",
@@ -60,11 +60,11 @@ export function EditorFooter({
           >
             {charCount.toLocaleString()}
           </span>
-          <span className="text-[10px]" style={{ color: "var(--ink-muted)" }}>
+          <span className="text-[11px]" style={{ color: "var(--ink-muted)" }}>
             자
           </span>
         </span>
-        <span className="text-[10px]" style={{ color: "var(--ink-muted)" }}>
+        <span className="text-[11px]" style={{ color: "var(--ink-muted)" }}>
           공백 포함{" "}
           <span
             className="font-mono font-medium"
@@ -73,7 +73,7 @@ export function EditorFooter({
             {charCountWithSpaces.toLocaleString()}
           </span>
         </span>
-        <span className="text-[10px]" style={{ color: "var(--ink-muted)" }}>
+        <span className="text-[11px]" style={{ color: "var(--ink-muted)" }}>
           <span
             className="font-mono font-medium"
             style={{ color: "var(--ink-light)" }}
@@ -93,7 +93,7 @@ export function EditorFooter({
       {/* Target progress */}
       <div className="flex items-center gap-1.5">
         <div
-          className="h-1 w-[70px] overflow-hidden rounded-sm"
+          className="h-1.5 w-[70px] overflow-hidden rounded-sm"
           style={{ background: "var(--border-light)" }}
           data-testid="progress-bar-track"
         >
@@ -114,7 +114,7 @@ export function EditorFooter({
         >
           {percentage}%
         </span>
-        <span className="text-[10px]" style={{ color: "var(--ink-muted)" }}>
+        <span className="text-[11px]" style={{ color: "var(--ink-muted)" }}>
           · {targetChars.toLocaleString()}자 목표
         </span>
       </div>
@@ -126,7 +126,7 @@ export function EditorFooter({
       <div className="flex items-center gap-1">
         <button
           type="button"
-          className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-[5px]"
+          className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[5px]"
           style={{
             background: timerRunning ? "none" : "rgba(245, 158, 11, 0.08)",
             color: timerRunning ? "var(--ink-muted)" : "var(--warning)",
@@ -135,20 +135,20 @@ export function EditorFooter({
           aria-label={timerRunning ? "타이머 일시정지" : "타이머 시작"}
         >
           {timerRunning ? (
-            <Pause size={13} />
+            <Pause size={15} />
           ) : (
-            <Play size={13} />
+            <Play size={15} />
           )}
         </button>
         <span className="flex items-center gap-[3px]">
           <Clock
-            size={13}
+            size={15}
             style={{
               color: timerRunning ? "var(--ink-muted)" : "var(--warning)",
             }}
           />
           <span
-            className="font-mono text-[11px] font-medium"
+            className="font-mono text-[12px] font-medium"
             style={{
               color: timerRunning ? "var(--ink-light)" : "var(--warning)",
             }}
@@ -158,7 +158,7 @@ export function EditorFooter({
         </span>
         {!timerRunning && (
           <span
-            className="text-[9px] font-semibold"
+            className="text-[11px] font-semibold"
             style={{ color: "var(--warning)" }}
           >
             일시정지

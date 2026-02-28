@@ -52,7 +52,7 @@ export function VersionHistoryDropdown({
         }`}
         aria-label="버전 이력"
       >
-        <Clock size={15} />
+        <Clock size={16} />
       </button>
 
       {open && (
@@ -65,7 +65,7 @@ export function VersionHistoryDropdown({
               className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-[7px] text-ink-muted transition-colors hover:bg-bg-alt hover:text-ink-light"
               aria-label="닫기"
             >
-              <X size={13} />
+              <X size={14} />
             </button>
           </div>
 
@@ -80,7 +80,7 @@ export function VersionHistoryDropdown({
                   key={version.versionNo}
                   type="button"
                   onClick={() => handleRollback(version.versionNo)}
-                  className="flex w-full items-center gap-1.5 px-3 py-[7px] text-left text-[11.5px] text-ink-light transition-colors hover:bg-bg-alt"
+                  className="flex w-full items-center gap-1.5 px-3 py-[7px] text-left text-xs text-ink-light transition-colors hover:bg-bg-alt"
                 >
                   <span className="min-w-[22px] font-mono text-[11px] font-semibold">
                     v{version.versionNo}
@@ -94,7 +94,7 @@ export function VersionHistoryDropdown({
                   >
                     {triggerDisplay.label}
                   </span>
-                  <span className="ml-auto font-mono text-[10px] text-ink-muted">
+                  <span className="ml-auto font-mono text-[11px] text-ink-muted">
                     {version.charCount.toLocaleString()}자 ·{" "}
                     {formatTimestamp(version.createdAt)}
                   </span>
@@ -103,7 +103,7 @@ export function VersionHistoryDropdown({
             })}
           </div>
 
-          <div className="border-t border-border-light px-3 py-[7px] text-[10px] text-ink-muted">
+          <div className="border-t border-border-light px-3 py-[7px] text-[11px] text-ink-muted">
             클릭하면 롤백해요.
           </div>
         </div>

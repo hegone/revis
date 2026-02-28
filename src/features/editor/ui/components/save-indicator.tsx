@@ -25,7 +25,7 @@ export function SaveIndicator({
     case "saved":
       return (
         <div className="flex items-center gap-1.5 text-xs text-[var(--success)]">
-          <CheckCircle size={14} />
+          <CheckCircle size={15} />
           <span>저장됐어요</span>
           {timeStr && <span className="text-ink-muted">{timeStr}</span>}
         </div>
@@ -33,14 +33,14 @@ export function SaveIndicator({
     case "saving":
       return (
         <div className="flex items-center gap-1.5 text-xs text-ink-muted">
-          <Loader size={14} className="animate-spin" />
+          <Loader size={15} className="animate-spin" />
           <span>저장 중...</span>
         </div>
       );
     case "error":
       return (
         <div className="flex items-center gap-1.5 text-xs text-[var(--error)]">
-          <AlertCircle size={14} />
+          <AlertCircle size={15} />
           <span>저장 실패</span>
           {onRetry && (
             <button
@@ -56,7 +56,7 @@ export function SaveIndicator({
     case "dirty":
       return (
         <div className="flex items-center gap-1.5 text-xs text-ink-muted">
-          <Edit size={14} />
+          <Edit size={15} />
           <span>변경사항 있음</span>
         </div>
       );

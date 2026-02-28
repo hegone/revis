@@ -14,6 +14,7 @@ interface AssistantSidebarProps {
   isOpen: boolean;
   activeTab: AssistantTab;
   onTabChange: (tab: AssistantTab) => void;
+  width?: number;
 }
 
 const TABS: { id: AssistantTab; label: string; badge: string; icon: typeof Layers }[] = [
@@ -46,7 +47,7 @@ function CodexPanel() {
             <div className="text-[12.5px] font-semibold">김서연 (주인공)</div>
           </div>
           <span
-            className="rounded-[4px] px-1.5 py-px text-[9px] font-medium"
+            className="rounded-[4px] px-1.5 py-px text-[10px] font-medium"
             style={{
               background: "var(--bg-alt)",
               color: "var(--ink-muted)",
@@ -56,7 +57,7 @@ function CodexPanel() {
           </span>
         </div>
         <p
-          className="text-[11px] leading-relaxed"
+          className="text-xs leading-relaxed"
           style={{ color: "var(--ink-light)" }}
         >
           17세 고등학생, 은발에 붉은 눈...
@@ -84,7 +85,7 @@ function CodexPanel() {
             <div className="text-[12.5px] font-semibold">파멸의 검</div>
           </div>
           <span
-            className="rounded-[4px] px-1.5 py-px text-[9px] font-medium"
+            className="rounded-[4px] px-1.5 py-px text-[10px] font-medium"
             style={{
               background: "var(--bg-alt)",
               color: "var(--ink-muted)",
@@ -94,7 +95,7 @@ function CodexPanel() {
           </span>
         </div>
         <p
-          className="text-[11px] leading-relaxed"
+          className="text-xs leading-relaxed"
           style={{ color: "var(--ink-light)" }}
         >
           고대 용족이 만든 저주받은 검...
@@ -127,7 +128,7 @@ function ContradictionPanel() {
             서연의 나이 불일치
           </span>
           <span
-            className="rounded-[4px] px-1.5 py-px text-[9px] font-semibold"
+            className="rounded-[4px] px-1.5 py-px text-[10px] font-semibold"
             style={{
               background: "rgba(220, 38, 38, 0.08)",
               color: "var(--error)",
@@ -137,7 +138,7 @@ function ContradictionPanel() {
           </span>
         </div>
         <p
-          className="mb-[7px] text-[11.5px] leading-relaxed"
+          className="mb-[7px] text-xs leading-relaxed"
           style={{ color: "var(--ink-light)" }}
         >
           3화: &ldquo;17세&rdquo; vs 7화: &ldquo;19세&rdquo;
@@ -187,7 +188,7 @@ function ContradictionPanel() {
             검의 이름 변경
           </span>
           <span
-            className="rounded-[4px] px-1.5 py-px text-[9px] font-semibold"
+            className="rounded-[4px] px-1.5 py-px text-[10px] font-semibold"
             style={{
               background: "rgba(245, 158, 11, 0.08)",
               color: "var(--warning)",
@@ -197,7 +198,7 @@ function ContradictionPanel() {
           </span>
         </div>
         <p
-          className="mb-[7px] text-[11.5px] leading-relaxed"
+          className="mb-[7px] text-xs leading-relaxed"
           style={{ color: "var(--ink-light)" }}
         >
           1화: &ldquo;파멸의 검&rdquo; vs 5화: &ldquo;멸망의 검&rdquo;
@@ -243,7 +244,7 @@ function ForeshadowPanel() {
       >
         <div className="mb-1 flex items-center gap-[5px]">
           <span
-            className="rounded-[4px] px-1.5 py-px text-[9px] font-semibold"
+            className="rounded-[4px] px-1.5 py-px text-[10px] font-semibold"
             style={{
               background: "rgba(59, 130, 246, 0.08)",
               color: "var(--info)",
@@ -261,7 +262,7 @@ function ForeshadowPanel() {
         </p>
         <div className="flex items-center gap-1.5">
           <div
-            className="h-1 flex-1 overflow-hidden rounded-sm"
+            className="h-1.5 flex-1 overflow-hidden rounded-sm"
             style={{ background: "var(--border-light)" }}
           >
             <div
@@ -270,7 +271,7 @@ function ForeshadowPanel() {
             />
           </div>
           <span
-            className="font-mono text-[9px] font-semibold"
+            className="font-mono text-[10px] font-semibold"
             style={{ color: "var(--info)" }}
           >
             40%
@@ -298,12 +299,13 @@ export function AssistantSidebar({
   isOpen,
   activeTab,
   onTabChange,
+  width = 290,
 }: AssistantSidebarProps) {
   return (
     <aside
       className="hidden shrink-0 flex-col overflow-hidden border-l transition-[width] duration-200 ease-out lg:flex"
       style={{
-        width: isOpen ? 290 : 0,
+        width: isOpen ? width : 0,
         background: "var(--bg-alt)",
         borderColor: "var(--border-light)",
       }}
@@ -321,7 +323,7 @@ export function AssistantSidebar({
             <button
               key={tab.id}
               type="button"
-              className="flex flex-1 cursor-pointer items-center justify-center gap-1 border-b-2 border-none bg-transparent py-2 text-[11px] font-medium transition-all duration-150"
+              className="flex flex-1 cursor-pointer items-center justify-center gap-1 border-b-2 border-none bg-transparent py-2.5 text-xs font-medium transition-all duration-150"
               style={{
                 color: isActive ? "var(--coral)" : "var(--ink-muted)",
                 borderBottomColor: isActive ? "var(--coral)" : "transparent",
@@ -333,10 +335,10 @@ export function AssistantSidebar({
               role="tab"
               aria-selected={isActive}
             >
-              <Icon size={15} />
+              <Icon size={16} />
               {tab.label}
               <span
-                className="rounded-[4px] px-[5px] py-px text-[9px]"
+                className="rounded-[4px] px-[5px] py-px text-[10px]"
                 style={{
                   background: isActive
                     ? "rgba(240, 98, 94, 0.08)"
