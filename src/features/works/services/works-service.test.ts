@@ -1,0 +1,319 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AuthenticatedUser } from "@/core/auth/auth-session";
+import {
+  createWorkForUser,
+  reorderEpisodesForWorkForUser,
+  updateEpisodeStatusForUser,
+} from "@/features/works/services/works-service";
+import { RepositoryError } from "@/features/works/data/repository-error";
+import { worksRepository } from "@/features/works/data/works-repository";
+import { episodesRepository } from "@/features/works/data/episodes-repository";
+
+vi.mock("@/features/works/data/works-repository", () => ({
+  worksRepository: {
+    getUserPlanById: vi.fn(),
+    countNonArchivedWorksForUser: vi.fn(),
+    createWorkForUser: vi.fn(),
+    getWorkByIdForUser: vi.fn(),
+  },
+}));
+
+vi.mock("@/features/works/data/episodes-repository", () => ({
+  episodesRepository: {
+    listEpisodesByWorkForUser: vi.fn(),
+    getEpisodeByIdForWork: vi.fn(),
+    reorderEpisodesByIdsForWork: vi.fn(),
+    updateEpisodeStatusForWork: vi.fn(),
+  },
+}));
+
+const authenticatedUser: AuthenticatedUser = {
+  id: "dcd675f0-392c-4356-b840-566cf4f08e30",
+  email: "test@example.com",
+};
+
+describe("works-service", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("returns PLAN_LIMIT_EXCEEDED when free plan already has one non-archived work", async () => {
+    vi.mocked(worksRepository.getUserPlanById).mockResolvedValue("free");
+    vi.mocked(worksRepository.countNonArchivedWorksForUser).mockResolvedValue(1);
+
+    const result = await createWorkForUser(
+      { title: "신작", genre: "판타지", platform: "kakaopage" },
+      { supabaseClient: {} as never, user: authenticatedUser },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "PLAN_LIMIT_EXCEEDED",
+        message: "무료 플랜은 작품을 1개까지만 생성할 수 있습니다.",
+        details: {
+          current: 1,
+          limit: 1,
+          plan: "free",
+        },
+      },
+    });
+  });
+
+  it("returns PLAN_LIMIT_EXCEEDED when repository detects concurrent free-plan limit race", async () => {
+    vi.mocked(worksRepository.getUserPlanById).mockResolvedValue("free");
+    vi.mocked(worksRepository.countNonArchivedWorksForUser).mockResolvedValue(0);
+    vi.mocked(worksRepository.createWorkForUser).mockRejectedValue(
+      new RepositoryError(
+        "WORK_PLAN_LIMIT_EXCEEDED",
+        "무료 플랜은 작품을 1개까지만 생성할 수 있습니다.",
+        "P0001",
+      ),
+    );
+
+    const result = await createWorkForUser(
+      { title: "신작", genre: "판타지", platform: "kakaopage" },
+      { supabaseClient: {} as never, user: authenticatedUser },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "PLAN_LIMIT_EXCEEDED",
+        message: "무료 플랜은 작품을 1개까지만 생성할 수 있습니다.",
+        details: {
+          limit: 1,
+          plan: "free",
+        },
+      },
+    });
+  });
+
+  it("rejects backward episode status transition", async () => {
+    vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
+      id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+      userId: authenticatedUser.id,
+      title: "작품",
+      genre: "판타지",
+      platform: "kakaopage",
+      status: "active",
+      settings: {},
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
+    vi.mocked(episodesRepository.getEpisodeByIdForWork).mockResolvedValue({
+      id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+      workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+      episodeNumber: 1,
+      episodeType: "main",
+      title: "1화",
+      contentJson: null,
+      contentText: null,
+      charCount: 0,
+      charCountWithSpaces: 0,
+      status: "reviewing",
+      writingTimeSeconds: 0,
+      version: 1,
+      lastSnapshotAt: null,
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
+
+    const result = await updateEpisodeStatusForUser(
+      {
+        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+        episodeId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+        status: "draft",
+      },
+      { supabaseClient: {} as never, user: authenticatedUser },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "INVALID_STATUS_TRANSITION",
+        message:
+          "회차 상태는 draft → reviewing → proofread → ready → published 순서로만 변경할 수 있습니다.",
+      },
+    });
+  });
+
+  it("returns STATUS_TRANSITION_CONFLICT when concurrent update changes current status", async () => {
+    vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
+      id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+      userId: authenticatedUser.id,
+      title: "작품",
+      genre: "판타지",
+      platform: "kakaopage",
+      status: "active",
+      settings: {},
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
+    vi.mocked(episodesRepository.getEpisodeByIdForWork).mockResolvedValue({
+      id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+      workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+      episodeNumber: 1,
+      episodeType: "main",
+      title: "1화",
+      contentJson: null,
+      contentText: null,
+      charCount: 0,
+      charCountWithSpaces: 0,
+      status: "reviewing",
+      writingTimeSeconds: 0,
+      version: 1,
+      lastSnapshotAt: null,
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
+    vi.mocked(episodesRepository.updateEpisodeStatusForWork).mockResolvedValue(null);
+
+    const result = await updateEpisodeStatusForUser(
+      {
+        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+        episodeId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+        status: "ready",
+      },
+      { supabaseClient: {} as never, user: authenticatedUser },
+    );
+
+    expect(episodesRepository.updateEpisodeStatusForWork).toHaveBeenCalledWith(
+      {} as never,
+      {
+        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+        episodeId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+        status: "ready",
+        expectedCurrentStatus: "reviewing",
+      },
+    );
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "STATUS_TRANSITION_CONFLICT",
+        message: "회차 상태가 다른 요청에서 먼저 변경되었습니다. 새로고침 후 다시 시도해주세요.",
+      },
+    });
+  });
+
+  it("returns NOT_FOUND when status update fails because work was archived concurrently", async () => {
+    vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
+      id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+      userId: authenticatedUser.id,
+      title: "작품",
+      genre: "판타지",
+      platform: "kakaopage",
+      status: "active",
+      settings: {},
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
+    vi.mocked(episodesRepository.getEpisodeByIdForWork).mockResolvedValue({
+      id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+      workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+      episodeNumber: 1,
+      episodeType: "main",
+      title: "1화",
+      contentJson: null,
+      contentText: null,
+      charCount: 0,
+      charCountWithSpaces: 0,
+      status: "reviewing",
+      writingTimeSeconds: 0,
+      version: 1,
+      lastSnapshotAt: null,
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
+    vi.mocked(episodesRepository.updateEpisodeStatusForWork).mockRejectedValue(
+      new RepositoryError(
+        "WORK_ARCHIVED",
+        "보관된 작품에는 회차를 변경할 수 없습니다.",
+        "P0001",
+      ),
+    );
+
+    const result = await updateEpisodeStatusForUser(
+      {
+        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+        episodeId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+        status: "ready",
+      },
+      { supabaseClient: {} as never, user: authenticatedUser },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "작품을 찾을 수 없습니다.",
+      },
+    });
+  });
+
+  it("rejects reorder when payload does not include all episodes exactly once", async () => {
+    vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
+      id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+      userId: authenticatedUser.id,
+      title: "작품",
+      genre: "판타지",
+      platform: "kakaopage",
+      status: "active",
+      settings: {},
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
+    vi.mocked(episodesRepository.listEpisodesByWorkForUser).mockResolvedValue([
+      {
+        id: "31bb9184-b357-449b-95e2-cf36b32f5fdb",
+        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+        episodeNumber: 1,
+        episodeType: "main",
+        title: "1화",
+        contentJson: null,
+        contentText: null,
+        charCount: 0,
+        charCountWithSpaces: 0,
+        status: "draft",
+        writingTimeSeconds: 0,
+        version: 1,
+        lastSnapshotAt: null,
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      },
+      {
+        id: "972fd25f-f1d6-4a4a-b217-51d7e4470cef",
+        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+        episodeNumber: 2,
+        episodeType: "main",
+        title: "2화",
+        contentJson: null,
+        contentText: null,
+        charCount: 0,
+        charCountWithSpaces: 0,
+        status: "draft",
+        writingTimeSeconds: 0,
+        version: 1,
+        lastSnapshotAt: null,
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      },
+    ]);
+
+    const result = await reorderEpisodesForWorkForUser(
+      {
+        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+        episodeIds: ["31bb9184-b357-449b-95e2-cf36b32f5fdb"],
+      },
+      { supabaseClient: {} as never, user: authenticatedUser },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "REORDER_INVALID",
+        message: "회차 순서 변경은 해당 작품의 모든 회차를 중복 없이 포함해야 합니다.",
+      },
+    });
+  });
+});

@@ -1,0 +1,324 @@
+import type { PostgrestError } from "@supabase/supabase-js";
+import { z } from "zod";
+import type {
+  CreateEpisodeInput,
+  Episode,
+  EpisodeStatus,
+  UpdateEpisodeInput,
+} from "@/core/types/episode";
+import { episodeRecordSchema } from "@/core/types/episode";
+import { RepositoryError } from "@/features/works/data/repository-error";
+
+type ServerSupabaseClient = Awaited<
+  ReturnType<typeof import("@/core/db/supabase/server").createServerSupabaseClient>
+>;
+
+function mapEpisodeRecord(record: z.infer<typeof episodeRecordSchema>): Episode {
+  return {
+    id: record.id,
+    workId: record.work_id,
+    episodeNumber: record.episode_number,
+    episodeType: record.episode_type,
+    title: record.title,
+    contentJson: record.content_json,
+    contentText: record.content_text,
+    charCount: record.char_count,
+    charCountWithSpaces: record.char_count_with_spaces,
+    status: record.status,
+    writingTimeSeconds: record.writing_time_seconds,
+    version: record.version,
+    lastSnapshotAt: record.last_snapshot_at,
+    createdAt: record.created_at,
+    updatedAt: record.updated_at,
+  };
+}
+
+function createRepositoryError(
+  code: string,
+  message: string,
+  postgrestError: PostgrestError | null,
+): RepositoryError {
+  if (
+    postgrestError?.code === "P0001" &&
+    postgrestError.message.includes("work_archived")
+  ) {
+    return new RepositoryError(
+      "WORK_ARCHIVED",
+      "보관된 작품에는 회차를 변경할 수 없습니다.",
+      postgrestError.code,
+      {
+        hint: postgrestError.hint ?? undefined,
+        details: postgrestError.details ?? undefined,
+      },
+    );
+  }
+
+  return new RepositoryError(code, message, postgrestError?.code, {
+    hint: postgrestError?.hint ?? undefined,
+    details: postgrestError?.details ?? undefined,
+  });
+}
+
+/**
+ * Represents data-layer operations for episodes.
+ */
+export interface EpisodesRepository {
+  listEpisodesByWorkForUser: (
+    supabaseClient: ServerSupabaseClient,
+    input: { workId: string },
+  ) => Promise<Episode[]>;
+  getEpisodeByIdForWork: (
+    supabaseClient: ServerSupabaseClient,
+    input: { workId: string; episodeId: string },
+  ) => Promise<Episode | null>;
+  createEpisodeForWork: (
+    supabaseClient: ServerSupabaseClient,
+    input: CreateEpisodeInput,
+  ) => Promise<Episode>;
+  updateEpisodeForWork: (
+    supabaseClient: ServerSupabaseClient,
+    input: UpdateEpisodeInput,
+  ) => Promise<Episode | null>;
+  deleteEpisodeForWork: (
+    supabaseClient: ServerSupabaseClient,
+    input: { workId: string; episodeId: string },
+  ) => Promise<boolean>;
+  updateEpisodeStatusForWork: (
+    supabaseClient: ServerSupabaseClient,
+    input: {
+      workId: string;
+      episodeId: string;
+      status: EpisodeStatus;
+      expectedCurrentStatus: EpisodeStatus;
+    },
+  ) => Promise<Episode | null>;
+  reorderEpisodesByIdsForWork: (
+    supabaseClient: ServerSupabaseClient,
+    input: { workId: string; episodeIds: string[] },
+  ) => Promise<Episode[]>;
+}
+
+/**
+ * Provides repository methods for episodes CRUD.
+ */
+export const episodesRepository: EpisodesRepository = {
+  async listEpisodesByWorkForUser(supabaseClient, { workId }) {
+    const { data, error } = await supabaseClient
+      .from("episodes")
+      .select("*")
+      .eq("work_id", workId)
+      .order("episode_number", { ascending: true });
+
+    if (error) {
+      throw createRepositoryError(
+        "EPISODES_LIST_QUERY_FAILED",
+        "회차 목록을 조회하지 못했습니다.",
+        error,
+      );
+    }
+
+    const parsed = episodeRecordSchema.array().safeParse(data ?? []);
+    if (!parsed.success) {
+      throw new RepositoryError(
+        "EPISODES_LIST_PARSE_FAILED",
+        "회차 목록 응답 파싱에 실패했습니다.",
+      );
+    }
+
+    return parsed.data.map(mapEpisodeRecord);
+  },
+
+  async getEpisodeByIdForWork(supabaseClient, { workId, episodeId }) {
+    const { data, error } = await supabaseClient
+      .from("episodes")
+      .select("*")
+      .eq("id", episodeId)
+      .eq("work_id", workId)
+      .maybeSingle();
+
+    if (error) {
+      throw createRepositoryError(
+        "EPISODE_QUERY_FAILED",
+        "회차 정보를 조회하지 못했습니다.",
+        error,
+      );
+    }
+
+    if (!data) {
+      return null;
+    }
+
+    const parsed = episodeRecordSchema.safeParse(data);
+    if (!parsed.success) {
+      throw new RepositoryError(
+        "EPISODE_PARSE_FAILED",
+        "회차 응답 파싱에 실패했습니다.",
+      );
+    }
+
+    return mapEpisodeRecord(parsed.data);
+  },
+
+  async createEpisodeForWork(supabaseClient, input) {
+    const { data, error } = await supabaseClient
+      .from("episodes")
+      .insert({
+        work_id: input.workId,
+        episode_number: input.episodeNumber,
+        episode_type: input.episodeType,
+        title: input.title ?? null,
+      })
+      .select("*")
+      .single();
+
+    if (error) {
+      throw createRepositoryError(
+        "EPISODE_CREATE_FAILED",
+        "회차를 생성하지 못했습니다.",
+        error,
+      );
+    }
+
+    const parsed = episodeRecordSchema.safeParse(data);
+    if (!parsed.success) {
+      throw new RepositoryError(
+        "EPISODE_CREATE_PARSE_FAILED",
+        "생성된 회차 응답 파싱에 실패했습니다.",
+      );
+    }
+
+    return mapEpisodeRecord(parsed.data);
+  },
+
+  async updateEpisodeForWork(supabaseClient, input) {
+    const { data, error } = await supabaseClient
+      .from("episodes")
+      .update({
+        ...(input.episodeNumber !== undefined
+          ? { episode_number: input.episodeNumber }
+          : {}),
+        ...(input.episodeType !== undefined
+          ? { episode_type: input.episodeType }
+          : {}),
+        ...(input.title !== undefined ? { title: input.title || null } : {}),
+        ...(input.contentJson !== undefined ? { content_json: input.contentJson } : {}),
+        ...(input.contentText !== undefined ? { content_text: input.contentText } : {}),
+        ...(input.charCount !== undefined ? { char_count: input.charCount } : {}),
+        ...(input.charCountWithSpaces !== undefined
+          ? { char_count_with_spaces: input.charCountWithSpaces }
+          : {}),
+        ...(input.writingTimeSeconds !== undefined
+          ? { writing_time_seconds: input.writingTimeSeconds }
+          : {}),
+      })
+      .eq("id", input.episodeId)
+      .eq("work_id", input.workId)
+      .select("*")
+      .maybeSingle();
+
+    if (error) {
+      throw createRepositoryError(
+        "EPISODE_UPDATE_FAILED",
+        "회차를 수정하지 못했습니다.",
+        error,
+      );
+    }
+
+    if (!data) {
+      return null;
+    }
+
+    const parsed = episodeRecordSchema.safeParse(data);
+    if (!parsed.success) {
+      throw new RepositoryError(
+        "EPISODE_UPDATE_PARSE_FAILED",
+        "수정된 회차 응답 파싱에 실패했습니다.",
+      );
+    }
+
+    return mapEpisodeRecord(parsed.data);
+  },
+
+  async deleteEpisodeForWork(supabaseClient, { workId, episodeId }) {
+    const { data, error } = await supabaseClient
+      .from("episodes")
+      .delete()
+      .eq("id", episodeId)
+      .eq("work_id", workId)
+      .select("id")
+      .maybeSingle();
+
+    if (error) {
+      throw createRepositoryError(
+        "EPISODE_DELETE_FAILED",
+        "회차를 삭제하지 못했습니다.",
+        error,
+      );
+    }
+
+    return Boolean(data);
+  },
+
+  async updateEpisodeStatusForWork(
+    supabaseClient,
+    { workId, episodeId, status, expectedCurrentStatus },
+  ) {
+    const { data, error } = await supabaseClient
+      .from("episodes")
+      .update({
+        status,
+      })
+      .eq("id", episodeId)
+      .eq("work_id", workId)
+      .eq("status", expectedCurrentStatus)
+      .select("*")
+      .maybeSingle();
+
+    if (error) {
+      throw createRepositoryError(
+        "EPISODE_STATUS_UPDATE_FAILED",
+        "회차 상태를 변경하지 못했습니다.",
+        error,
+      );
+    }
+
+    if (!data) {
+      return null;
+    }
+
+    const parsed = episodeRecordSchema.safeParse(data);
+    if (!parsed.success) {
+      throw new RepositoryError(
+        "EPISODE_STATUS_UPDATE_PARSE_FAILED",
+        "상태 변경 회차 응답 파싱에 실패했습니다.",
+      );
+    }
+
+    return mapEpisodeRecord(parsed.data);
+  },
+
+  async reorderEpisodesByIdsForWork(supabaseClient, { workId, episodeIds }) {
+    const { data, error } = await supabaseClient.rpc("reorder_work_episodes", {
+      p_work_id: workId,
+      p_episode_ids: episodeIds,
+    });
+
+    if (error) {
+      throw createRepositoryError(
+        "EPISODE_REORDER_FAILED",
+        "회차 순서를 변경하지 못했습니다.",
+        error,
+      );
+    }
+
+    const parsed = episodeRecordSchema.array().safeParse(data ?? []);
+    if (!parsed.success) {
+      throw new RepositoryError(
+        "EPISODE_REORDER_PARSE_FAILED",
+        "회차 순서 변경 응답 파싱에 실패했습니다.",
+      );
+    }
+
+    return parsed.data.map(mapEpisodeRecord);
+  },
+};

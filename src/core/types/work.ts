@@ -1,0 +1,154 @@
+import { z } from "zod";
+
+/**
+ * Defines the supported plan types for plan-limit checks.
+ */
+export const userPlanSchema = z.enum(["free", "pro", "master"]);
+
+/**
+ * Represents the allowed publication platforms for MVP.
+ */
+export const workPlatformSchema = z.enum([
+  "kakaopage",
+  "munpia",
+  "novelpia",
+  "series",
+  "ridi",
+]);
+
+/**
+ * Represents the allowed work lifecycle states.
+ */
+export const workStatusSchema = z.enum([
+  "active",
+  "completed",
+  "hiatus",
+  "archived",
+]);
+
+/**
+ * Parses a raw `works` table record.
+ */
+export const workRecordSchema = z.object({
+  id: z.string().uuid(),
+  user_id: z.string().uuid(),
+  title: z.string().min(1),
+  genre: z.string().nullable(),
+  platform: workPlatformSchema.nullable(),
+  status: workStatusSchema,
+  settings: z.record(z.string(), z.unknown()),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+/**
+ * Parses create-work action input payloads.
+ */
+export const createWorkInputSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(1, "작품 제목을 입력해주세요.")
+    .max(100, "작품 제목은 100자 이내여야 합니다."),
+  genre: z
+    .string()
+    .trim()
+    .min(1, "장르를 입력해주세요.")
+    .max(50, "장르는 50자 이내여야 합니다."),
+  platform: workPlatformSchema,
+});
+
+/**
+ * Parses update-work action input payloads.
+ */
+export const updateWorkInputSchema = z
+  .object({
+    workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
+    title: z
+      .string()
+      .trim()
+      .min(1, "작품 제목을 입력해주세요.")
+      .max(100, "작품 제목은 100자 이내여야 합니다.")
+      .optional(),
+    genre: z
+      .string()
+      .trim()
+      .min(1, "장르를 입력해주세요.")
+      .max(50, "장르는 50자 이내여야 합니다.")
+      .optional(),
+    platform: workPlatformSchema.optional(),
+    status: workStatusSchema.optional(),
+  })
+  .refine(
+    (value) =>
+      value.title !== undefined ||
+      value.genre !== undefined ||
+      value.platform !== undefined ||
+      value.status !== undefined,
+    {
+      message: "수정할 항목을 하나 이상 전달해주세요.",
+      path: ["workId"],
+    },
+  );
+
+/**
+ * Parses list-works action input payloads.
+ */
+export const listWorksInputSchema = z.object({
+  includeArchived: z.boolean().optional(),
+});
+
+/**
+ * Parses get-work action input payloads.
+ */
+export const getWorkInputSchema = z.object({
+  workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
+  includeArchived: z.boolean().optional(),
+});
+
+/**
+ * Parses archive-work action input payloads.
+ */
+export const archiveWorkInputSchema = z.object({
+  workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
+});
+
+/**
+ * Represents a user plan value.
+ */
+export type UserPlan = z.infer<typeof userPlanSchema>;
+
+/**
+ * Represents a work platform value.
+ */
+export type WorkPlatform = z.infer<typeof workPlatformSchema>;
+
+/**
+ * Represents a work status value.
+ */
+export type WorkStatus = z.infer<typeof workStatusSchema>;
+
+/**
+ * Represents a domain work model.
+ */
+export interface Work {
+  id: string;
+  userId: string;
+  title: string;
+  genre: string | null;
+  platform: WorkPlatform | null;
+  status: WorkStatus;
+  settings: Record<string, unknown>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * Represents parsed create-work payload.
+ */
+export type CreateWorkInput = z.infer<typeof createWorkInputSchema>;
+
+/**
+ * Represents parsed update-work payload.
+ */
+export type UpdateWorkInput = z.infer<typeof updateWorkInputSchema>;
