@@ -114,3 +114,53 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Tiptap editor prose */
+.editor-prose {
+  min-height: 100%;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  caret-color: var(--coral);
+}
+
+.editor-prose p {
+  margin-bottom: 0.5em;
+}
+
+.editor-prose p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--ink-muted);
+  font-weight: 300;
+  pointer-events: none;
+  height: 0;
+}
+
+.editor-prose blockquote {
+  border-left: 3px solid var(--border);
+  padding-left: 1rem;
+  color: var(--ink-light);
+  font-style: italic;
+}
+
+.editor-prose hr {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 2em 0;
+}
+
+/* Toast slide-up animation */
+@keyframes slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-slide-up {
+  animation: slide-up 0.2s ease-out;
+}
