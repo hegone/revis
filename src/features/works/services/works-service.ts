@@ -15,14 +15,6 @@ type ServerSupabaseClient = Awaited<
   ReturnType<typeof import("@/core/db/supabase/server").createServerSupabaseClient>
 >;
 
-const EPISODE_STATUS_FLOW: EpisodeStatus[] = [
-  "draft",
-  "reviewing",
-  "proofread",
-  "ready",
-  "published",
-];
-
 /**
  * Represents dependencies required by works service functions.
  */
@@ -666,7 +658,7 @@ export async function reorderEpisodesForWorkForUser(
 }
 
 /**
- * Updates an episode status with forward-only transition validation.
+ * Updates an episode status with optimistic concurrency validation.
  */
 export async function updateEpisodeStatusForUser(
   input: { workId: string; episodeId: string; status: EpisodeStatus },
@@ -694,19 +686,6 @@ export async function updateEpisodeStatusForUser(
         error: {
           code: "NOT_FOUND",
           message: "회차를 찾을 수 없습니다.",
-        },
-      };
-    }
-
-    const currentStatusIndex = EPISODE_STATUS_FLOW.indexOf(episode.status);
-    const nextStatusIndex = EPISODE_STATUS_FLOW.indexOf(input.status);
-    if (nextStatusIndex < currentStatusIndex) {
-      return {
-        success: false,
-        error: {
-          code: "INVALID_STATUS_TRANSITION",
-          message:
-            "회차 상태는 draft → reviewing → proofread → ready → published 순서로만 변경할 수 있습니다.",
         },
       };
     }

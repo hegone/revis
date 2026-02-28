@@ -89,7 +89,7 @@ describe("works-service", () => {
     });
   });
 
-  it("rejects backward episode status transition", async () => {
+  it("allows backward episode status transition", async () => {
     vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
       id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
       userId: authenticatedUser.id,
@@ -118,6 +118,23 @@ describe("works-service", () => {
       createdAt: "2026-02-28T00:00:00.000Z",
       updatedAt: "2026-02-28T00:00:00.000Z",
     });
+    vi.mocked(episodesRepository.updateEpisodeStatusForWork).mockResolvedValue({
+      id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+      workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+      episodeNumber: 1,
+      episodeType: "main",
+      title: "1화",
+      contentJson: null,
+      contentText: null,
+      charCount: 0,
+      charCountWithSpaces: 0,
+      status: "draft",
+      writingTimeSeconds: 0,
+      version: 1,
+      lastSnapshotAt: null,
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
 
     const result = await updateEpisodeStatusForUser(
       {
@@ -128,12 +145,35 @@ describe("works-service", () => {
       { supabaseClient: {} as never, user: authenticatedUser },
     );
 
+    expect(episodesRepository.updateEpisodeStatusForWork).toHaveBeenCalledWith(
+      {} as never,
+      {
+        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+        episodeId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+        status: "draft",
+        expectedCurrentStatus: "reviewing",
+      },
+    );
     expect(result).toEqual({
-      success: false,
-      error: {
-        code: "INVALID_STATUS_TRANSITION",
-        message:
-          "회차 상태는 draft → reviewing → proofread → ready → published 순서로만 변경할 수 있습니다.",
+      success: true,
+      data: {
+        episode: {
+          id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+          workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+          episodeNumber: 1,
+          episodeType: "main",
+          title: "1화",
+          contentJson: null,
+          contentText: null,
+          charCount: 0,
+          charCountWithSpaces: 0,
+          status: "draft",
+          writingTimeSeconds: 0,
+          version: 1,
+          lastSnapshotAt: null,
+          createdAt: "2026-02-28T00:00:00.000Z",
+          updatedAt: "2026-02-28T00:00:00.000Z",
+        },
       },
     });
   });

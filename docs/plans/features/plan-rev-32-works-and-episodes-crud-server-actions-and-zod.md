@@ -134,7 +134,7 @@
 | 2026-02-28 | `platform`은 enum(`kakaopage` \| `munpia` \| `novelpia` \| `series` \| `ridi`), `genre`는 string(프리셋은 UI) | 장르는 확장 빈도가 높고, 플랫폼은 MVP 범위에서 값 집합이 안정적이기 때문 |
 | 2026-02-28 | 작품 삭제는 `status=archived`로 처리(soft) | 스키마 변경 없이 복구 가능하고, MVP에서 데이터 보존이 유리하기 때문 |
 | 2026-02-28 | 회차 순서 변경은 `reorderEpisodesAction`으로 서버에서 원자적 지원 | UNIQUE 충돌/부분 실패/경합 리스크를 줄이기 위함 |
-| 2026-02-28 | 회차 상태 전이는 정방향만 허용 | 규칙을 단순화하고, MVP에서 예측 가능한 워크플로우를 제공하기 위함 |
+| 2026-02-28 | 회차 상태 전이는 양방향(스킵 허용)으로 둔다 | 수정/되돌리기 등 편집 워크플로우를 방해하지 않기 위함 |
 | 2026-02-28 | `episode_number = 0`을 허용하고, 프롤로그 식별은 `episode_type` 필드로 처리 | 번호 정책(0 허용)과 도메인 의미(프롤로그 라벨)를 분리해 확장성을 확보하기 위함 |
 | 2026-02-28 | 회차 reorder는 사용자가 준 순서를 존중하되 번호는 연속으로 재부여 | 드래그 결과를 그대로 반영하면서 `UNIQUE(work_id, episode_number)` 정합성을 유지하기 위함 |
 
@@ -143,7 +143,7 @@
 - [x] `platform`은 enum(`kakaopage` \| `munpia` \| `novelpia` \| `series` \| `ridi`), `genre`는 string(프리셋은 UI)로 처리
 - [x] 작품 삭제는 `status=archived`로 처리(soft delete)
 - [x] 회차 순서 변경은 `reorderEpisodesAction`으로 서버에서 원자적으로 처리(가능하면 단일 RPC)
-- [x] 회차 상태 전이는 정방향만 허용(draft → reviewing → proofread → ready → published)
+- [x] 회차 상태 전이는 양방향(스킵 허용)으로 둔다 (`draft`/`reviewing`/`proofread`/`ready`/`published`)
 - [x] `episode_number = 0` 허용, 프롤로그 의미는 `episode_type`으로 판별
 - [x] reorder는 입력 순서를 존중, 번호는 연속(0이 존재하면 0..N-1 / 없으면 1..N)
 
