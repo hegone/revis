@@ -52,7 +52,7 @@ src/
 │   ├── hooks/
 │   ├── utils/
 │   └── config/
-└── middleware.ts
+└── proxy.ts
 ```
 
 ## Layering Model

@@ -4,7 +4,7 @@
 
 **Goal:** Google/Kakao 소셜 로그인 UI, 로그인 페이지, 로그아웃 UI, 최소 대시보드 스텁을 구현하여 REV-2의 프론트엔드 수락 기준을 충족한다.
 
-**Architecture:** 로그인 페이지는 `(marketing)` 라우트 그룹 내 Server Component로 인증 상태를 확인하고 이미 로그인된 경우 리다이렉트한다. OAuth 트리거는 Client Component에서 Supabase Browser Client의 `signInWithOAuth`를 호출하여 해당 provider로 브라우저를 리다이렉트한다. 인증 콜백 처리는 기존 `app/auth/callback/route.ts`가 수행하고, 성공 시 `(auth)` 라우트 그룹의 대시보드에 도착한다. 미들웨어(`middleware.ts`)가 비인증 접근을 `/login`으로 차단하는 기능은 이미 구현 완료.
+**Architecture:** 로그인 페이지는 `(marketing)` 라우트 그룹 내 Server Component로 인증 상태를 확인하고 이미 로그인된 경우 리다이렉트한다. OAuth 트리거는 Client Component에서 Supabase Browser Client의 `signInWithOAuth`를 호출하여 해당 provider로 브라우저를 리다이렉트한다. 인증 콜백 처리는 기존 `app/auth/callback/route.ts`가 수행하고, 성공 시 `(auth)` 라우트 그룹의 대시보드에 도착한다. 프록시(`proxy.ts`)가 비인증 접근을 `/login`으로 차단하는 기능은 이미 구현 완료.
 
 **Tech Stack:** Next.js 16 App Router, TypeScript strict, Tailwind CSS, shadcn/ui (Button), `@supabase/ssr` (browser client), Vitest + React Testing Library
 
@@ -24,7 +24,7 @@
 |------|------|------|
 | OAuth 콜백 핸들러 | `app/auth/callback/route.ts` | code exchange → 세션 쿠키 생성 → 리다이렉트 |
 | 로그아웃 API | `app/api/auth/logout/route.ts` | POST → signOut → 쿠키 정리 |
-| 인증 미들웨어 | `middleware.ts` | 보호 경로 → `/login?next=` 리다이렉트 |
+| 인증 프록시 | `proxy.ts` | 보호 경로 → `/login?next=` 리다이렉트 |
 | 인증 유틸 | `src/core/auth/auth-session.ts` | `requireAuth`, `getAuthUserOrNull`, `AuthError` |
 | 브라우저 클라이언트 | `src/core/db/supabase/client.ts` | `createBrowserSupabaseClient()` |
 | DB 사용자 동기화 | `supabase/migrations/*_rev2_*` | `auth.users` → `public.users` 트리거 |

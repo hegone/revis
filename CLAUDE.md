@@ -18,7 +18,7 @@ Never make the AI decide for the author. This is a "semi-automatic trust loop."
 
 ## Tech Stack
 
-- **Framework:** Next.js 14 App Router, TypeScript strict mode
+- **Framework:** Next.js 16 App Router, TypeScript strict mode
 - **UI:** React + Tailwind CSS + shadcn/ui + Tiptap (ProseMirror)
 - **Database:** Supabase PostgreSQL 15+ with RLS + pgvector
 - **Auth:** Supabase Auth (Google, Kakao social login)
@@ -46,6 +46,19 @@ pnpm db:generate      # Generate Supabase types
 ```
 
 **Every change must pass:** `pnpm typecheck && pnpm lint && pnpm test`
+
+---
+
+## Skill Invocation (Required)
+
+Invoke these skills proactively based on what you are changing (do this **before** implementing):
+
+- `$next-best-practices` — edits under `app/` or `src/app/`, `route.ts`, Server Actions, RSC boundaries, async `params/searchParams`, metadata, and edge entrypoints (`proxy.ts` in Next.js 16).
+- `$vercel-react-best-practices` — any React/Next changes that can impact waterfalls, bundle size, hydration, global event listeners, re-renders, or rendering performance.
+- `$security-best-practices` — auth/session/cookies, redirects/origin handling, security headers/CSP, rendering user-provided content, uploads, secrets/env vars, and request-facing endpoints.
+- `$supabase-postgres-best-practices` — Supabase SQL/migrations, RLS policies, indexes, query performance, connection management, and schema design.
+
+If multiple apply, default to: `$security-best-practices` → `$next-best-practices` → `$vercel-react-best-practices` → `$supabase-postgres-best-practices`.
 
 ---
 
@@ -81,10 +94,11 @@ src/
 │   ├── hooks/               # Shared React hooks
 │   ├── utils/               # Pure utilities (logger, formatting)
 │   └── config/              # Env vars, feature flags, plan limits
-└── middleware.ts
+└── proxy.ts
 ```
 
 Each feature module follows this internal structure:
+
 ```
 features/<domain>/
 ├── types.ts              # Feature-specific types
@@ -112,15 +126,15 @@ Types ← Data ← Services ← UI
                 Server Actions / API Routes
 ```
 
-| Layer    | May Import                        | Must NOT Import              |
-|----------|-----------------------------------|------------------------------|
-| Types    | Zod, TS stdlib only               | Everything else              |
-| Data     | Types, core/db, core/config       | Services, UI                 |
-| Services | Data, Types, Core                 | UI, API Routes               |
+| Layer                 | May Import                  | Must NOT Import  |
+| --------------------- | --------------------------- | ---------------- |
+| Types                 | Zod, TS stdlib only         | Everything else  |
+| Data                  | Types, core/db, core/config | Services, UI     |
+| Services              | Data, Types, Core           | UI, API Routes   |
 | UI (Server Component) | Services, Data, Types, Core | —                |
 | UI (Client Component) | Types, core/hooks, core/ui  | data/, services/ |
-| Server Actions | Services, Types, Core        | UI components                |
-| API Routes     | Services, Types, Core        | UI components                |
+| Server Actions        | Services, Types, Core       | UI components    |
+| API Routes            | Services, Types, Core       | UI components    |
 
 ### The Critical Rule
 
@@ -142,6 +156,7 @@ Shared code lives in `core/`. If two features need the same thing, promote it.
 ## Code Style Rules
 
 ### File Naming
+
 - All files: **kebab-case** (`codex-repository.ts`, `suggestion-card.tsx`)
 - React exports: **PascalCase** (`SuggestionCard`)
 - Types/interfaces: **PascalCase** (`CodexEntry`)
@@ -150,16 +165,19 @@ Shared code lives in `core/`. If two features need the same thing, promote it.
 - Zod schemas: **camelCase + Schema** (`createWorkSchema`)
 
 ### Size Limits
+
 - File: ≤ 1,200 lines
 - Function: ≤ 100 lines
 - Function parameters: ≤ 6
 - Exported functions per file: ≤ 10
 
 ### Banned Names
+
 Never use these as standalone identifiers:
 `data`, `result`, `response`, `item`, `info`, `handler`, `manager`, `helper`, `utils` (except `core/utils/`), `misc`, `temp`, `stuff`
 
 ### Comments
+
 - Comments explain **why**, never **what**
 - No commented-out code blocks
 - No unused imports
@@ -179,6 +197,7 @@ const { title, genre } = await req.json();
 ```
 
 Enums from the database must be parsed safely:
+
 ```typescript
 // ✅ Correct
 const status = episodeStatusSchema.parse(row.status);
@@ -200,8 +219,13 @@ const status = row.status as EpisodeStatus;
 ```typescript
 // ✅ Correct API error response
 return Response.json(
-  { error: { code: 'PLAN_LIMIT_EXCEEDED', message: '무료 플랜의 설정 등록 한도(50개)에 도달했습니다.' } },
-  { status: 403 }
+  {
+    error: {
+      code: "PLAN_LIMIT_EXCEEDED",
+      message: "무료 플랜의 설정 등록 한도(50개)에 도달했습니다.",
+    },
+  },
+  { status: 403 },
 );
 ```
 
@@ -212,6 +236,7 @@ return Response.json(
 ### RLS (Row Level Security)
 
 All tables have RLS policies. The ownership chain:
+
 ```
 User → Works → Episodes, CodexEntries, Contradictions, Foreshadowing, AnalysisJobs
 ```
@@ -246,6 +271,7 @@ All AI operations are **async jobs**:
 ```
 
 Constraints:
+
 - Max 2 concurrent jobs per user
 - 120-second timeout, 2 retries with exponential backoff
 - **Every AI call must log:** job_id, type, input_length, model, token_usage, execution_time
@@ -257,19 +283,19 @@ Constraints:
 
 **Theme:** "작가의 서재" — Ink & Coral
 
-| Token       | Value     | Usage                              |
-|-------------|-----------|------------------------------------|
-| `--ink`     | #1E293B   | Primary text, headings, nav        |
-| `--ink-light` | #475569 | Body text                          |
-| `--ink-muted` | #94A3B8 | Secondary text, labels             |
-| `--coral`   | #F0625E   | **Only accent.** CTA, alerts, active states (max 3 per screen) |
-| `--bg`      | #FAFAF7   | Page background (warm off-white)   |
-| `--surface` | #FFFFFF   | Cards, modals, dropdowns           |
-| `--border`  | #E8E6E1   | Default borders                    |
-| `--error`   | #DC2626   | High-severity contradictions       |
-| `--warning` | #F59E0B   | Medium contradictions, foreshadow reminders |
-| `--success` | #10B981   | Approved, resolved, proofread pass |
-| `--info`    | #3B82F6   | Informational, links               |
+| Token         | Value   | Usage                                                          |
+| ------------- | ------- | -------------------------------------------------------------- |
+| `--ink`       | #1E293B | Primary text, headings, nav                                    |
+| `--ink-light` | #475569 | Body text                                                      |
+| `--ink-muted` | #94A3B8 | Secondary text, labels                                         |
+| `--coral`     | #F0625E | **Only accent.** CTA, alerts, active states (max 3 per screen) |
+| `--bg`        | #FAFAF7 | Page background (warm off-white)                               |
+| `--surface`   | #FFFFFF | Cards, modals, dropdowns                                       |
+| `--border`    | #E8E6E1 | Default borders                                                |
+| `--error`     | #DC2626 | High-severity contradictions                                   |
+| `--warning`   | #F59E0B | Medium contradictions, foreshadow reminders                    |
+| `--success`   | #10B981 | Approved, resolved, proofread pass                             |
+| `--info`      | #3B82F6 | Informational, links                                           |
 
 **Fonts:** Noto Serif KR (headings), Libre Bodoni (english display), Noto Sans KR (body), JetBrains Mono (code)
 **Grid:** 8px base. Spacing tokens: --space-1 (4px) through --space-8 (64px)
@@ -281,29 +307,29 @@ Full reference: `docs/DESIGN.md` and `docs/DESIGN_PRINCIPLE.md`
 
 ## Security — Non-Negotiable
 
-| Rule | Detail |
-|------|--------|
-| No secrets in code | API keys, tokens, DB strings never committed |
-| Client env vars | Only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
-| Manuscript data | NEVER logged, NEVER sent to analytics |
-| LLM scope | Only the specific episode text, not bulk content |
-| Auth | Supabase Auth, JWT in httpOnly cookies |
-| Authorization | Two-level: app middleware + PostgreSQL RLS |
-| Input validation | Zod schemas at ALL API/action boundaries |
-| Dependencies | Exact versions only, `pnpm audit` in CI |
+| Rule               | Detail                                                              |
+| ------------------ | ------------------------------------------------------------------- |
+| No secrets in code | API keys, tokens, DB strings never committed                        |
+| Client env vars    | Only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
+| Manuscript data    | NEVER logged, NEVER sent to analytics                               |
+| LLM scope          | Only the specific episode text, not bulk content                    |
+| Auth               | Supabase Auth, JWT in httpOnly cookies                              |
+| Authorization      | Two-level: app middleware + PostgreSQL RLS                          |
+| Input validation   | Zod schemas at ALL API/action boundaries                            |
+| Dependencies       | Exact versions only, `pnpm audit` in CI                             |
 
 ---
 
 ## Key Domain Types
 
 ```typescript
-type Plan = 'free' | 'pro' | 'master';
-type WorkStatus = 'active' | 'completed' | 'hiatus' | 'archived';
-type EpisodeStatus = 'draft' | 'reviewing' | 'proofread' | 'ready' | 'published';
-type CodexCategory = 'character' | 'place' | 'item' | 'skill' | 'faction' | 'event' | 'custom';
-type Severity = 'high' | 'medium' | 'low';
-type JobStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
-type AnalysisType = 'extract_settings' | 'full_contradiction_scan' | 'proofread' | 'inline_check';
+type Plan = "free" | "pro" | "master";
+type WorkStatus = "active" | "completed" | "hiatus" | "archived";
+type EpisodeStatus = "draft" | "reviewing" | "proofread" | "ready" | "published";
+type CodexCategory = "character" | "place" | "item" | "skill" | "faction" | "event" | "custom";
+type Severity = "high" | "medium" | "low";
+type JobStatus = "pending" | "running" | "completed" | "failed" | "cancelled";
+type AnalysisType = "extract_settings" | "full_contradiction_scan" | "proofread" | "inline_check";
 ```
 
 ---
@@ -345,17 +371,17 @@ type AnalysisType = 'extract_settings' | 'full_contradiction_scan' | 'proofread'
 
 ```typescript
 // ❌ Importing data layer in a Client Component
-'use client';
-import { getEpisode } from '@/features/editor/data/episode-repository';
+"use client";
+import { getEpisode } from "@/features/editor/data/episode-repository";
 
 // ✅ Use a Server Action instead
-'use client';
-import { getEpisodeAction } from '@/features/editor/actions';
+("use client");
+import { getEpisodeAction } from "@/features/editor/actions";
 ```
 
 ```typescript
 // ❌ Cross-feature import
-import { CodexPanel } from '@/features/codex/ui/components/CodexPanel';
+import { CodexPanel } from "@/features/codex/ui/components/CodexPanel";
 // in features/editor/ui/components/EditorSidebar.tsx
 
 // ✅ Import through app-level composition or shared core
@@ -363,10 +389,10 @@ import { CodexPanel } from '@/features/codex/ui/components/CodexPanel';
 
 ```typescript
 // ❌ Logging manuscript content
-logger.info('Episode saved', { content: episode.contentText });
+logger.info("Episode saved", { content: episode.contentText });
 
 // ✅ Safe logging
-logger.info('Episode saved', {
+logger.info("Episode saved", {
   episodeId: episode.id,
   charCount: episode.charCount,
   contentPreview: episode.contentText.slice(0, 50),
@@ -383,13 +409,15 @@ const status = episodeStatusSchema.parse(row.status);
 
 ```typescript
 // ❌ Silent error swallowing
-try { await save(); } catch {}
+try {
+  await save();
+} catch {}
 
 // ✅ Always handle
 try {
   await save();
 } catch (error) {
-  logger.error('Failed to save episode', { episodeId, error });
+  logger.error("Failed to save episode", { episodeId, error });
   throw error;
 }
 ```
@@ -398,16 +426,16 @@ try {
 
 ## Documentation Map
 
-| Doc | What It Covers |
-|-----|----------------|
-| `docs/ARCHITECTURE.md` | **★ Start here.** Layer model, import rules, feature structure |
-| `docs/GOLDEN_PRINCIPLES.md` | **★ Quality bible.** All coding invariants, severity levels |
-| `docs/DESIGN.md` | Visual system, component hierarchy, editor layout |
-| `docs/DESIGN_PRINCIPLE.md` | Full color/typography/spacing token reference |
-| `docs/SECURITY.md` | Secrets, data classification, LLM handling, auth |
-| `docs/RELIABILITY.md` | Performance targets, autosave resilience, error budgets |
-| `docs/PRODUCT_SENSE.md` | Product values, user persona, decision framework |
-| `docs/QUALITY_SCORE.md` | Per-feature quality grades |
-| `docs/PLANS.md` | How to write & manage execution plans |
-| `docs/product-plan.md` | Full product specification (features, roadmap, pricing) |
-| `docs/revis-backend-plan.md` | Backend: schema, API spec, pipelines, cost control |
+| Doc                          | What It Covers                                                 |
+| ---------------------------- | -------------------------------------------------------------- |
+| `docs/ARCHITECTURE.md`       | **★ Start here.** Layer model, import rules, feature structure |
+| `docs/GOLDEN_PRINCIPLES.md`  | **★ Quality bible.** All coding invariants, severity levels    |
+| `docs/DESIGN.md`             | Visual system, component hierarchy, editor layout              |
+| `docs/DESIGN_PRINCIPLE.md`   | Full color/typography/spacing token reference                  |
+| `docs/SECURITY.md`           | Secrets, data classification, LLM handling, auth               |
+| `docs/RELIABILITY.md`        | Performance targets, autosave resilience, error budgets        |
+| `docs/PRODUCT_SENSE.md`      | Product values, user persona, decision framework               |
+| `docs/QUALITY_SCORE.md`      | Per-feature quality grades                                     |
+| `docs/PLANS.md`              | How to write & manage execution plans                          |
+| `docs/product-plan.md`       | Full product specification (features, roadmap, pricing)        |
+| `docs/revis-backend-plan.md` | Backend: schema, API spec, pipelines, cost control             |

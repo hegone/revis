@@ -19,20 +19,20 @@ This is a **semi-automatic trust loop**, not an AI writing tool.
 
 ## Tech Stack
 
-| Layer         | Technology                          |
-|---------------|-------------------------------------|
-| Framework     | Next.js 14 (App Router)             |
-| Language      | TypeScript (strict mode)            |
-| UI            | React, Tailwind CSS, shadcn/ui      |
-| Editor        | Tiptap (ProseMirror)                |
-| Database      | Supabase (PostgreSQL 15+ with RLS)  |
-| Vector Search | Supabase pgvector                   |
-| Auth          | Supabase Auth (Google, Kakao)       |
-| AI/LLM        | OpenAI API (GPT-5 Nano)             |
-| Deployment    | Vercel (serverless)                 |
-| Package Mgr   | pnpm (exact versions only)          |
-| Testing       | Vitest + React Testing Library      |
-| Linting       | ESLint + Prettier                   |
+| Layer         | Technology                         |
+| ------------- | ---------------------------------- |
+| Framework     | Next.js 16 (App Router)            |
+| Language      | TypeScript (strict mode)           |
+| UI            | React, Tailwind CSS, shadcn/ui     |
+| Editor        | Tiptap (ProseMirror)               |
+| Database      | Supabase (PostgreSQL 15+ with RLS) |
+| Vector Search | Supabase pgvector                  |
+| Auth          | Supabase Auth (Google, Kakao)      |
+| AI/LLM        | OpenAI API (GPT-5 Nano)            |
+| Deployment    | Vercel (serverless)                |
+| Package Mgr   | pnpm (exact versions only)         |
+| Testing       | Vitest + React Testing Library     |
+| Linting       | ESLint + Prettier                  |
 
 ---
 
@@ -53,10 +53,24 @@ pnpm db:generate      # Generate Supabase types
 ```
 
 **Acceptance before any PR:**
+
 1. `pnpm typecheck` — zero errors
 2. `pnpm lint` — zero violations
 3. `pnpm test` — all pass
 4. No GOLDEN_PRINCIPLES.md violations
+
+---
+
+## Skill Invocation (Required)
+
+When a task touches the areas below, explicitly invoke the corresponding skill(s) **before** implementing changes:
+
+- `$next-best-practices` — anything under `app/` or `src/app/`, Route Handlers (`route.ts`), Server Actions, RSC boundaries (`'use client'` / `'use server'`), async `params/searchParams`, and edge entrypoints (`proxy.ts` in Next.js 16).
+- `$vercel-react-best-practices` — React/Next UI changes that can impact waterfalls, bundle size, client data fetching, global event listeners, re-renders, hydration, or perceived performance.
+- `$security-best-practices` — auth/session/cookies, redirects/origin handling, security headers/CSP, user-generated content rendering, uploads, secrets/env vars, and any request-facing endpoint.
+- `$supabase-postgres-best-practices` — Supabase SQL/migrations, RLS policies, indexes, query performance, connection/pooling considerations, and schema design.
+
+If multiple apply, use this default order: `$security-best-practices` → `$next-best-practices` → `$vercel-react-best-practices` → `$supabase-postgres-best-practices`.
 
 ---
 
@@ -92,7 +106,7 @@ src/
 │   ├── hooks/                  # Shared React hooks
 │   ├── utils/                  # Pure utility functions
 │   └── config/                 # Env vars, feature flags, plan limits
-├── middleware.ts
+├── proxy.ts
 docs/
 ├── ARCHITECTURE.md             # ★ Layer rules & boundaries (canonical)
 ├── GOLDEN_PRINCIPLES.md        # ★ Quality invariants & slop detection
@@ -115,12 +129,12 @@ Full specification: `docs/ARCHITECTURE.md` — that file wins on conflicts.
 
 Every feature follows: **Types → Data → Services → UI**
 
-| Layer      | Contains                                      | May Import                    |
-|------------|-----------------------------------------------|-------------------------------|
-| Types      | Interfaces, Zod schemas, enums, constants     | Zod, TS stdlib only           |
-| Data       | Supabase queries, repository functions         | Types, core/db                |
-| Services   | Business logic, AI pipelines, orchestration    | Data, Types, Core             |
-| UI         | React components (Server & Client)             | See rules below               |
+| Layer    | Contains                                    | May Import          |
+| -------- | ------------------------------------------- | ------------------- |
+| Types    | Interfaces, Zod schemas, enums, constants   | Zod, TS stdlib only |
+| Data     | Supabase queries, repository functions      | Types, core/db      |
+| Services | Business logic, AI pipelines, orchestration | Data, Types, Core   |
+| UI       | React components (Server & Client)          | See rules below     |
 
 ### Client-Server Boundary (Critical)
 
@@ -190,16 +204,16 @@ These are extracted from `docs/GOLDEN_PRINCIPLES.md`. Read the full document.
 
 ## Naming Conventions
 
-| What              | Convention                   | Example                        |
-|-------------------|------------------------------|--------------------------------|
-| Files             | kebab-case                   | `codex-repository.ts`          |
-| React components  | PascalCase (export)          | `SuggestionCard`               |
-| Types/interfaces  | PascalCase                   | `CodexEntry`, `AnalysisJob`    |
-| Constants         | SCREAMING_SNAKE_CASE         | `MAX_EPISODE_LENGTH`           |
-| Zod schemas       | camelCase + `Schema` suffix  | `createWorkSchema`             |
-| Server Actions    | camelCase + `Action` suffix  | `approveCodexSuggestionAction` |
-| Repository funcs  | verb + noun                  | `getEpisodesByWork()`          |
-| Service funcs     | verb + noun                  | `extractSettings()`            |
+| What             | Convention                  | Example                        |
+| ---------------- | --------------------------- | ------------------------------ |
+| Files            | kebab-case                  | `codex-repository.ts`          |
+| React components | PascalCase (export)         | `SuggestionCard`               |
+| Types/interfaces | PascalCase                  | `CodexEntry`, `AnalysisJob`    |
+| Constants        | SCREAMING_SNAKE_CASE        | `MAX_EPISODE_LENGTH`           |
+| Zod schemas      | camelCase + `Schema` suffix | `createWorkSchema`             |
+| Server Actions   | camelCase + `Action` suffix | `approveCodexSuggestionAction` |
+| Repository funcs | verb + noun                 | `getEpisodesByWork()`          |
+| Service funcs    | verb + noun                 | `extractSettings()`            |
 
 **Banned standalone names:** `data`, `result`, `response`, `item`, `info`,
 `handler`, `manager`, `helper`, `misc`, `temp`, `stuff`
@@ -209,13 +223,13 @@ These are extracted from `docs/GOLDEN_PRINCIPLES.md`. Read the full document.
 ## Key Domain Types
 
 ```typescript
-type Plan = 'free' | 'pro' | 'master';
-type WorkStatus = 'active' | 'completed' | 'hiatus' | 'archived';
-type EpisodeStatus = 'draft' | 'reviewing' | 'proofread' | 'ready' | 'published';
-type CodexCategory = 'character' | 'place' | 'item' | 'skill' | 'faction' | 'event' | 'custom';
-type Severity = 'high' | 'medium' | 'low';
-type JobStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
-type AnalysisType = 'extract_settings' | 'full_contradiction_scan' | 'proofread' | 'inline_check';
+type Plan = "free" | "pro" | "master";
+type WorkStatus = "active" | "completed" | "hiatus" | "archived";
+type EpisodeStatus = "draft" | "reviewing" | "proofread" | "ready" | "published";
+type CodexCategory = "character" | "place" | "item" | "skill" | "faction" | "event" | "custom";
+type Severity = "high" | "medium" | "low";
+type JobStatus = "pending" | "running" | "completed" | "failed" | "cancelled";
+type AnalysisType = "extract_settings" | "full_contradiction_scan" | "proofread" | "inline_check";
 ```
 
 ---
@@ -225,6 +239,7 @@ type AnalysisType = 'extract_settings' | 'full_contradiction_scan' | 'proofread'
 ### RLS is Mandatory
 
 Every table has Row Level Security. The ownership chain:
+
 ```
 User → Works → (Episodes, CodexEntries, Contradictions, Foreshadowing, AnalysisJobs)
 ```
@@ -232,6 +247,7 @@ User → Works → (Episodes, CodexEntries, Contradictions, Foreshadowing, Analy
 ### Dual Content Storage
 
 Episodes store content twice:
+
 - `content_json` (JSONB) — ProseMirror JSON for editor rendering
 - `content_text` (TEXT) — Plain text for AI analysis and search
 
@@ -328,16 +344,16 @@ See `docs/DESIGN.md` and `docs/DESIGN_PRINCIPLE.md` for full token reference.
 
 ## Reference Docs
 
-| Document                 | Purpose                                    |
-|--------------------------|--------------------------------------------|
-| `docs/ARCHITECTURE.md`   | Module boundaries & layer rules (canonical)|
-| `docs/GOLDEN_PRINCIPLES.md` | Quality invariants & slop detection     |
-| `docs/DESIGN.md`         | Visual design system                       |
-| `docs/DESIGN_PRINCIPLE.md` | Comprehensive design tokens              |
-| `docs/SECURITY.md`       | Data handling & build safety               |
-| `docs/RELIABILITY.md`    | Performance budgets & resilience           |
-| `docs/PRODUCT_SENSE.md`  | Product values & decision framework        |
-| `docs/QUALITY_SCORE.md`  | Per-domain quality grades                  |
-| `docs/PLANS.md`          | Execution plan format                      |
-| `docs/product-plan.md`   | Full product specification                 |
-| `docs/revis-backend-plan.md` | Backend architecture & API spec        |
+| Document                     | Purpose                                     |
+| ---------------------------- | ------------------------------------------- |
+| `docs/ARCHITECTURE.md`       | Module boundaries & layer rules (canonical) |
+| `docs/GOLDEN_PRINCIPLES.md`  | Quality invariants & slop detection         |
+| `docs/DESIGN.md`             | Visual design system                        |
+| `docs/DESIGN_PRINCIPLE.md`   | Comprehensive design tokens                 |
+| `docs/SECURITY.md`           | Data handling & build safety                |
+| `docs/RELIABILITY.md`        | Performance budgets & resilience            |
+| `docs/PRODUCT_SENSE.md`      | Product values & decision framework         |
+| `docs/QUALITY_SCORE.md`      | Per-domain quality grades                   |
+| `docs/PLANS.md`              | Execution plan format                       |
+| `docs/product-plan.md`       | Full product specification                  |
+| `docs/revis-backend-plan.md` | Backend architecture & API spec             |

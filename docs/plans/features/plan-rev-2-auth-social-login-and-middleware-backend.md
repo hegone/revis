@@ -26,7 +26,7 @@ Google/Kakao 소셜 로그인의 **백엔드 인증 경로**를 완성하고, �
 ## Approach
 
 - Supabase Auth를 인증 단일 소스로 유지하고, Next.js 서버 경계에서 세션 쿠키를 일관 처리한다.
-- 백엔드 진입점은 `middleware.ts` + 인증 Route Handler(`auth/callback`, `api/auth/logout`)로 고정한다.
+- 백엔드 진입점은 `proxy.ts` + 인증 Route Handler(`auth/callback`, `api/auth/logout`)로 고정한다.
 - DB 레벨에서는 `auth.users` → `public.users` 동기화 트리거를 추가해 가입 직후 사용자 레코드 일관성을 확보한다.
 - API/Route의 인증 실패는 표준 에러 포맷 `{ error: { code, message, details? } }`로 통일한다.
 
@@ -64,7 +64,7 @@ Google/Kakao 소셜 로그인의 **백엔드 인증 경로**를 완성하고, �
    - Completed: 2026-02-27
 
 4. [x] **보호 라우트 미들웨어 도입**
-   - Affected files/packages: `middleware.ts` (신규)
+   - Affected files/packages: `proxy.ts` (신규)
    - Scope:
      - 비인증 사용자의 `(auth)` 실사용 경로(`/works`, `/editor`, `/codex`, `/dashboard`, `/settings`) 접근 차단
      - 로그인/랜딩/API 정적 경로는 allowlist로 통과
@@ -109,7 +109,7 @@ Google/Kakao 소셜 로그인의 **백엔드 인증 경로**를 완성하고, �
 
 | Date | Decision | Rationale |
 |------|----------|-----------|
-| 2026-02-27 | 인증 백엔드 경계는 `middleware.ts` + Route Handler로 한정 | UI 변경 없이 REV-2의 서버 책임을 독립적으로 완성하기 위함 |
+| 2026-02-27 | 인증 백엔드 경계는 `proxy.ts` + Route Handler로 한정 | UI 변경 없이 REV-2의 서버 책임을 독립적으로 완성하기 위함 |
 | 2026-02-27 | 사용자 프로비저닝은 DB 트리거(`auth.users` → `public.users`)로 처리 | 가입 직후 데이터 정합성을 API 구현 순서와 무관하게 보장하기 위함 |
 | 2026-02-27 | 인증 에러는 표준 포맷으로 통일 | 후속 API/클라이언트 처리 일관성 확보 |
 | 2026-02-27 | 실연동 acceptance는 OAuth provider 콘솔 설정 완료 후에만 닫음 | 코드 테스트만으로는 Supabase provider 활성/자격증명 오류를 검출할 수 없기 때문 |
@@ -126,6 +126,6 @@ Google/Kakao 소셜 로그인의 **백엔드 인증 경로**를 완성하고, �
 
 ## Rollback Plan
 
-- 애플리케이션 코드(`middleware.ts`, auth routes, auth utils)는 단일 revert 커밋으로 즉시 복구
+- 애플리케이션 코드(`proxy.ts`, auth routes, auth utils)는 단일 revert 커밋으로 즉시 복구
 - DB 트리거 마이그레이션은 역방향 마이그레이션(트리거/함수 drop)으로 안전 제거
 - 롤백 후 인증 영향 범위를 `/login` 및 보호 경로 리다이렉트 동작으로 스모크 검증
