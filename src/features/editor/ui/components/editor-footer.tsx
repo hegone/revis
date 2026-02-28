@@ -31,7 +31,7 @@ function formatTimer(totalSeconds: number): string {
 function StatDivider() {
   return (
     <div
-      className="h-3 w-px shrink-0"
+      className="h-[15px] w-px shrink-0"
       style={{ background: "var(--border)" }}
     />
   );
@@ -87,7 +87,7 @@ export function EditorFooter({
 
   return (
     <footer
-      className="flex h-8 shrink-0 items-center gap-3 border-t px-[18px] transition-opacity duration-300"
+      className="flex h-10 shrink-0 items-center gap-[15px] border-t px-[22px] transition-opacity duration-300"
       style={{
         background: "var(--bg-alt)",
         borderColor: "var(--border-light)",
@@ -96,16 +96,16 @@ export function EditorFooter({
       data-testid="editor-footer"
     >
       {/* ── Stats ── */}
-      <div className="flex items-center gap-2.5">
+      <div className="flex items-center gap-3">
         {/* Char count (excl. spaces) */}
-        <span className="flex items-center gap-1">
+        <span className="flex items-center gap-[5px]">
           <span
-            className="font-mono text-xs font-semibold"
+            className="font-mono text-[15px] font-semibold"
             style={{ color: "var(--coral)" }}
           >
             {charCount.toLocaleString()}
           </span>
-          <span className="text-[11px]" style={{ color: "var(--ink-muted)" }}>
+          <span className="text-sm" style={{ color: "var(--ink-muted)" }}>
             자
           </span>
         </span>
@@ -113,7 +113,7 @@ export function EditorFooter({
         <StatDivider />
 
         {/* Char count (incl. spaces) */}
-        <span className="flex items-center gap-1 text-[11px]" style={{ color: "var(--ink-muted)" }}>
+        <span className="flex items-center gap-[5px] text-sm" style={{ color: "var(--ink-muted)" }}>
           <span>공백 포함</span>
           <span
             className="font-mono font-medium"
@@ -126,7 +126,7 @@ export function EditorFooter({
         <StatDivider />
 
         {/* Paragraph count */}
-        <span className="flex items-center gap-1 text-[11px]" style={{ color: "var(--ink-muted)" }}>
+        <span className="flex items-center gap-[5px] text-sm" style={{ color: "var(--ink-muted)" }}>
           <span>문단</span>
           <span
             className="font-mono font-medium"
@@ -139,14 +139,14 @@ export function EditorFooter({
 
       {/* Divider */}
       <div
-        className="h-3.5 w-px"
+        className="h-[18px] w-px"
         style={{ background: "var(--border-light)" }}
       />
 
       {/* ── Target progress ── */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2.5">
         <div
-          className="h-1.5 w-[70px] overflow-hidden rounded-sm"
+          className="h-[8px] w-[88px] overflow-hidden rounded-sm"
           style={{ background: "var(--border-light)" }}
           data-testid="progress-bar-track"
         >
@@ -160,7 +160,7 @@ export function EditorFooter({
           />
         </div>
         <span
-          className="font-mono text-[10px] font-semibold"
+          className="font-mono text-[13px] font-semibold"
           style={{
             color: reachedTarget ? "var(--success)" : "var(--ink-muted)",
           }}
@@ -170,7 +170,7 @@ export function EditorFooter({
 
         {/* Editable target */}
         {editingTarget ? (
-          <span className="flex items-center gap-0.5 text-[11px]" style={{ color: "var(--ink-muted)" }}>
+          <span className="flex items-center gap-[3px] text-sm" style={{ color: "var(--ink-muted)" }}>
             <input
               ref={targetInputRef}
               type="text"
@@ -179,7 +179,7 @@ export function EditorFooter({
               onChange={(event) => setTargetDraft(event.target.value)}
               onBlur={commitTarget}
               onKeyDown={handleTargetKeyDown}
-              className="w-[60px] rounded border border-coral bg-surface px-1 py-px text-center font-mono text-[11px] font-semibold text-ink outline-none"
+              className="w-[75px] rounded border border-coral bg-surface px-[5px] py-px text-center font-mono text-sm font-semibold text-ink outline-none"
             />
             <span>자 목표</span>
           </span>
@@ -190,7 +190,7 @@ export function EditorFooter({
               setTargetDraft(String(targetChars));
               setEditingTarget(true);
             }}
-            className="border-b border-dashed border-transparent text-[11px] transition-colors hover:border-ink-muted"
+            className="border-b border-dashed border-transparent text-sm transition-colors hover:border-ink-muted"
             style={{ color: "var(--ink-muted)" }}
             title="목표 글자수 변경"
           >
@@ -203,10 +203,10 @@ export function EditorFooter({
       <div className="flex-1" />
 
       {/* ── Timer ── */}
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-2">
         <button
           type="button"
-          className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-[5px]"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px]"
           style={{
             background: timerRunning ? "none" : "rgba(245, 158, 11, 0.08)",
             color: timerRunning ? "var(--ink-muted)" : "var(--warning)",
@@ -215,20 +215,20 @@ export function EditorFooter({
           aria-label={timerRunning ? "타이머 일시정지" : "타이머 시작"}
         >
           {timerRunning ? (
-            <Pause size={13} />
+            <Pause size={16} />
           ) : (
-            <Play size={13} />
+            <Play size={16} />
           )}
         </button>
-        <span className="flex items-center gap-1">
+        <span className="flex items-center gap-[5px]">
           <Clock
-            size={13}
+            size={16}
             style={{
               color: timerRunning ? "var(--ink-muted)" : "var(--warning)",
             }}
           />
           <span
-            className="font-mono text-[11px] font-medium"
+            className="font-mono text-sm font-medium"
             style={{
               color: timerRunning ? "var(--ink-light)" : "var(--warning)",
             }}
@@ -238,7 +238,7 @@ export function EditorFooter({
         </span>
         {!timerRunning && (
           <span
-            className="text-[9px] font-semibold"
+            className="text-[11px] font-semibold"
             style={{ color: "var(--warning)" }}
           >
             일시정지

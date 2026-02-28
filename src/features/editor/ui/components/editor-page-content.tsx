@@ -58,16 +58,16 @@ export function EditorPageContent({
 
   // Resizable panels
   const leftResize = useResizable({
-    defaultWidth: 210,
-    minWidth: 180,
-    maxWidth: 360,
+    defaultWidth: 262,
+    minWidth: 225,
+    maxWidth: 450,
     direction: "left",
     enabled: leftOpen && !focusMode,
   });
   const rightResize = useResizable({
-    defaultWidth: 290,
-    minWidth: 240,
-    maxWidth: 420,
+    defaultWidth: 362,
+    minWidth: 300,
+    maxWidth: 525,
     direction: "right",
     enabled: rightOpen && !focusMode,
   });
@@ -264,22 +264,8 @@ export function EditorPageContent({
     addToast("텍스트 파일을 다운로드했습니다.");
   }, [episode.episodeNumber, episodeTitle, addToast]);
 
-  // Apply 125% zoom at the document level; compensate height/width so
-  // the zoomed content fills the viewport exactly without overflow.
-  useEffect(() => {
-    document.documentElement.style.zoom = "1.25";
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.documentElement.style.zoom = "";
-      document.body.style.overflow = "";
-    };
-  }, []);
-
   return (
-    <div
-      className="flex flex-col bg-bg font-sans text-ink"
-      style={{ height: "calc(100vh / 1.25)", width: "calc(100vw / 1.25)" }}
-    >
+    <div className="flex h-screen flex-col bg-bg font-sans text-ink">
       {/* Title bar */}
       <EditorTitleBar
         episodeNumber={episode.episodeNumber}
@@ -340,7 +326,7 @@ export function EditorPageContent({
 
         {/* Editor area */}
         <div className="flex flex-1 justify-center overflow-y-auto">
-          <div className="w-full max-w-[700px] px-8 py-6">
+          <div className="w-full max-w-[875px] px-10 py-8">
             <TiptapEditor
               initialContent={episode.contentJson as JSONContent | null}
               fontFamily={currentFont.css}

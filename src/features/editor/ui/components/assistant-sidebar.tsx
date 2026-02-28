@@ -25,29 +25,29 @@ const TABS: { id: AssistantTab; label: string; badge: string; icon: typeof Layer
 
 function CodexPanel() {
   return (
-    <div className="flex flex-col gap-[7px]">
+    <div className="flex flex-col gap-[9px]">
       <div
-        className="rounded-[9px] border p-2.5"
+        className="rounded-[11px] border p-3"
         style={{
           background: "var(--surface)",
           borderColor: "var(--border-light)",
         }}
       >
-        <div className="mb-1 flex items-center gap-[7px]">
+        <div className="mb-1 flex items-center gap-[9px]">
           <div
-            className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[6px]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px]"
             style={{
               background: "rgba(59, 130, 246, 0.07)",
               color: "var(--info)",
             }}
           >
-            <User size={14} />
+            <User size={18} />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-[12.5px] font-semibold">김서연 (주인공)</div>
+            <div className="text-base font-semibold">김서연 (주인공)</div>
           </div>
           <span
-            className="rounded-[4px] px-1.5 py-px text-[10px] font-medium"
+            className="rounded-[5px] px-2 py-px text-[13px] font-medium"
             style={{
               background: "var(--bg-alt)",
               color: "var(--ink-muted)",
@@ -57,7 +57,7 @@ function CodexPanel() {
           </span>
         </div>
         <p
-          className="text-xs leading-relaxed"
+          className="text-[15px] leading-relaxed"
           style={{ color: "var(--ink-light)" }}
         >
           17세 고등학생, 은발에 붉은 눈...
@@ -65,27 +65,27 @@ function CodexPanel() {
       </div>
 
       <div
-        className="rounded-[9px] border p-2.5"
+        className="rounded-[11px] border p-3"
         style={{
           background: "var(--surface)",
           borderColor: "var(--border-light)",
         }}
       >
-        <div className="mb-1 flex items-center gap-[7px]">
+        <div className="mb-1 flex items-center gap-[9px]">
           <div
-            className="flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[6px]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px]"
             style={{
               background: "rgba(139, 92, 246, 0.07)",
               color: "var(--purple)",
             }}
           >
-            <Sword size={14} />
+            <Sword size={18} />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-[12.5px] font-semibold">파멸의 검</div>
+            <div className="text-base font-semibold">파멸의 검</div>
           </div>
           <span
-            className="rounded-[4px] px-1.5 py-px text-[10px] font-medium"
+            className="rounded-[5px] px-2 py-px text-[13px] font-medium"
             style={{
               background: "var(--bg-alt)",
               color: "var(--ink-muted)",
@@ -95,7 +95,7 @@ function CodexPanel() {
           </span>
         </div>
         <p
-          className="text-xs leading-relaxed"
+          className="text-[15px] leading-relaxed"
           style={{ color: "var(--ink-light)" }}
         >
           고대 용족이 만든 저주받은 검...
@@ -107,28 +107,28 @@ function CodexPanel() {
 
 function ContradictionPanel() {
   return (
-    <div className="flex flex-col gap-[7px]">
+    <div className="flex flex-col gap-[9px]">
       {/* High severity */}
       <div
-        className="rounded-[9px] border p-[9px_11px]"
+        className="rounded-[11px] border p-[11px_14px]"
         style={{
           background: "rgba(220, 38, 38, 0.025)",
           borderColor: "rgba(220, 38, 38, 0.15)",
         }}
       >
-        <div className="mb-1 flex items-center gap-[5px]">
+        <div className="mb-1 flex items-center gap-[6px]">
           <div
-            className="h-1.5 w-1.5 rounded-full"
+            className="h-[8px] w-[8px] rounded-full"
             style={{ background: "var(--error)" }}
           />
           <span
-            className="text-[10px] font-semibold"
+            className="text-[13px] font-semibold"
             style={{ color: "var(--error)" }}
           >
             서연의 나이 불일치
           </span>
           <span
-            className="rounded-[4px] px-1.5 py-px text-[10px] font-semibold"
+            className="rounded-[5px] px-2 py-px text-[13px] font-semibold"
             style={{
               background: "rgba(220, 38, 38, 0.08)",
               color: "var(--error)",
@@ -138,15 +138,15 @@ function ContradictionPanel() {
           </span>
         </div>
         <p
-          className="mb-[7px] text-xs leading-relaxed"
+          className="mb-[9px] text-[15px] leading-relaxed"
           style={{ color: "var(--ink-light)" }}
         >
           3화: &ldquo;17세&rdquo; vs 7화: &ldquo;19세&rdquo;
         </p>
-        <div className="flex gap-[5px]">
+        <div className="flex gap-[6px]">
           <button
             type="button"
-            className="cursor-pointer rounded-[5px] border px-[9px] py-[3px] text-[10.5px]"
+            className="cursor-pointer rounded-[6px] border px-[11px] py-1 text-[13px]"
             style={{
               background: "none",
               borderColor: "var(--border)",
@@ -157,7 +157,7 @@ function ContradictionPanel() {
           </button>
           <button
             type="button"
-            className="cursor-pointer rounded-[5px] border-none px-[9px] py-[3px] text-[10.5px]"
+            className="cursor-pointer rounded-[6px] border-none px-[11px] py-1 text-[13px]"
             style={{
               background: "var(--bg-alt)",
               color: "var(--ink-muted)",
@@ -170,25 +170,25 @@ function ContradictionPanel() {
 
       {/* Medium severity */}
       <div
-        className="rounded-[9px] border p-[9px_11px]"
+        className="rounded-[11px] border p-[11px_14px]"
         style={{
           background: "rgba(245, 158, 11, 0.025)",
           borderColor: "rgba(245, 158, 11, 0.15)",
         }}
       >
-        <div className="mb-1 flex items-center gap-[5px]">
+        <div className="mb-1 flex items-center gap-[6px]">
           <div
-            className="h-1.5 w-1.5 rounded-full"
+            className="h-[8px] w-[8px] rounded-full"
             style={{ background: "var(--warning)" }}
           />
           <span
-            className="text-[10px] font-semibold"
+            className="text-[13px] font-semibold"
             style={{ color: "var(--warning)" }}
           >
             검의 이름 변경
           </span>
           <span
-            className="rounded-[4px] px-1.5 py-px text-[10px] font-semibold"
+            className="rounded-[5px] px-2 py-px text-[13px] font-semibold"
             style={{
               background: "rgba(245, 158, 11, 0.08)",
               color: "var(--warning)",
@@ -198,15 +198,15 @@ function ContradictionPanel() {
           </span>
         </div>
         <p
-          className="mb-[7px] text-xs leading-relaxed"
+          className="mb-[9px] text-[15px] leading-relaxed"
           style={{ color: "var(--ink-light)" }}
         >
           1화: &ldquo;파멸의 검&rdquo; vs 5화: &ldquo;멸망의 검&rdquo;
         </p>
-        <div className="flex gap-[5px]">
+        <div className="flex gap-[6px]">
           <button
             type="button"
-            className="cursor-pointer rounded-[5px] border px-[9px] py-[3px] text-[10.5px]"
+            className="cursor-pointer rounded-[6px] border px-[11px] py-1 text-[13px]"
             style={{
               background: "none",
               borderColor: "var(--border)",
@@ -217,7 +217,7 @@ function ContradictionPanel() {
           </button>
           <button
             type="button"
-            className="cursor-pointer rounded-[5px] border-none px-[9px] py-[3px] text-[10.5px]"
+            className="cursor-pointer rounded-[6px] border-none px-[11px] py-1 text-[13px]"
             style={{
               background: "var(--bg-alt)",
               color: "var(--ink-muted)",
@@ -233,18 +233,18 @@ function ContradictionPanel() {
 
 function ForeshadowPanel() {
   return (
-    <div className="flex flex-col gap-[7px]">
+    <div className="flex flex-col gap-[9px]">
       {/* In progress */}
       <div
-        className="rounded-[9px] border p-[9px_11px]"
+        className="rounded-[11px] border p-[11px_14px]"
         style={{
           background: "var(--surface)",
           borderColor: "var(--border-light)",
         }}
       >
-        <div className="mb-1 flex items-center gap-[5px]">
+        <div className="mb-1 flex items-center gap-[6px]">
           <span
-            className="rounded-[4px] px-1.5 py-px text-[10px] font-semibold"
+            className="rounded-[5px] px-2 py-px text-[13px] font-semibold"
             style={{
               background: "rgba(59, 130, 246, 0.08)",
               color: "var(--info)",
@@ -252,17 +252,17 @@ function ForeshadowPanel() {
           >
             진행
           </span>
-          <span className="text-xs font-semibold">서연의 출생 비밀</span>
+          <span className="text-[15px] font-semibold">서연의 출생 비밀</span>
         </div>
         <p
-          className="mb-1.5 text-[10px]"
+          className="mb-2 text-[13px]"
           style={{ color: "var(--ink-muted)" }}
         >
           설치: 1화 → 회수 예정: 15화
         </p>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <div
-            className="h-1.5 flex-1 overflow-hidden rounded-sm"
+            className="h-[8px] flex-1 overflow-hidden rounded-sm"
             style={{ background: "var(--border-light)" }}
           >
             <div
@@ -271,7 +271,7 @@ function ForeshadowPanel() {
             />
           </div>
           <span
-            className="font-mono text-[10px] font-semibold"
+            className="font-mono text-[13px] font-semibold"
             style={{ color: "var(--info)" }}
           >
             40%
@@ -282,7 +282,7 @@ function ForeshadowPanel() {
       {/* Register button */}
       <button
         type="button"
-        className="flex w-full cursor-pointer items-center justify-center gap-1 rounded-[7px] border border-dashed p-2 text-[11px] transition-colors duration-150 hover:border-[var(--coral)] hover:text-[var(--coral)]"
+        className="flex w-full cursor-pointer items-center justify-center gap-1 rounded-[9px] border border-dashed p-2.5 text-sm transition-colors duration-150 hover:border-[var(--coral)] hover:text-[var(--coral)]"
         style={{
           borderColor: "var(--border)",
           color: "var(--ink-muted)",
@@ -299,7 +299,7 @@ export function AssistantSidebar({
   isOpen,
   activeTab,
   onTabChange,
-  width = 290,
+  width = 362,
 }: AssistantSidebarProps) {
   return (
     <aside
@@ -313,7 +313,7 @@ export function AssistantSidebar({
     >
       {/* Tab bar */}
       <div
-        className="flex shrink-0 border-b px-0.5"
+        className="flex shrink-0 border-b px-[3px]"
         style={{ borderColor: "var(--border-light)" }}
       >
         {TABS.map((tab) => {
@@ -323,7 +323,7 @@ export function AssistantSidebar({
             <button
               key={tab.id}
               type="button"
-              className="flex flex-1 cursor-pointer items-center justify-center gap-1 border-b-2 border-none bg-transparent py-2.5 text-xs font-medium transition-all duration-150"
+              className="flex flex-1 cursor-pointer items-center justify-center gap-[5px] border-b-2 border-none bg-transparent py-3 text-[15px] font-medium transition-all duration-150"
               style={{
                 color: isActive ? "var(--coral)" : "var(--ink-muted)",
                 borderBottomColor: isActive ? "var(--coral)" : "transparent",
@@ -335,10 +335,10 @@ export function AssistantSidebar({
               role="tab"
               aria-selected={isActive}
             >
-              <Icon size={16} />
+              <Icon size={20} />
               {tab.label}
               <span
-                className="rounded-[4px] px-[5px] py-px text-[10px]"
+                className="rounded-[5px] px-[6px] py-px text-[13px]"
                 style={{
                   background: isActive
                     ? "rgba(240, 98, 94, 0.08)"
@@ -355,7 +355,7 @@ export function AssistantSidebar({
       </div>
 
       {/* Tab content */}
-      <div className="flex-1 overflow-auto p-2.5">
+      <div className="flex-1 overflow-auto p-3">
         {activeTab === "codex" && <CodexPanel />}
         {activeTab === "contradiction" && <ContradictionPanel />}
         {activeTab === "foreshadow" && <ForeshadowPanel />}

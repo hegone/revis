@@ -91,27 +91,27 @@ export function EditorTitleBar({
 
   return (
     <header
-      className={`flex h-12 shrink-0 items-center gap-2.5 border-b border-border-light px-3.5 transition-colors duration-300 ${
+      className={`flex h-[60px] shrink-0 items-center gap-3 border-b border-border-light px-[18px] transition-colors duration-300 ${
         focusMode ? "bg-surface" : "bg-bg-alt"
       }`}
     >
       {/* Left section: logo + panel toggle OR back button in focus mode */}
       {!focusMode && (
-        <div className="flex items-center gap-1">
-          <div className="flex h-[22px] w-[22px] items-center justify-center rounded-[5px] bg-coral font-display text-[10px] font-bold text-white">
+        <div className="flex items-center gap-[5px]">
+          <div className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-coral font-display text-[13px] font-bold text-white">
             R
           </div>
           <button
             type="button"
             onClick={onToggleLeftPanel}
-            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] transition-colors hover:bg-bg-alt ${
+            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] transition-colors hover:bg-bg-alt ${
               leftPanelOpen
                 ? "bg-coral-light text-coral"
                 : "text-ink-muted hover:text-ink-light"
             }`}
             aria-label={leftPanelOpen ? "왼쪽 패널 닫기" : "왼쪽 패널 열기"}
           >
-            <LeftPanelIcon size={15} />
+            <LeftPanelIcon size={19} />
           </button>
         </div>
       )}
@@ -120,18 +120,18 @@ export function EditorTitleBar({
         <button
           type="button"
           onClick={onToggleFocusMode}
-          className="mr-1 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] text-ink-muted transition-colors hover:bg-bg-alt hover:text-ink-light"
+          className="mr-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] text-ink-muted transition-colors hover:bg-bg-alt hover:text-ink-light"
           aria-label="돌아가기"
         >
-          <ArrowLeft size={16} />
+          <ArrowLeft size={20} />
         </button>
       )}
 
       {/* Divider */}
-      <div className="h-[18px] w-px shrink-0 bg-border-light" />
+      <div className="h-[22px] w-px shrink-0 bg-border-light" />
 
       {/* Episode number */}
-      <span className="font-mono text-[11px] font-semibold text-coral">
+      <span className="font-mono text-sm font-semibold text-coral">
         {episodeNumber}화
       </span>
 
@@ -143,7 +143,7 @@ export function EditorTitleBar({
           onChange={(event) => setTitleDraft(event.target.value)}
           onBlur={commitTitle}
           onKeyDown={handleTitleKeyDown}
-          className="w-[180px] rounded-[5px] border-[1.5px] border-coral bg-surface px-[7px] py-[2px] text-[12.5px] font-semibold text-ink outline-none"
+          className="w-[225px] rounded-[6px] border-2 border-coral bg-surface px-[9px] py-[3px] text-base font-semibold text-ink outline-none"
         />
       ) : (
         <button
@@ -152,7 +152,7 @@ export function EditorTitleBar({
             setTitleDraft(episodeTitle ?? "");
             setEditingTitle(true);
           }}
-          className="border-b border-dashed border-border pb-[1px] text-[12.5px] font-semibold"
+          className="border-b border-dashed border-border pb-[2px] text-base font-semibold"
         >
           {episodeTitle || `${episodeNumber}화`}
         </button>
@@ -175,14 +175,14 @@ export function EditorTitleBar({
       />
 
       {/* Divider */}
-      <div className="h-[18px] w-px shrink-0 bg-border-light" />
+      <div className="h-[22px] w-px shrink-0 bg-border-light" />
 
       {/* Action buttons */}
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-[5px]">
         <button
           type="button"
           onClick={onManualSave}
-          className="rounded-[5px] px-2 py-1 text-[11px] font-medium text-ink-muted transition-colors hover:bg-bg-alt hover:text-ink-light"
+          className="rounded-[6px] px-2.5 py-[5px] text-sm font-medium text-ink-muted transition-colors hover:bg-bg-alt hover:text-ink-light"
           title="저장 ⌘S"
         >
           저장
@@ -197,28 +197,28 @@ export function EditorTitleBar({
         <button
           type="button"
           onClick={onToggleFocusMode}
-          className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] transition-colors hover:bg-bg-alt ${
+          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] transition-colors hover:bg-bg-alt ${
             focusMode
               ? "bg-coral-light text-coral"
               : "text-ink-muted hover:text-ink-light"
           }`}
           aria-label={focusMode ? "집중 모드 해제" : "집중 모드"}
         >
-          <FocusIcon size={15} />
+          <FocusIcon size={19} />
         </button>
 
         {!focusMode && (
           <button
             type="button"
             onClick={onToggleRightPanel}
-            className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] transition-colors hover:bg-bg-alt ${
+            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] transition-colors hover:bg-bg-alt ${
               rightPanelOpen
                 ? "bg-coral-light text-coral"
                 : "text-ink-muted hover:text-ink-light"
             }`}
             aria-label={rightPanelOpen ? "오른쪽 패널 닫기" : "오른쪽 패널 열기"}
           >
-            <RightPanelIcon size={15} />
+            <RightPanelIcon size={19} />
           </button>
         )}
       </div>

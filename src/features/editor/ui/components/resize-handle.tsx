@@ -24,7 +24,7 @@ export function ResizeHandle({
   return (
     <div
       {...handleProps}
-      className="group relative hidden w-1 shrink-0 cursor-col-resize lg:block"
+      className="group relative hidden w-[5px] shrink-0 cursor-col-resize lg:block"
       style={{ touchAction: "none" }}
       aria-label={
         side === "left"
@@ -32,9 +32,9 @@ export function ResizeHandle({
           : "오른쪽 패널 크기 조절"
       }
     >
-      {/* Visual line — centered within the 4px hit area */}
+      {/* Visual line — centered within the 5px hit area */}
       <div
-        className="absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 transition-colors duration-150"
+        className="absolute inset-y-0 left-1/2 w-[3px] -translate-x-1/2 transition-colors duration-150"
         style={{
           backgroundColor: isDragging
             ? "var(--coral)"
@@ -43,7 +43,7 @@ export function ResizeHandle({
       />
       {/* Hover highlight */}
       <div
-        className="absolute inset-y-0 left-1/2 w-[2px] -translate-x-1/2 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
+        className="absolute inset-y-0 left-1/2 w-[3px] -translate-x-1/2 opacity-0 transition-opacity duration-150 group-hover:opacity-100"
         style={{
           backgroundColor: isDragging ? "var(--coral)" : "var(--border)",
         }}

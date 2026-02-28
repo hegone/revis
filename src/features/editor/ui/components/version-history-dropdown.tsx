@@ -45,31 +45,31 @@ export function VersionHistoryDropdown({
       <button
         type="button"
         onClick={handleToggle}
-        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[7px] border-none transition-colors hover:bg-bg-alt ${
+        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] border-none transition-colors hover:bg-bg-alt ${
           open
             ? "bg-coral-light text-coral"
             : "bg-transparent text-ink-muted hover:text-ink-light"
         }`}
         aria-label="버전 이력"
       >
-        <Clock size={15} />
+        <Clock size={19} />
       </button>
 
       {open && (
-        <div className="absolute right-0 top-[calc(100%+4px)] z-[120] w-[250px] rounded-[9px] border border-border-light bg-surface shadow-lg">
-          <div className="flex items-center justify-between border-b border-border-light px-3 py-2.5">
-            <span className="text-xs font-semibold">버전 이력</span>
+        <div className="absolute right-0 top-[calc(100%+4px)] z-[120] w-[313px] rounded-[11px] border border-border-light bg-surface shadow-lg">
+          <div className="flex items-center justify-between border-b border-border-light px-[15px] py-3">
+            <span className="text-[15px] font-semibold">버전 이력</span>
             <button
               type="button"
               onClick={() => setOpen(false)}
-              className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-[7px] text-ink-muted transition-colors hover:bg-bg-alt hover:text-ink-light"
+              className="inline-flex h-7 w-7 items-center justify-center rounded-[9px] text-ink-muted transition-colors hover:bg-bg-alt hover:text-ink-light"
               aria-label="닫기"
             >
-              <X size={13} />
+              <X size={16} />
             </button>
           </div>
 
-          <div className="max-h-[260px] overflow-auto">
+          <div className="max-h-[325px] overflow-auto">
             {versions.map((version) => {
               const triggerDisplay = VERSION_TRIGGER_DISPLAY[version.trigger] ?? {
                 label: version.trigger,
@@ -80,13 +80,13 @@ export function VersionHistoryDropdown({
                   key={version.versionNo}
                   type="button"
                   onClick={() => handleRollback(version.versionNo)}
-                  className="flex w-full items-center gap-1.5 px-3 py-[7px] text-left text-[11.5px] text-ink-light transition-colors hover:bg-bg-alt"
+                  className="flex w-full items-center gap-2 px-[15px] py-[9px] text-left text-sm text-ink-light transition-colors hover:bg-bg-alt"
                 >
-                  <span className="min-w-[22px] font-mono text-[11px] font-semibold">
+                  <span className="min-w-[28px] font-mono text-sm font-semibold">
                     v{version.versionNo}
                   </span>
                   <span
-                    className="inline-flex items-center rounded-[5px] px-[7px] py-[2px] text-[10px] font-semibold leading-4"
+                    className="inline-flex items-center rounded-[6px] px-[9px] py-[3px] text-[13px] font-semibold leading-4"
                     style={{
                       color: triggerDisplay.color,
                       backgroundColor: `color-mix(in srgb, ${triggerDisplay.color} 8%, transparent)`,
@@ -94,7 +94,7 @@ export function VersionHistoryDropdown({
                   >
                     {triggerDisplay.label}
                   </span>
-                  <span className="ml-auto font-mono text-[10px] text-ink-muted">
+                  <span className="ml-auto font-mono text-[13px] text-ink-muted">
                     {version.charCount.toLocaleString()}자 ·{" "}
                     {formatTimestamp(version.createdAt)}
                   </span>
@@ -103,7 +103,7 @@ export function VersionHistoryDropdown({
             })}
           </div>
 
-          <div className="border-t border-border-light px-3 py-[7px] text-[10px] text-ink-muted">
+          <div className="border-t border-border-light px-[15px] py-[9px] text-[13px] text-ink-muted">
             클릭하면 롤백해요.
           </div>
         </div>

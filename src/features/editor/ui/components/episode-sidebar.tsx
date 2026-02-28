@@ -19,7 +19,7 @@ export function EpisodeSidebar({
   activeEpisodeId,
   workId,
   isOpen,
-  width = 210,
+  width = 262,
 }: EpisodeSidebarProps) {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
@@ -53,37 +53,37 @@ export function EpisodeSidebar({
     >
       {/* Search */}
       <div
-        className="border-b px-2.5 py-2.5 pb-2"
+        className="border-b px-3 py-3 pb-2.5"
         style={{ borderColor: "var(--border-light)" }}
       >
         <div
-          className="flex items-center gap-[5px] rounded-[7px] px-[9px] py-[5px]"
+          className="flex items-center gap-[6px] rounded-[9px] px-[11px] py-[6px]"
           style={{ background: "var(--bg-alt)" }}
         >
-          <Search size={15} style={{ color: "var(--ink-muted)" }} />
+          <Search size={19} style={{ color: "var(--ink-muted)" }} />
           <input
             type="text"
             placeholder="회차 검색..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full border-none bg-transparent text-xs outline-none"
+            className="w-full border-none bg-transparent text-[15px] outline-none"
             style={{ color: "var(--ink)" }}
           />
           {searchQuery && (
             <button
               type="button"
-              className="inline-flex h-[18px] w-[18px] items-center justify-center"
+              className="inline-flex h-[22px] w-[22px] items-center justify-center"
               onClick={() => setSearchQuery("")}
               aria-label="검색 초기화"
             >
-              <X size={12} style={{ color: "var(--ink-muted)" }} />
+              <X size={15} style={{ color: "var(--ink-muted)" }} />
             </button>
           )}
         </div>
       </div>
 
       {/* Episode list */}
-      <div className="flex-1 overflow-auto p-1.5">
+      <div className="flex-1 overflow-auto p-2">
         {filteredEpisodes.map((ep) => {
           const isActive = ep.id === activeEpisodeId;
           const statusDisplay = EDITOR_STATUS_DISPLAY[ep.status];
@@ -92,7 +92,7 @@ export function EpisodeSidebar({
             <button
               key={ep.id}
               type="button"
-              className={`flex w-full items-center gap-[7px] rounded-[7px] px-2.5 py-1.5 text-left text-xs transition-all duration-100 ${
+              className={`flex w-full items-center gap-[9px] rounded-[9px] px-3 py-2 text-left text-[15px] transition-all duration-100 ${
                 isActive ? "font-semibold" : ""
               }`}
               style={{
@@ -103,7 +103,7 @@ export function EpisodeSidebar({
               data-active={isActive}
             >
               <span
-                className="min-w-[28px] shrink-0 font-mono text-[10px] font-semibold"
+                className="min-w-[35px] shrink-0 font-mono text-[13px] font-semibold"
                 style={{
                   color: isActive ? "var(--coral)" : "var(--ink-muted)",
                 }}
@@ -114,7 +114,7 @@ export function EpisodeSidebar({
                 {ep.title ?? `${ep.episodeNumber}화`}
               </span>
               <div
-                className="h-[5px] w-[5px] shrink-0 rounded-full"
+                className="h-[6px] w-[6px] shrink-0 rounded-full"
                 style={{ background: statusDisplay.color }}
                 aria-label={statusDisplay.label}
               />

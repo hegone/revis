@@ -73,10 +73,10 @@ describe("AssistantSidebar", () => {
     expect(sidebar).toHaveStyle({ width: "0px" });
   });
 
-  it("has 290px width when open", () => {
+  it("has 362px width when open", () => {
     render(<AssistantSidebar {...defaultProps} isOpen={true} />);
 
     const sidebar = screen.getByTestId("assistant-sidebar");
-    expect(sidebar).toHaveStyle({ width: "290px" });
+    expect(sidebar).toHaveStyle({ width: "362px" });
   });
 });
