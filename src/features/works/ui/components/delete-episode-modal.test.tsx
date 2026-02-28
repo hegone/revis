@@ -1,0 +1,29 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { DeleteEpisodeModal } from "@/features/works/ui/components/delete-episode-modal";
+
+describe("DeleteEpisodeModal", () => {
+  it("renders confirmation text", () => {
+    render(<DeleteEpisodeModal open onClose={() => {}} onConfirm={() => {}} />);
+    expect(screen.getByText("회차를 삭제할까요?")).toBeInTheDocument();
+  });
+
+  it("renders warning about irreversibility", () => {
+    render(<DeleteEpisodeModal open onClose={() => {}} onConfirm={() => {}} />);
+    expect(screen.getByText(/삭제된 회차는 복구할 수 없어요/)).toBeInTheDocument();
+  });
+
+  it("calls onConfirm when delete button clicked", async () => {
+    const onConfirm = vi.fn();
+    render(<DeleteEpisodeModal open onClose={() => {}} onConfirm={onConfirm} />);
+    await userEvent.click(screen.getByText("삭제"));
+    expect(onConfirm).toHaveBeenCalled();
+  });
+
+  it("calls onClose when cancel button clicked", async () => {
+    const onClose = vi.fn();
+    render(<DeleteEpisodeModal open onClose={onClose} onConfirm={() => {}} />);
+    await userEvent.click(screen.getByText("취소"));
+    expect(onClose).toHaveBeenCalled();
+  });
+});
