@@ -4,6 +4,7 @@ import { useState, useCallback } from "react";
 import { Archive } from "lucide-react";
 import { Modal } from "@/core/ui/modal";
 import { Button } from "@/core/ui/button";
+import { logger } from "@/core/utils/logger";
 
 interface ArchiveWorkModalProps {
   open: boolean;
@@ -32,7 +33,8 @@ export function ArchiveWorkModal({
       if (!result.success) {
         setErrorMessage(result.error?.message ?? "작품 보관에 실패했습니다.");
       }
-    } catch {
+    } catch (error: unknown) {
+      logger.error("works_ui.archive_work_modal.confirm_failed", undefined, error);
       setErrorMessage("요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
     } finally {
       setSubmitting(false);
@@ -46,7 +48,7 @@ export function ArchiveWorkModal({
   }, [submitting, onClose]);
 
   return (
-    <Modal open={open} onClose={handleClose} maxWidth="sm">
+    <Modal open={open} onClose={handleClose} maxWidth="sm" ariaLabel="작품 보관">
       <div className="p-6 text-center">
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-warning/10 text-warning">
           <Archive size={24} />

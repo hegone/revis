@@ -7,6 +7,7 @@ import type { Work } from "@/core/types/work";
 import type { Episode, EpisodeStatus } from "@/core/types/episode";
 import { Badge } from "@/core/ui/badge";
 import { Button } from "@/core/ui/button";
+import { logger } from "@/core/utils/logger";
 import {
   getGenreDisplayList,
   getPlatformDisplayList,
@@ -16,6 +17,7 @@ import {
 import { EpisodeList } from "@/features/works/ui/components/episode-list";
 import { CreateEpisodeModal } from "@/features/works/ui/components/create-episode-modal";
 import { DeleteEpisodeModal } from "@/features/works/ui/components/delete-episode-modal";
+import { GenreBadge } from "@/features/works/ui/components/genre-badge";
 import {
   createEpisodeAction,
   deleteEpisodeAction,
@@ -59,9 +61,14 @@ export function EpisodesPageContent({
 
   const handleCreateEpisode = useCallback(
     async (title: string) => {
+      const currentMaxEpisodeNumber =
+        episodes.length > 0
+          ? Math.max(...episodes.map((ep) => ep.episodeNumber))
+          : 0;
+
       const actionResult = await createEpisodeAction({
         workId: work.id,
-        episodeNumber: nextEpisodeNumber,
+        episodeNumber: currentMaxEpisodeNumber + 1,
         episodeType: "main",
         title: title || undefined,
       });
@@ -73,11 +80,12 @@ export function EpisodesPageContent({
           return nextEpisodes;
         });
         setShowCreateModal(false);
+        router.push(`/editor/${work.id}/${actionResult.data.episode.id}`);
       }
 
       return actionResult;
     },
-    [work.id, nextEpisodeNumber],
+    [work.id, episodes, router],
   );
 
   const handleDeleteEpisode = useCallback(
@@ -130,7 +138,8 @@ export function EpisodesPageContent({
         } else {
           setEpisodes(lastConfirmedEpisodesRef.current);
         }
-      } catch {
+      } catch (error: unknown) {
+        logger.error("works_ui.reorder_episodes.failed", { workId: work.id }, error);
         setEpisodes(lastConfirmedEpisodesRef.current);
       } finally {
         reorderInFlightRef.current = false;
@@ -178,13 +187,7 @@ export function EpisodesPageContent({
         <div className="mb-2 flex flex-col gap-1.5">
           <div className="flex flex-wrap items-center gap-1.5">
             {genres.map((g, idx) => (
-              <span
-                key={idx}
-                className="inline-flex items-center whitespace-nowrap rounded-[8px] px-2.5 py-1 text-xs font-semibold"
-                style={{ color: g.color, backgroundColor: `${g.color}1A` }}
-              >
-                {g.label}
-              </span>
+              <GenreBadge key={idx} label={g.label} color={g.color} />
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-1.5">

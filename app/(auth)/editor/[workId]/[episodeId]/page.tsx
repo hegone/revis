@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { getEpisodeInputSchema } from "@/core/types/episode";
 
 export const metadata = {
   title: "에디터 — Revis",
@@ -9,7 +11,11 @@ export default async function EditorPage({
 }: {
   params: Promise<{ workId: string; episodeId: string }>;
 }) {
-  const { workId } = await params;
+  const { workId, episodeId } = await params;
+  const parsedParams = getEpisodeInputSchema.safeParse({ workId, episodeId });
+  if (!parsedParams.success) {
+    notFound();
+  }
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-4 p-8">
@@ -18,7 +24,7 @@ export default async function EditorPage({
         Tiptap 에디터는 다음 이슈에서 구현됩니다.
       </p>
       <Link
-        href={`/works/${workId}`}
+        href={`/works/${parsedParams.data.workId}`}
         className="text-sm text-coral transition-colors hover:text-coral-dark"
       >
         회차 목록으로 돌아가기

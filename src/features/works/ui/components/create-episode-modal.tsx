@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { Modal } from "@/core/ui/modal";
 import { Button } from "@/core/ui/button";
 import { FloatingInput } from "@/core/ui/floating-input";
+import { logger } from "@/core/utils/logger";
 
 interface CreateEpisodeModalProps {
   open: boolean;
@@ -36,7 +37,8 @@ export function CreateEpisodeModal({
       } else {
         setErrorMessage(actionResult.error?.message ?? "회차 생성에 실패했습니다.");
       }
-    } catch {
+    } catch (error: unknown) {
+      logger.error("works_ui.create_episode_modal.submit_failed", undefined, error);
       setErrorMessage("요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
     } finally {
       setSubmitting(false);
@@ -51,7 +53,7 @@ export function CreateEpisodeModal({
   }, [submitting, onClose]);
 
   return (
-    <Modal open={open} onClose={handleClose} maxWidth="sm">
+    <Modal open={open} onClose={handleClose} maxWidth="sm" ariaLabel="새 회차">
       {/* Header */}
       <div className="flex items-center justify-between px-6 pt-5">
         <h2 className="text-lg font-bold">새 회차</h2>

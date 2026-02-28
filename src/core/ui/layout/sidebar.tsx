@@ -52,45 +52,52 @@ export function Sidebar() {
       {/* Navigation */}
       <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
         {NAV_ITEMS.map((navItem) => {
-          const active = pathname.startsWith(navItem.href);
+          const active = !navItem.disabled && pathname.startsWith(navItem.href);
           const Icon = navItem.icon;
+          const baseClassName = cn(
+            "flex items-center gap-2.5 rounded-md px-3.5 py-2 text-sm transition-colors",
+            active ? "bg-coral-light font-semibold text-coral" : "text-ink-muted",
+            !active && !navItem.disabled && "hover:bg-bg-alt hover:text-ink-light",
+          );
+
+          if (navItem.disabled) {
+            return (
+              <span
+                key={navItem.href}
+                aria-disabled="true"
+                className={cn(baseClassName, "cursor-default opacity-40")}
+              >
+                <Icon size={20} className={active ? "stroke-coral" : ""} />
+                <span>{navItem.label}</span>
+                <Lock size={12} className="ml-auto" />
+              </span>
+            );
+          }
+
           return (
-            <Link
-              key={navItem.href}
-              href={navItem.disabled ? "#" : navItem.href}
-              aria-disabled={navItem.disabled}
-              className={cn(
-                "flex items-center gap-2.5 rounded-md px-3.5 py-2 text-sm transition-colors",
-                active
-                  ? "bg-coral-light font-semibold text-coral"
-                  : "text-ink-muted hover:bg-bg-alt hover:text-ink-light",
-                navItem.disabled && "pointer-events-none opacity-40",
-              )}
-            >
+            <Link key={navItem.href} href={navItem.href} className={baseClassName}>
               <Icon size={20} className={active ? "stroke-coral" : ""} />
               <span>{navItem.label}</span>
-              {navItem.disabled && <Lock size={12} className="ml-auto" />}
             </Link>
           );
         })}
       </nav>
 
       {/* Settings */}
-      <Link
-        href="#"
-        aria-disabled
-        className="flex shrink-0 items-center gap-2.5 rounded-md px-3.5 py-2 text-sm text-ink-muted opacity-40"
+      <span
+        aria-disabled="true"
+        className="flex shrink-0 cursor-default items-center gap-2.5 rounded-md px-3.5 py-2 text-sm text-ink-muted opacity-40"
       >
         <Settings size={20} />
         <span>설정</span>
         <Lock size={12} className="ml-auto" />
-      </Link>
+      </span>
 
       {/* Plan info */}
       <div className="mt-3 shrink-0 rounded-md border border-coral/10 bg-coral-light px-3 py-2.5">
-        <p className="text-xs font-semibold text-coral">Free 플랜</p>
+        <p className="text-xs font-semibold text-coral">플랜 정보</p>
         <p className="mt-0.5 text-xs text-ink-muted">
-          1작품 제한 · Pro로 업그레이드
+          준비 중입니다.
         </p>
       </div>
     </aside>

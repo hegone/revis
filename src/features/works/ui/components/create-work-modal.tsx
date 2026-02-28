@@ -7,6 +7,7 @@ import { Modal } from "@/core/ui/modal";
 import { Button } from "@/core/ui/button";
 import { FloatingInput } from "@/core/ui/floating-input";
 import { ChipGroup } from "@/core/ui/chip-group";
+import { logger } from "@/core/utils/logger";
 import { createWorkAction } from "@/features/works/actions";
 import { GENRE_PRESETS, PLATFORM_OPTIONS } from "@/features/works/ui/constants";
 
@@ -49,7 +50,8 @@ export function CreateWorkModal({ open, onClose, onCreated }: CreateWorkModalPro
       } else {
         setErrorMessage(result.error.message);
       }
-    } catch {
+    } catch (error: unknown) {
+      logger.error("works_ui.create_work_modal.submit_failed", undefined, error);
       setErrorMessage("요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
     } finally {
       setSubmitting(false);
@@ -66,7 +68,7 @@ export function CreateWorkModal({ open, onClose, onCreated }: CreateWorkModalPro
   }, [submitting, onClose]);
 
   return (
-    <Modal open={open} onClose={handleClose} maxWidth="md">
+    <Modal open={open} onClose={handleClose} maxWidth="md" ariaLabel="새 작품 만들기">
       {/* Header */}
       <div className="flex items-center justify-between px-6 pt-5">
         <h2 className="text-lg font-bold">새 작품 만들기</h2>

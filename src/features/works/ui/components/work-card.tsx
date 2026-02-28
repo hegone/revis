@@ -8,6 +8,7 @@ import {
   getPlatformDisplayList,
   WORK_STATUS_DISPLAY,
 } from "@/features/works/ui/constants";
+import { GenreBadge } from "@/features/works/ui/components/genre-badge";
 
 interface WorkCardProps {
   work: Work;
@@ -87,13 +88,7 @@ export function WorkCard({
       <div className="mb-4 flex flex-col gap-1.5">
         <div className="flex flex-wrap gap-1.5">
           {genres.map((genre, idx) => (
-            <span
-              key={idx}
-              className="inline-flex items-center whitespace-nowrap rounded-[8px] px-2.5 py-1 text-xs font-semibold"
-              style={{ color: genre.color, backgroundColor: `${genre.color}1A` }}
-            >
-              {genre.label}
-            </span>
+            <GenreBadge key={idx} label={genre.label} color={genre.color} />
           ))}
         </div>
         {platforms.length > 0 && (
