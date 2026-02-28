@@ -63,6 +63,12 @@ export function CreateEpisodeModal({
             label="회차 제목"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !submitting) {
+                e.preventDefault();
+                handleSubmit();
+              }
+            }}
           />
         </div>
         <p className="mb-5 text-xs text-ink-muted">

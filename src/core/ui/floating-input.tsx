@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useState, type ChangeEvent } from "react";
+import { type ReactNode, type KeyboardEvent, useState, type ChangeEvent } from "react";
 import { cn } from "@/core/utils/cn";
 
 interface FloatingInputProps {
@@ -9,6 +9,7 @@ interface FloatingInputProps {
   type?: string;
   value: string;
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  onKeyDown?: (event: KeyboardEvent<HTMLInputElement>) => void;
   rightElement?: ReactNode;
   name?: string;
   autoComplete?: string;
@@ -21,6 +22,7 @@ export function FloatingInput({
   type = "text",
   value,
   onChange,
+  onKeyDown,
   rightElement,
   name,
   autoComplete,
@@ -77,6 +79,7 @@ export function FloatingInput({
         type={type}
         value={value}
         onChange={onChange}
+        onKeyDown={onKeyDown}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         name={name}

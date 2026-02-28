@@ -8,7 +8,10 @@ import { Button } from "@/core/ui/button";
 import { EmptyState } from "@/core/ui/empty-state";
 import { WorkCard } from "@/features/works/ui/components/work-card";
 import { CreateWorkModal } from "@/features/works/ui/components/create-work-modal";
+import { EditWorkModal } from "@/features/works/ui/components/edit-work-modal";
 import { PlanLimitBanner } from "@/features/works/ui/components/plan-limit-banner";
+import { ArchiveWorkModal } from "@/features/works/ui/components/archive-work-modal";
+import { archiveWorkAction } from "@/features/works/actions";
 
 interface WorksPageContentProps {
   works: Work[];
@@ -19,6 +22,8 @@ export function WorksPageContent({ works: initialWorks, userPlan }: WorksPageCon
   const router = useRouter();
   const [works, setWorks] = useState(initialWorks);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<Work | null>(null);
+  const [editTarget, setEditTarget] = useState<Work | null>(null);
 
   const canCreate = userPlan === "free" ? works.length < 1 : true;
 
@@ -27,11 +32,31 @@ export function WorksPageContent({ works: initialWorks, userPlan }: WorksPageCon
     setShowCreateModal(false);
   }, []);
 
+  const handleWorkUpdated = useCallback((updatedWork: Work) => {
+    setWorks((prev) =>
+      prev.map((w) => (w.id === updatedWork.id ? updatedWork : w)),
+    );
+  }, []);
+
   const handleWorkClick = useCallback(
     (workId: string) => {
       router.push(`/works/${workId}`);
     },
     [router],
+  );
+
+  const handleArchiveWork = useCallback(
+    async (workId: string) => {
+      const actionResult = await archiveWorkAction({ workId });
+
+      if (actionResult.success) {
+        setWorks((prev) => prev.filter((w) => w.id !== workId));
+        setArchiveTarget(null);
+      }
+
+      return actionResult;
+    },
+    [],
   );
 
   return (
@@ -68,6 +93,8 @@ export function WorksPageContent({ works: initialWorks, userPlan }: WorksPageCon
               episodeCount={0}
               charCount={0}
               onClick={() => handleWorkClick(work.id)}
+              onArchive={() => setArchiveTarget(work)}
+              onEdit={() => setEditTarget(work)}
             />
           ))}
         </div>
@@ -84,6 +111,28 @@ export function WorksPageContent({ works: initialWorks, userPlan }: WorksPageCon
         open={showCreateModal}
         onClose={() => setShowCreateModal(false)}
         onCreated={handleWorkCreated}
+      />
+
+      {/* Edit modal */}
+      {editTarget && (
+        <EditWorkModal
+          open={editTarget !== null}
+          onClose={() => setEditTarget(null)}
+          onUpdated={handleWorkUpdated}
+          work={editTarget}
+        />
+      )}
+
+      {/* Archive modal */}
+      <ArchiveWorkModal
+        open={archiveTarget !== null}
+        onClose={() => setArchiveTarget(null)}
+        onConfirm={() =>
+          archiveTarget
+            ? handleArchiveWork(archiveTarget.id)
+            : Promise.resolve({ success: false })
+        }
+        workTitle={archiveTarget?.title ?? ""}
       />
     </main>
   );

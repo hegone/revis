@@ -34,7 +34,7 @@ export const workRecordSchema = z.object({
   user_id: z.string().uuid(),
   title: z.string().min(1),
   genre: z.string().nullable(),
-  platform: workPlatformSchema.nullable(),
+  platform: z.string().nullable(),
   status: workStatusSchema,
   settings: z.record(z.string(), z.unknown()),
   created_at: z.string(),
@@ -53,9 +53,9 @@ export const createWorkInputSchema = z.object({
   genre: z
     .string()
     .trim()
-    .min(1, "장르를 입력해주세요.")
-    .max(50, "장르는 50자 이내여야 합니다."),
-  platform: workPlatformSchema,
+    .min(1, "장르를 하나 이상 선택해주세요.")
+    .max(200, "장르 정보가 너무 깁니다."),
+  platform: z.string().trim().optional(),
 });
 
 /**
@@ -73,10 +73,10 @@ export const updateWorkInputSchema = z
     genre: z
       .string()
       .trim()
-      .min(1, "장르를 입력해주세요.")
-      .max(50, "장르는 50자 이내여야 합니다.")
+      .min(1, "장르를 하나 이상 선택해주세요.")
+      .max(200, "장르 정보가 너무 깁니다.")
       .optional(),
-    platform: workPlatformSchema.optional(),
+    platform: z.string().trim().optional(),
     status: workStatusSchema.optional(),
   })
   .refine(
@@ -136,7 +136,7 @@ export interface Work {
   userId: string;
   title: string;
   genre: string | null;
-  platform: WorkPlatform | null;
+  platform: string | null;
   status: WorkStatus;
   settings: Record<string, unknown>;
   createdAt: string;

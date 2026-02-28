@@ -8,9 +8,9 @@ import type { Episode, EpisodeStatus } from "@/core/types/episode";
 import { Badge } from "@/core/ui/badge";
 import { Button } from "@/core/ui/button";
 import {
-  getGenreDisplay,
+  getGenreDisplayList,
+  getPlatformDisplayList,
   WORK_STATUS_DISPLAY,
-  PLATFORM_OPTIONS,
   EPISODE_STATUS_DISPLAY,
 } from "@/features/works/ui/constants";
 import { EpisodeList } from "@/features/works/ui/components/episode-list";
@@ -44,9 +44,9 @@ export function EpisodesPageContent({
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
 
-  const genre = getGenreDisplay(work.genre);
+  const genres = getGenreDisplayList(work.genre);
+  const platforms = getPlatformDisplayList(work.platform);
   const status = WORK_STATUS_DISPLAY[work.status];
-  const platform = PLATFORM_OPTIONS.find((p) => p.value === work.platform);
   const totalChars = episodes.reduce((sum, ep) => sum + ep.charCount, 0);
 
   // --- Handlers ---
@@ -150,12 +150,29 @@ export function EpisodesPageContent({
 
       {/* Work info header */}
       <div className="mb-6">
-        <div className="mb-2 flex flex-wrap items-center gap-1.5">
-          <Badge variant={genre.variant}>{genre.label}</Badge>
-          {platform && platform.value !== "none" && (
-            <Badge variant="muted">{platform.label}</Badge>
-          )}
-          <Badge variant={status.variant}>{status.label}</Badge>
+        <div className="mb-2 flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {genres.map((g, idx) => (
+              <span
+                key={idx}
+                className="inline-flex items-center whitespace-nowrap rounded-[8px] px-2.5 py-1 text-xs font-semibold"
+                style={{ color: g.color, backgroundColor: `${g.color}1A` }}
+              >
+                {g.label}
+              </span>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {platforms.map((plat) => (
+              <span
+                key={plat.value}
+                className="inline-flex items-center whitespace-nowrap rounded-[8px] bg-bg-alt px-2.5 py-1 text-xs font-semibold text-ink-muted"
+              >
+                {plat.label}
+              </span>
+            ))}
+            <Badge variant={status.variant}>{status.label}</Badge>
+          </div>
         </div>
         <h1 className="mb-1 text-xl font-bold">{work.title}</h1>
         <p className="text-sm font-light text-ink-muted">

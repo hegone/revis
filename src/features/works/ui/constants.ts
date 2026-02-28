@@ -23,12 +23,13 @@ export const GENRE_PRESETS = [
 export const PLATFORM_OPTIONS: {
   value: WorkPlatform | "none";
   label: string;
+  color?: string;
 }[] = [
-  { value: "kakaopage", label: "카카오페이지" },
-  { value: "munpia", label: "문피아" },
-  { value: "novelpia", label: "노벨피아" },
-  { value: "series", label: "네이버 시리즈" },
-  { value: "ridi", label: "리디" },
+  { value: "kakaopage", label: "카카오페이지", color: "#D4A017" },
+  { value: "munpia", label: "문피아", color: "#2B6CB0" },
+  { value: "novelpia", label: "노벨피아", color: "#805AD5" },
+  { value: "series", label: "네이버 시리즈", color: "#00A32E" },
+  { value: "ridi", label: "리디", color: "#1F8CE6" },
   { value: "none", label: "미정" },
 ];
 
@@ -72,6 +73,49 @@ export function getGenreDisplay(genre: string | null): {
     label: preset.label,
     variant: GENRE_TO_BADGE_VARIANT[genre] ?? "default",
   };
+}
+
+/**
+ * Returns display metadata with hex color for each genre in a comma-separated string.
+ */
+export function getGenreDisplayList(genre: string | null): Array<{
+  label: string;
+  color: string;
+}> {
+  if (!genre) return [{ label: "미지정", color: "#94A3B8" }];
+  return genre.split(",").map((g) => {
+    const trimmed = g.trim();
+    const preset = GENRE_PRESETS.find((p) => p.value === trimmed);
+    return {
+      label: preset?.label ?? trimmed,
+      color: preset?.dotColor ?? "#94A3B8",
+    };
+  });
+}
+
+/**
+ * Returns display labels with hex color for each platform in a comma-separated string.
+ */
+export function getPlatformDisplayList(platform: string | null): Array<{
+  value: string;
+  label: string;
+  color: string;
+}> {
+  if (!platform) return [];
+  const results: Array<{ value: string; label: string; color: string }> = [];
+  for (const p of platform.split(",")) {
+    const trimmed = p.trim();
+    if (!trimmed || trimmed === "none") continue;
+    const found = PLATFORM_OPTIONS.find((opt) => opt.value === trimmed);
+    if (found) {
+      results.push({
+        value: String(found.value),
+        label: found.label,
+        color: found.color ?? "#94A3B8",
+      });
+    }
+  }
+  return results;
 }
 
 /**

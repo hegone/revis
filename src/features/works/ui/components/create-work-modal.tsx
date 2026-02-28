@@ -2,7 +2,7 @@
 
 import { useState, useCallback } from "react";
 import { X } from "lucide-react";
-import type { Work, WorkPlatform } from "@/core/types/work";
+import type { Work } from "@/core/types/work";
 import { Modal } from "@/core/ui/modal";
 import { Button } from "@/core/ui/button";
 import { FloatingInput } from "@/core/ui/floating-input";
@@ -18,12 +18,12 @@ interface CreateWorkModalProps {
 
 export function CreateWorkModal({ open, onClose, onCreated }: CreateWorkModalProps) {
   const [title, setTitle] = useState("");
-  const [genre, setGenre] = useState("");
-  const [platform, setPlatform] = useState("");
+  const [genres, setGenres] = useState<string[]>([]);
+  const [platforms, setPlatforms] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
-  const canSubmit = title.trim().length > 0 && genre.length > 0 && !submitting;
+  const canSubmit = title.trim().length > 0 && genres.length > 0 && !submitting;
 
   const handleSubmit = useCallback(async () => {
     if (!canSubmit) return;
@@ -31,13 +31,13 @@ export function CreateWorkModal({ open, onClose, onCreated }: CreateWorkModalPro
     setSubmitting(true);
     setErrorMessage("");
 
-    const platformValue: WorkPlatform | undefined =
-      platform && platform !== "none" ? (platform as WorkPlatform) : undefined;
+    const platformValue =
+      platforms.filter((p) => p !== "none").join(",") || undefined;
 
     const result = await createWorkAction({
       title: title.trim(),
-      genre,
-      platform: platformValue ?? "kakaopage",
+      genre: genres.join(","),
+      platform: platformValue,
     });
 
     setSubmitting(false);
@@ -45,19 +45,19 @@ export function CreateWorkModal({ open, onClose, onCreated }: CreateWorkModalPro
     if (result.success) {
       onCreated(result.data.work);
       setTitle("");
-      setGenre("");
-      setPlatform("");
+      setGenres([]);
+      setPlatforms([]);
     } else {
       setErrorMessage(result.error.message);
     }
-  }, [canSubmit, title, genre, platform, onCreated]);
+  }, [canSubmit, title, genres, platforms, onCreated]);
 
   const handleClose = useCallback(() => {
     if (submitting) return;
     onClose();
     setTitle("");
-    setGenre("");
-    setPlatform("");
+    setGenres([]);
+    setPlatforms([]);
     setErrorMessage("");
   }, [submitting, onClose]);
 
@@ -82,33 +82,46 @@ export function CreateWorkModal({ open, onClose, onCreated }: CreateWorkModalPro
             label="작품 제목"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && canSubmit) {
+                e.preventDefault();
+                handleSubmit();
+              }
+            }}
           />
         </div>
 
-        {/* Genre */}
+        {/* Genre (multi-select) */}
         <div className="mb-5">
-          <label className="mb-2 block text-xs font-semibold text-ink-light">장르</label>
+          <label className="mb-2 block text-xs font-semibold text-ink-light">
+            장르 <span className="font-light text-ink-muted">(복수 선택 가능)</span>
+          </label>
           <ChipGroup
+            multiple
             options={GENRE_PRESETS.map((g) => ({
               value: g.value,
               label: g.label,
               dotColor: g.dotColor,
             }))}
-            value={genre}
-            onChange={setGenre}
+            value={genres}
+            onChange={setGenres}
             columns={4}
           />
         </div>
 
-        {/* Platform */}
+        {/* Platform (multi-select) */}
         <div className="mb-6">
           <label className="mb-2 block text-xs font-semibold text-ink-light">
-            연재 플랫폼 <span className="font-light text-ink-muted">(선택)</span>
+            연재 플랫폼 <span className="font-light text-ink-muted">(복수 선택 가능)</span>
           </label>
           <ChipGroup
-            options={PLATFORM_OPTIONS.map((p) => ({ value: p.value, label: p.label }))}
-            value={platform}
-            onChange={setPlatform}
+            multiple
+            options={PLATFORM_OPTIONS.filter((p) => p.value !== "none").map((p) => ({
+              value: p.value,
+              label: p.label,
+            }))}
+            value={platforms}
+            onChange={setPlatforms}
             columns={3}
           />
         </div>

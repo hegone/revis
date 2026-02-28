@@ -42,7 +42,7 @@ export function Sidebar() {
   return (
     <aside className="sticky top-0 hidden h-screen w-[230px] min-w-[230px] flex-col border-r border-border-light bg-surface p-5 md:flex">
       {/* Brand */}
-      <Link href="/works" className="mb-7 flex items-center gap-2.5 px-3.5">
+      <Link href="/works" className="mb-7 flex shrink-0 items-center gap-2.5 px-3.5">
         <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-ink font-display text-sm font-bold text-white">
           R
         </div>
@@ -50,7 +50,7 @@ export function Sidebar() {
       </Link>
 
       {/* Navigation */}
-      <nav className="flex flex-1 flex-col gap-0.5">
+      <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
         {NAV_ITEMS.map((navItem) => {
           const active = pathname.startsWith(navItem.href);
           const Icon = navItem.icon;
@@ -78,16 +78,16 @@ export function Sidebar() {
       {/* Settings */}
       <Link
         href="/settings"
-        className="flex items-center gap-2.5 rounded-md px-3.5 py-2 text-sm text-ink-muted transition-colors hover:bg-bg-alt hover:text-ink-light"
+        className="flex shrink-0 items-center gap-2.5 rounded-md px-3.5 py-2 text-sm text-ink-muted transition-colors hover:bg-bg-alt hover:text-ink-light"
       >
         <Settings size={20} />
         <span>설정</span>
       </Link>
 
       {/* Plan info */}
-      <div className="mx-1.5 mt-3 rounded-md border border-coral/10 bg-coral-light p-3">
+      <div className="mt-3 shrink-0 rounded-md border border-coral/10 bg-coral-light px-3 py-2.5">
         <p className="text-xs font-semibold text-coral">Free 플랜</p>
-        <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+        <p className="mt-0.5 text-xs text-ink-muted">
           1작품 제한 · Pro로 업그레이드
         </p>
       </div>
