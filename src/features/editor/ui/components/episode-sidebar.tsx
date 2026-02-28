@@ -1,0 +1,125 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Search, X } from "lucide-react";
+import type { Episode } from "@/core/types/episode";
+import { EDITOR_STATUS_DISPLAY } from "@/features/editor/types";
+
+interface EpisodeSidebarProps {
+  episodes: Episode[];
+  activeEpisodeId: string;
+  workId: string;
+  isOpen: boolean;
+}
+
+export function EpisodeSidebar({
+  episodes,
+  activeEpisodeId,
+  workId,
+  isOpen,
+}: EpisodeSidebarProps) {
+  const router = useRouter();
+  const [searchQuery, setSearchQuery] = useState("");
+
+  // Sort episodes by episode number descending (newest first)
+  const sortedEpisodes = useMemo(
+    () => [...episodes].sort((a, b) => b.episodeNumber - a.episodeNumber),
+    [episodes],
+  );
+
+  // Filter episodes by search query (title or episode number)
+  const filteredEpisodes = useMemo(() => {
+    if (!searchQuery.trim()) return sortedEpisodes;
+    const query = searchQuery.trim().toLowerCase();
+    return sortedEpisodes.filter((ep) => {
+      const titleMatch = ep.title?.toLowerCase().includes(query) ?? false;
+      const numberMatch = String(ep.episodeNumber).includes(query);
+      return titleMatch || numberMatch;
+    });
+  }, [sortedEpisodes, searchQuery]);
+
+  return (
+    <aside
+      className="hidden shrink-0 flex-col overflow-hidden border-r transition-[width] duration-200 ease-out lg:flex"
+      style={{
+        width: isOpen ? 210 : 0,
+        background: "var(--surface)",
+        borderColor: "var(--border-light)",
+      }}
+      data-testid="episode-sidebar"
+    >
+      {/* Search */}
+      <div
+        className="border-b px-2.5 py-2.5 pb-2"
+        style={{ borderColor: "var(--border-light)" }}
+      >
+        <div
+          className="flex items-center gap-[5px] rounded-[7px] px-[9px] py-[5px]"
+          style={{ background: "var(--bg-alt)" }}
+        >
+          <Search size={15} style={{ color: "var(--ink-muted)" }} />
+          <input
+            type="text"
+            placeholder="회차 검색..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full border-none bg-transparent text-xs outline-none"
+            style={{ color: "var(--ink)" }}
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              className="inline-flex h-[18px] w-[18px] items-center justify-center"
+              onClick={() => setSearchQuery("")}
+              aria-label="검색 초기화"
+            >
+              <X size={12} style={{ color: "var(--ink-muted)" }} />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Episode list */}
+      <div className="flex-1 overflow-auto p-1.5">
+        {filteredEpisodes.map((ep) => {
+          const isActive = ep.id === activeEpisodeId;
+          const statusDisplay = EDITOR_STATUS_DISPLAY[ep.status];
+
+          return (
+            <button
+              key={ep.id}
+              type="button"
+              className={`flex w-full items-center gap-[7px] rounded-[7px] px-2.5 py-1.5 text-left text-xs transition-all duration-100 ${
+                isActive ? "font-semibold" : ""
+              }`}
+              style={{
+                background: isActive ? "var(--coral-light)" : "transparent",
+                color: isActive ? "var(--coral)" : "var(--ink-light)",
+              }}
+              onClick={() => router.push(`/editor/${workId}/${ep.id}`)}
+              data-active={isActive}
+            >
+              <span
+                className="min-w-[28px] shrink-0 font-mono text-[10px] font-semibold"
+                style={{
+                  color: isActive ? "var(--coral)" : "var(--ink-muted)",
+                }}
+              >
+                {ep.episodeNumber}
+              </span>
+              <span className="flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
+                {ep.title ?? `${ep.episodeNumber}화`}
+              </span>
+              <div
+                className="h-[5px] w-[5px] shrink-0 rounded-full"
+                style={{ background: statusDisplay.color }}
+                aria-label={statusDisplay.label}
+              />
+            </button>
+          );
+        })}
+      </div>
+    </aside>
+  );
+}
