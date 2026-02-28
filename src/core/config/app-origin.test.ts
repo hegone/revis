@@ -31,6 +31,16 @@ describe("resolveAppOrigin", () => {
     );
   });
 
+  it("returns request origin on Vercel preview deployments even when config is invalid", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "::::invalid-url::::");
+
+    expect(resolveAppOrigin("https://revis-preview.vercel.app")).toBe(
+      "https://revis-preview.vercel.app",
+    );
+  });
+
   it("returns request origin when NEXT_PUBLIC_APP_URL is missing", () => {
     expect(resolveAppOrigin("http://localhost:3000")).toBe("http://localhost:3000");
   });

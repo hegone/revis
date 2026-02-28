@@ -194,9 +194,9 @@ export async function socialLoginAction(
     requestOriginFromHost ??
     requestOriginFromHeader ??
     "http://localhost:3000";
-  const appOrigin = resolveAppOrigin(requestOrigin);
 
   try {
+    const appOrigin = resolveAppOrigin(requestOrigin);
     const supabase = await createServerSupabaseClient();
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider,

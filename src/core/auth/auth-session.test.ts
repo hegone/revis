@@ -62,6 +62,16 @@ describe("getAuthUserOrNull", () => {
 
     expect(authenticatedUser).toBeNull();
   });
+
+  it("returns null when server client creation throws", async () => {
+    const authenticatedUser = await getAuthUserOrNull({
+      createServerClient: async () => {
+        throw new Error("Missing env");
+      },
+    });
+
+    expect(authenticatedUser).toBeNull();
+  });
 });
 
 describe("requireAuth", () => {

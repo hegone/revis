@@ -1,4 +1,5 @@
 import { createServerSupabaseClient } from "@/core/db/supabase/server";
+import { logger } from "@/core/utils/logger";
 
 type AuthErrorCode = "UNAUTHORIZED" | "FORBIDDEN";
 
@@ -67,18 +68,24 @@ export class AuthError extends Error {
 export async function getAuthUserOrNull(
   dependencies: AuthDependencies = {},
 ): Promise<AuthenticatedUser | null> {
-  const createServerClient = dependencies.createServerClient ?? createServerSupabaseClient;
-  const supabaseClient = await createServerClient();
-  const { data, error } = await supabaseClient.auth.getUser();
+  try {
+    const createServerClient =
+      dependencies.createServerClient ?? createServerSupabaseClient;
+    const supabaseClient = await createServerClient();
+    const { data, error } = await supabaseClient.auth.getUser();
 
-  if (error || !data.user) {
+    if (error || !data.user) {
+      return null;
+    }
+
+    return {
+      id: data.user.id,
+      email: data.user.email ?? null,
+    };
+  } catch (error) {
+    logger.warn("auth_session.get_user_failed", undefined, error);
     return null;
   }
-
-  return {
-    id: data.user.id,
-    email: data.user.email ?? null,
-  };
 }
 
 /**
