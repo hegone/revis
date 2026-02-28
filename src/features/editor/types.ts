@@ -77,6 +77,30 @@ export const EXPORT_FORMATS = [
 ] as const;
 
 /**
+ * Metadata for an episode content version snapshot.
+ */
+export interface VersionMetadata {
+  versionNo: number;
+  trigger: string;
+  charCount: number;
+  charCountWithSpaces: number;
+  createdAt: string;
+}
+
+/**
+ * Version trigger display labels and colors.
+ */
+export const VERSION_TRIGGER_DISPLAY: Record<
+  string,
+  { label: string; color: string }
+> = {
+  manual: { label: "수동", color: "var(--info)" },
+  auto: { label: "자동", color: "var(--warning)" },
+  status_change: { label: "상태변경", color: "var(--success)" },
+  analysis: { label: "분석", color: "var(--purple)" },
+};
+
+/**
  * Autosave debounce interval in milliseconds.
  */
 export const AUTOSAVE_DEBOUNCE_MS = 30_000;
