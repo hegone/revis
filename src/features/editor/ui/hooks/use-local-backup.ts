@@ -31,6 +31,7 @@ function buildKey(episodeId: string): string {
 
 /** Reads and validates a backup entry from localStorage, returns null on failure. */
 function readBackupFromStorage(key: string): BackupEntry | null {
+  if (typeof window === "undefined") return null;
   try {
     const stored = localStorage.getItem(key);
     if (!stored) return null;
@@ -109,7 +110,9 @@ export function useLocalBackup({
   }, [storageKey]);
 
   const clearBackup = useCallback(() => {
-    localStorage.removeItem(storageKey);
+    if (typeof window !== "undefined") {
+      localStorage.removeItem(storageKey);
+    }
     setBackupEntry(null);
   }, [storageKey]);
 
