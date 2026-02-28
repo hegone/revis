@@ -1,0 +1,96 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import Link from "next/link";
+import {
+  Home,
+  BookOpen,
+  PenTool,
+  Layers,
+  AlertTriangle,
+  Bookmark,
+  Network,
+  Calendar,
+  BarChart3,
+  Settings,
+  Lock,
+} from "lucide-react";
+import { cn } from "@/core/utils/cn";
+
+interface NavItem {
+  readonly href: string;
+  readonly label: string;
+  readonly icon: typeof Home;
+  readonly disabled?: boolean;
+}
+
+const NAV_ITEMS: readonly NavItem[] = [
+  { href: "/dashboard", label: "대시보드", icon: Home },
+  { href: "/works", label: "내 작품", icon: BookOpen },
+  { href: "/editor", label: "에디터", icon: PenTool, disabled: true },
+  { href: "/codex", label: "코덱스", icon: Layers, disabled: true },
+  { href: "/contradictions", label: "모순 리포트", icon: AlertTriangle, disabled: true },
+  { href: "/foreshadowing", label: "복선 트래커", icon: Bookmark, disabled: true },
+  { href: "/relations", label: "관계도", icon: Network, disabled: true },
+  { href: "/calendar", label: "연재 캘린더", icon: Calendar, disabled: true },
+  { href: "/stats", label: "집필 통계", icon: BarChart3, disabled: true },
+];
+
+export function Sidebar() {
+  const pathname = usePathname();
+
+  return (
+    <aside className="sticky top-0 hidden h-screen w-[230px] min-w-[230px] flex-col border-r border-border-light bg-surface p-5 md:flex">
+      {/* Brand */}
+      <Link href="/works" className="mb-7 flex items-center gap-2.5 px-3.5">
+        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-ink font-display text-sm font-bold text-white">
+          R
+        </div>
+        <span className="font-display text-lg font-semibold text-ink">Revis</span>
+      </Link>
+
+      {/* Navigation */}
+      <nav className="flex flex-1 flex-col gap-0.5">
+        {NAV_ITEMS.map((navItem) => {
+          const active = pathname.startsWith(navItem.href);
+          const Icon = navItem.icon;
+          return (
+            <Link
+              key={navItem.href}
+              href={navItem.disabled ? "#" : navItem.href}
+              aria-disabled={navItem.disabled}
+              className={cn(
+                "flex items-center gap-2.5 rounded-md px-3.5 py-2 text-sm transition-colors",
+                active
+                  ? "bg-coral-light font-semibold text-coral"
+                  : "text-ink-muted hover:bg-bg-alt hover:text-ink-light",
+                navItem.disabled && "pointer-events-none opacity-40",
+              )}
+            >
+              <Icon size={20} className={active ? "stroke-coral" : ""} />
+              <span>{navItem.label}</span>
+              {navItem.disabled && <Lock size={12} className="ml-auto" />}
+            </Link>
+          );
+        })}
+      </nav>
+
+      {/* Settings */}
+      <Link
+        href="/settings"
+        className="flex items-center gap-2.5 rounded-md px-3.5 py-2 text-sm text-ink-muted transition-colors hover:bg-bg-alt hover:text-ink-light"
+      >
+        <Settings size={20} />
+        <span>설정</span>
+      </Link>
+
+      {/* Plan info */}
+      <div className="mx-1.5 mt-3 rounded-md border border-coral/10 bg-coral-light p-3">
+        <p className="text-xs font-semibold text-coral">Free 플랜</p>
+        <p className="mt-1 text-xs leading-relaxed text-ink-muted">
+          1작품 제한 · Pro로 업그레이드
+        </p>
+      </div>
+    </aside>
+  );
+}
