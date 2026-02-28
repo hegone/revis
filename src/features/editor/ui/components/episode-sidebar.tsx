@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
 import type { Episode } from "@/core/types/episode";
@@ -22,7 +22,9 @@ export function EpisodeSidebar({
   width = 262,
 }: EpisodeSidebarProps) {
   const router = useRouter();
+  const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const composingRef = useRef(false);
 
   // Sort episodes by episode number descending (newest first)
   const sortedEpisodes = useMemo(
@@ -64,16 +66,26 @@ export function EpisodeSidebar({
           <input
             type="text"
             placeholder="회차 검색..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            value={searchInput}
+            onChange={(e) => {
+              setSearchInput(e.target.value);
+              if (!composingRef.current) {
+                setSearchQuery(e.target.value);
+              }
+            }}
+            onCompositionStart={() => { composingRef.current = true; }}
+            onCompositionEnd={(e) => {
+              composingRef.current = false;
+              setSearchQuery(e.currentTarget.value);
+            }}
             className="w-full border-none bg-transparent text-[15px] outline-none"
             style={{ color: "var(--ink)" }}
           />
-          {searchQuery && (
+          {searchInput && (
             <button
               type="button"
               className="inline-flex h-[22px] w-[22px] items-center justify-center"
-              onClick={() => setSearchQuery("")}
+              onClick={() => { setSearchInput(""); setSearchQuery(""); }}
               aria-label="검색 초기화"
             >
               <X size={15} style={{ color: "var(--ink-muted)" }} />
