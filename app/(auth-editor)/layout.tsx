@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { requireAuth } from "@/core/auth/auth-session";
 import { logger } from "@/core/utils/logger";
+import { ToastProvider } from "@/core/ui/toast";
 
 export const dynamic = "force-dynamic";
 
@@ -16,5 +17,5 @@ export default async function AuthEditorLayout({
     redirect("/login");
   }
 
-  return <>{children}</>;
+  return <ToastProvider>{children}</ToastProvider>;
 }
