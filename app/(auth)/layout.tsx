@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { LogoutButton } from "@/features/auth/ui/components/logout-button";
 
+export const dynamic = "force-dynamic";
+
 export default function AuthLayout({
   children,
 }: Readonly<{
