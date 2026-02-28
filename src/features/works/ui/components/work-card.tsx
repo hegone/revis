@@ -9,6 +9,7 @@ import {
   WORK_STATUS_DISPLAY,
 } from "@/features/works/ui/constants";
 import { GenreBadge } from "@/features/works/ui/components/genre-badge";
+import { PlatformBadge } from "@/features/works/ui/components/platform-badge";
 
 interface WorkCardProps {
   work: Work;
@@ -94,12 +95,7 @@ export function WorkCard({
         {platforms.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
             {platforms.map((plat) => (
-              <span
-                key={plat.value}
-                className="inline-flex items-center whitespace-nowrap rounded-[8px] bg-bg-alt px-2.5 py-1 text-xs font-semibold text-ink-muted"
-              >
-                {plat.label}
-              </span>
+              <PlatformBadge key={plat.value} label={plat.label} />
             ))}
           </div>
         )}

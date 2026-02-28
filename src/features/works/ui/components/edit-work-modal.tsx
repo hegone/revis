@@ -43,18 +43,18 @@ export function EditWorkModal({ open, onClose, onUpdated, work }: EditWorkModalP
       : "";
 
     try {
-      const result = await updateWorkAction({
+      const actionResult = await updateWorkAction({
         workId: work.id,
         title: title.trim(),
         genre: genres.join(","),
         platform: platformValue,
       });
 
-      if (result.success) {
-        onUpdated(result.data.work);
+      if (actionResult.success) {
+        onUpdated(actionResult.data.work);
         onClose();
       } else {
-        setErrorMessage(result.error.message);
+        setErrorMessage(actionResult.error.message);
       }
     } catch (error: unknown) {
       logger.error("works_ui.edit_work_modal.submit_failed", { workId: work.id }, error);

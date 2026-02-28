@@ -36,19 +36,19 @@ export function CreateWorkModal({ open, onClose, onCreated }: CreateWorkModalPro
       platforms.filter((p) => p !== "none").join(",") || undefined;
 
     try {
-      const result = await createWorkAction({
+      const actionResult = await createWorkAction({
         title: title.trim(),
         genre: genres.join(","),
         platform: platformValue,
       });
 
-      if (result.success) {
-        onCreated(result.data.work);
+      if (actionResult.success) {
+        onCreated(actionResult.data.work);
         setTitle("");
         setGenres([]);
         setPlatforms([]);
       } else {
-        setErrorMessage(result.error.message);
+        setErrorMessage(actionResult.error.message);
       }
     } catch (error: unknown) {
       logger.error("works_ui.create_work_modal.submit_failed", undefined, error);

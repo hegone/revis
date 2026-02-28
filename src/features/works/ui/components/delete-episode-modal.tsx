@@ -23,9 +23,9 @@ export function DeleteEpisodeModal({ open, onClose, onConfirm }: DeleteEpisodeMo
     setSubmitting(true);
     setErrorMessage("");
     try {
-      const result = await onConfirm();
-      if (!result.success) {
-        setErrorMessage(result.error?.message ?? "회차 삭제에 실패했습니다.");
+      const actionResult = await onConfirm();
+      if (!actionResult.success) {
+        setErrorMessage(actionResult.error?.message ?? "회차 삭제에 실패했습니다.");
       }
     } catch (error: unknown) {
       logger.error("works_ui.delete_episode_modal.confirm_failed", undefined, error);

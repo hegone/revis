@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { Work } from "@/core/types/work";
 import { updateWorkAction } from "@/features/works/actions";
@@ -21,6 +21,34 @@ const mockWork: Work = {
 };
 
 describe("EditWorkModal", () => {
+  it("calls onUpdated + onClose when updateWorkAction succeeds", async () => {
+    const updatedWork: Work = { ...mockWork, title: "수정된 작품" };
+    const actionResult = {
+      success: true,
+      data: { work: updatedWork },
+    } satisfies Awaited<ReturnType<typeof updateWorkAction>>;
+    vi.mocked(updateWorkAction).mockResolvedValueOnce(actionResult);
+
+    const onClose = vi.fn();
+    const onUpdated = vi.fn();
+
+    render(
+      <EditWorkModal
+        open
+        onClose={onClose}
+        onUpdated={onUpdated}
+        work={mockWork}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "수정하기" }));
+
+    await waitFor(() => {
+      expect(onUpdated).toHaveBeenCalledWith(updatedWork);
+      expect(onClose).toHaveBeenCalled();
+    });
+  });
+
   it("shows an error and re-enables submit when updateWorkAction throws", async () => {
     vi.mocked(updateWorkAction).mockRejectedValueOnce(new Error("network"));
 
@@ -46,4 +74,3 @@ describe("EditWorkModal", () => {
     expect(submitButton).not.toBeDisabled();
   });
 });
-

@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { EpisodeList } from "@/features/works/ui/components/episode-list";
 import type { Episode } from "@/core/types/episode";
 
@@ -40,6 +41,35 @@ const mockEpisodes: Episode[] = [
 ];
 
 describe("EpisodeList", () => {
+  it("invokes callbacks for row interactions", async () => {
+    const onMoveUp = vi.fn();
+    const onMoveDown = vi.fn();
+    const onDelete = vi.fn();
+    const onEpisodeClick = vi.fn();
+
+    render(
+      <EpisodeList
+        episodes={mockEpisodes}
+        onMoveUp={onMoveUp}
+        onMoveDown={onMoveDown}
+        onDelete={onDelete}
+        onEpisodeClick={onEpisodeClick}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "피의 서약" }));
+    expect(onEpisodeClick).toHaveBeenCalledWith("e1");
+
+    await userEvent.click(screen.getAllByLabelText("위로 이동")[1]);
+    expect(onMoveUp).toHaveBeenCalledWith(1);
+
+    await userEvent.click(screen.getAllByLabelText("아래로 이동")[0]);
+    expect(onMoveDown).toHaveBeenCalledWith(0);
+
+    await userEvent.click(screen.getAllByLabelText("삭제")[0]);
+    expect(onDelete).toHaveBeenCalledWith("e1");
+  });
+
   it("renders episode rows", () => {
     render(
       <EpisodeList

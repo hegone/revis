@@ -18,6 +18,7 @@ import { EpisodeList } from "@/features/works/ui/components/episode-list";
 import { CreateEpisodeModal } from "@/features/works/ui/components/create-episode-modal";
 import { DeleteEpisodeModal } from "@/features/works/ui/components/delete-episode-modal";
 import { GenreBadge } from "@/features/works/ui/components/genre-badge";
+import { PlatformBadge } from "@/features/works/ui/components/platform-badge";
 import {
   createEpisodeAction,
   deleteEpisodeAction,
@@ -45,6 +46,7 @@ export function EpisodesPageContent({
   const [episodes, setEpisodes] = useState(initialEpisodes);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [isReordering, setIsReordering] = useState(false);
   const reorderInFlightRef = useRef(false);
   const lastConfirmedEpisodesRef = useRef(initialEpisodes);
 
@@ -61,6 +63,16 @@ export function EpisodesPageContent({
 
   const handleCreateEpisode = useCallback(
     async (title: string) => {
+      if (reorderInFlightRef.current) {
+        return {
+          success: false,
+          error: {
+            code: "REORDER_IN_FLIGHT",
+            message: "회차 순서를 변경하는 중에는 새 회차를 만들 수 없습니다.",
+          },
+        };
+      }
+
       const currentMaxEpisodeNumber =
         episodes.length > 0
           ? Math.max(...episodes.map((ep) => ep.episodeNumber))
@@ -90,6 +102,16 @@ export function EpisodesPageContent({
 
   const handleDeleteEpisode = useCallback(
     async (episodeId: string) => {
+      if (reorderInFlightRef.current) {
+        return {
+          success: false,
+          error: {
+            code: "REORDER_IN_FLIGHT",
+            message: "회차 순서를 변경하는 중에는 회차를 삭제할 수 없습니다.",
+          },
+        };
+      }
+
       const actionResult = await deleteEpisodeAction({
         workId: work.id,
         episodeId,
@@ -116,6 +138,8 @@ export function EpisodesPageContent({
       if (targetIndex < 0 || targetIndex >= episodes.length) return;
 
       reorderInFlightRef.current = true;
+      setIsReordering(true);
+      const rollbackEpisodesSnapshot = [...lastConfirmedEpisodesRef.current];
 
       const newEpisodes = [...episodes];
       [newEpisodes[index], newEpisodes[targetIndex]] = [
@@ -136,13 +160,14 @@ export function EpisodesPageContent({
           lastConfirmedEpisodesRef.current = actionResult.data.episodes;
           setEpisodes(actionResult.data.episodes);
         } else {
-          setEpisodes(lastConfirmedEpisodesRef.current);
+          setEpisodes(rollbackEpisodesSnapshot);
         }
       } catch (error: unknown) {
         logger.error("works_ui.reorder_episodes.failed", { workId: work.id }, error);
-        setEpisodes(lastConfirmedEpisodesRef.current);
+        setEpisodes(rollbackEpisodesSnapshot);
       } finally {
         reorderInFlightRef.current = false;
+        setIsReordering(false);
       }
     },
     [work.id, episodes],
@@ -192,12 +217,7 @@ export function EpisodesPageContent({
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             {platforms.map((plat) => (
-              <span
-                key={plat.value}
-                className="inline-flex items-center whitespace-nowrap rounded-[8px] bg-bg-alt px-2.5 py-1 text-xs font-semibold text-ink-muted"
-              >
-                {plat.label}
-              </span>
+              <PlatformBadge key={plat.value} label={plat.label} />
             ))}
             <Badge variant={status.variant}>{status.label}</Badge>
           </div>
@@ -237,6 +257,7 @@ export function EpisodesPageContent({
           variant="coral"
           size="sm"
           onClick={() => setShowCreateModal(true)}
+          disabled={isReordering}
           className="gap-1.5"
         >
           <Plus size={14} />
@@ -249,7 +270,10 @@ export function EpisodesPageContent({
         episodes={episodes}
         onMoveUp={(index) => handleMoveEpisode(index, -1)}
         onMoveDown={(index) => handleMoveEpisode(index, 1)}
-        onDelete={(episodeId) => setDeleteTargetId(episodeId)}
+        onDelete={(episodeId) => {
+          if (reorderInFlightRef.current) return;
+          setDeleteTargetId(episodeId);
+        }}
         onEpisodeClick={handleEpisodeClick}
       />
 
@@ -266,6 +290,14 @@ export function EpisodesPageContent({
         open={deleteTargetId !== null}
         onClose={() => setDeleteTargetId(null)}
         onConfirm={async () => {
+          if (reorderInFlightRef.current) {
+            return {
+              success: false,
+              error: {
+                message: "회차 순서를 변경하는 중에는 회차를 삭제할 수 없습니다.",
+              },
+            };
+          }
           if (!deleteTargetId) {
             return { success: false };
           }

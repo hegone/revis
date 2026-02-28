@@ -112,4 +112,33 @@ describe("EpisodesPageContent", () => {
       expect(first.compareDocumentPosition(second)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     });
   });
+
+  it("disables create while reorder is in flight", async () => {
+    vi.mocked(reorderEpisodesAction).mockImplementation(() => new Promise(() => {}));
+
+    const episodes: Episode[] = [
+      {
+        ...mockEpisodes[0],
+        id: "e1",
+        episodeNumber: 1,
+        title: "첫 회차",
+      },
+      {
+        ...mockEpisodes[0],
+        id: "e2",
+        episodeNumber: 2,
+        title: "둘째 회차",
+      },
+    ];
+
+    render(<EpisodesPageContent work={mockWork} initialEpisodes={episodes} />);
+
+    const user = (await import("@testing-library/user-event")).default.setup();
+
+    await user.click(screen.getAllByLabelText("위로 이동")[1]);
+
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "새 회차" })).toBeDisabled();
+    });
+  });
 });
