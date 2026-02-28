@@ -8,7 +8,7 @@ describe("DeleteEpisodeModal", () => {
       <DeleteEpisodeModal
         open
         onClose={() => {}}
-        onConfirm={async () => {}}
+        onConfirm={async () => ({ success: true })}
       />,
     );
     expect(screen.getByText("회차를 삭제할까요?")).toBeInTheDocument();
@@ -19,14 +19,14 @@ describe("DeleteEpisodeModal", () => {
       <DeleteEpisodeModal
         open
         onClose={() => {}}
-        onConfirm={async () => {}}
+        onConfirm={async () => ({ success: true })}
       />,
     );
     expect(screen.getByText(/삭제된 회차는 복구할 수 없어요/)).toBeInTheDocument();
   });
 
   it("calls onConfirm when delete button clicked", async () => {
-    const onConfirm = vi.fn().mockResolvedValue(undefined);
+    const onConfirm = vi.fn().mockResolvedValue({ success: true });
     render(<DeleteEpisodeModal open onClose={() => {}} onConfirm={onConfirm} />);
     await userEvent.click(screen.getByText("삭제"));
     expect(onConfirm).toHaveBeenCalled();
@@ -38,11 +38,28 @@ describe("DeleteEpisodeModal", () => {
       <DeleteEpisodeModal
         open
         onClose={onClose}
-        onConfirm={async () => {}}
+        onConfirm={async () => ({ success: true })}
       />,
     );
     await userEvent.click(screen.getByText("취소"));
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("shows an error when onConfirm returns success false", async () => {
+    render(
+      <DeleteEpisodeModal
+        open
+        onClose={() => {}}
+        onConfirm={async () => ({
+          success: false,
+          error: { message: "회차를 찾을 수 없습니다." },
+        })}
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "삭제" }));
+
+    expect(await screen.findByText("회차를 찾을 수 없습니다.")).toBeInTheDocument();
   });
 
   it("shows an error and re-enables delete when onConfirm throws", async () => {

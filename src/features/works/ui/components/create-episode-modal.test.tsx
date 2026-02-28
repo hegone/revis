@@ -41,6 +41,28 @@ describe("CreateEpisodeModal", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("shows an error when onSubmit returns success false", async () => {
+    render(
+      <CreateEpisodeModal
+        open
+        onClose={() => {}}
+        onSubmit={async () => ({
+          success: false,
+          error: { message: "같은 작품에 이미 존재하는 회차 번호입니다." },
+        })}
+        nextEpisodeNumber={1}
+      />,
+    );
+
+    await userEvent.click(
+      screen.getByRole("button", { name: "만들고 에디터 열기" }),
+    );
+
+    expect(
+      await screen.findByText("같은 작품에 이미 존재하는 회차 번호입니다."),
+    ).toBeInTheDocument();
+  });
+
   it("shows an error and re-enables submit when onSubmit throws", async () => {
     render(
       <CreateEpisodeModal

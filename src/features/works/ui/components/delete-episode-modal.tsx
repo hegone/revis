@@ -8,7 +8,10 @@ import { Button } from "@/core/ui/button";
 interface DeleteEpisodeModalProps {
   open: boolean;
   onClose: () => void;
-  onConfirm: () => Promise<void>;
+  onConfirm: () => Promise<{
+    success: boolean;
+    error?: { message: string };
+  }>;
 }
 
 export function DeleteEpisodeModal({ open, onClose, onConfirm }: DeleteEpisodeModalProps) {
@@ -19,7 +22,10 @@ export function DeleteEpisodeModal({ open, onClose, onConfirm }: DeleteEpisodeMo
     setSubmitting(true);
     setErrorMessage("");
     try {
-      await onConfirm();
+      const result = await onConfirm();
+      if (!result.success) {
+        setErrorMessage(result.error?.message ?? "회차 삭제에 실패했습니다.");
+      }
     } catch {
       setErrorMessage("요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
     } finally {

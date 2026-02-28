@@ -9,7 +9,10 @@ import { FloatingInput } from "@/core/ui/floating-input";
 interface CreateEpisodeModalProps {
   open: boolean;
   onClose: () => void;
-  onSubmit: (title: string) => Promise<{ success: boolean }>;
+  onSubmit: (title: string) => Promise<{
+    success: boolean;
+    error?: { message: string };
+  }>;
   nextEpisodeNumber: number;
 }
 
@@ -30,6 +33,8 @@ export function CreateEpisodeModal({
       const actionResult = await onSubmit(title.trim());
       if (actionResult.success) {
         setTitle("");
+      } else {
+        setErrorMessage(actionResult.error?.message ?? "회차 생성에 실패했습니다.");
       }
     } catch {
       setErrorMessage("요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
