@@ -12,7 +12,6 @@ export async function generateMetadata({
 }: {
   params: Promise<{ workId: string }>;
 }) {
-  // Await params per Next.js 16 async-params requirement
   await params;
   return { title: "회차 관리 — Revis" };
 }

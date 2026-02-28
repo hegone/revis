@@ -24,15 +24,35 @@
   --warning: #f59e0b;
   --success: #10b981;
   --info: #3b82f6;
+  --purple: #8B5CF6;
+
+  /* Genre-specific */
+  --genre-romance: #EC4899;
+  --genre-martial: #B45309;
 
   /* Elevation */
   --radius: 0.75rem;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
+  --radius-xl: 18px;
   --shadow-sm: 0 1px 4px rgba(30, 41, 59, 0.06);
   --shadow-md: 0 6px 24px rgba(30, 41, 59, 0.06);
   --shadow-lg: 0 12px 40px rgba(30, 41, 59, 0.06);
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+}
+
+::selection {
+  background: rgba(240, 98, 94, 0.15);
 }
 
 * {
