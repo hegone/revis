@@ -14,7 +14,10 @@ import {
 import type { VersionMetadata } from "@/features/editor/types";
 import { computeEditorCharCounts } from "@/core/utils/text-metrics";
 import { useToast } from "@/core/ui/toast";
-import { updateEpisodeStatusAction } from "@/features/works/actions";
+import {
+  updateEpisodeAction,
+  updateEpisodeStatusAction,
+} from "@/features/works/actions";
 import { useResizable } from "@/core/hooks/use-resizable";
 import { TiptapEditor } from "./tiptap-editor";
 import { EditorTitleBar } from "./editor-title-bar";
@@ -79,8 +82,9 @@ export function EditorPageContent({
     DEFAULT_DOCUMENT_SETTINGS,
   );
 
-  // Episode title (local editable state)
+  // Episode title (local editable state) + sidebar episodes list
   const [episodeTitle, setEpisodeTitle] = useState(episode.title);
+  const [sidebarEpisodes, setSidebarEpisodes] = useState(episodes);
   const [currentStatus, setCurrentStatus] = useState<EpisodeStatus>(episode.status);
 
   // Version history
@@ -177,10 +181,30 @@ export function EditorPageContent({
 
   // --- Title bar callbacks ---
   const handleTitleChange = useCallback(
-    (newTitle: string) => {
-      setEpisodeTitle(newTitle || null);
+    async (newTitle: string) => {
+      const title = newTitle || null;
+      setEpisodeTitle(title);
+
+      // Update sidebar immediately
+      setSidebarEpisodes((prev) =>
+        prev.map((ep) =>
+          ep.id === episode.id ? { ...ep, title } : ep,
+        ),
+      );
+
+      // Persist to server
+      const titleResult = await updateEpisodeAction({
+        workId: work.id,
+        episodeId: episode.id,
+        title: newTitle,
+      });
+      if (!titleResult.success) {
+        addToast("제목 변경에 실패했습니다.", "error");
+        setEpisodeTitle(episode.title);
+        setSidebarEpisodes(episodes);
+      }
     },
-    [],
+    [work.id, episode.id, episode.title, episodes, addToast],
   );
 
   const handleStatusChange = useCallback(
@@ -309,7 +333,7 @@ export function EditorPageContent({
         {!focusMode && (
           <>
             <EpisodeSidebar
-              episodes={episodes}
+              episodes={sidebarEpisodes}
               activeEpisodeId={episode.id}
               workId={work.id}
               isOpen={leftOpen}
