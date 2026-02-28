@@ -102,7 +102,7 @@ export function EditorTitleBar({
       {!focusMode && (
         <div className="flex items-center gap-[5px]">
           <Link
-            href={`/works/${workId}/episodes`}
+            href={`/works/${workId}`}
             className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-coral font-display text-[13px] font-bold text-white transition-opacity hover:opacity-80"
             title="작품으로 돌아가기"
           >
