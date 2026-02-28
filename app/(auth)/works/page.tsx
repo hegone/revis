@@ -19,7 +19,11 @@ export default async function WorksPage() {
     worksRepository.getUserPlanById(supabaseClient, user.id),
   ]);
 
-  const works = worksResult.success ? worksResult.data.works : [];
+  if (!worksResult.success) {
+    throw new Error("작품 목록을 불러오지 못했습니다.");
+  }
 
-  return <WorksPageContent works={works} userPlan={userPlan ?? "free"} />;
+  return (
+    <WorksPageContent works={worksResult.data.works} userPlan={userPlan ?? "free"} />
+  );
 }

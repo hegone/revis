@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Plus } from "lucide-react";
 import type { Work } from "@/core/types/work";
@@ -43,6 +43,7 @@ export function EpisodesPageContent({
   const [episodes, setEpisodes] = useState(initialEpisodes);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const reorderRequestIdRef = useRef(0);
 
   const genres = getGenreDisplayList(work.genre);
   const platforms = getPlatformDisplayList(work.platform);
@@ -57,7 +58,6 @@ export function EpisodesPageContent({
 
   const handleCreateEpisode = useCallback(
     async (title: string) => {
-
       const actionResult = await createEpisodeAction({
         workId: work.id,
         episodeNumber: nextEpisodeNumber,
@@ -97,11 +97,15 @@ export function EpisodesPageContent({
       const targetIndex = index + direction;
       if (targetIndex < 0 || targetIndex >= episodes.length) return;
 
-      const newEpisodes = [...episodes];
+      const previousEpisodes = episodes;
+      const newEpisodes = [...previousEpisodes];
       [newEpisodes[index], newEpisodes[targetIndex]] = [
         newEpisodes[targetIndex],
         newEpisodes[index],
       ];
+
+      reorderRequestIdRef.current += 1;
+      const requestId = reorderRequestIdRef.current;
 
       // Optimistic update
       setEpisodes(newEpisodes);
@@ -111,11 +115,15 @@ export function EpisodesPageContent({
         episodeIds: newEpisodes.map((ep) => ep.id),
       });
 
+      if (requestId !== reorderRequestIdRef.current) {
+        return;
+      }
+
       if (actionResult.success) {
         setEpisodes(actionResult.data.episodes);
       } else {
         // Revert on failure
-        setEpisodes(episodes);
+        setEpisodes(previousEpisodes);
       }
     },
     [work.id, episodes],
