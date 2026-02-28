@@ -54,5 +54,42 @@ describe("socialLoginAction", () => {
       },
     });
   });
-});
 
+  it("uses VERCEL_URL as origin fallback when forwarded headers are missing", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("VERCEL_URL", "revis-q5cw2gh0u-hegone1s-projects.vercel.app");
+    vi.stubEnv("VERCEL", "1");
+
+    vi.mocked(headers).mockResolvedValue({
+      get: () => null,
+    } as never);
+
+    const signInWithOAuth = vi.fn().mockResolvedValue({
+      data: { url: "https://example.supabase.co/auth/v1/authorize" },
+      error: null,
+    });
+
+    vi.mocked(createServerSupabaseClient).mockResolvedValue({
+      auth: {
+        signInWithOAuth,
+      },
+    } as never);
+
+    const result = await socialLoginAction("google", "/dashboard");
+
+    expect(result).toEqual({
+      success: true,
+      data: { url: "https://example.supabase.co/auth/v1/authorize" },
+    });
+
+    expect(signInWithOAuth).toHaveBeenCalledWith({
+      provider: "google",
+      options: expect.objectContaining({
+        redirectTo: expect.stringMatching(
+          /^https:\/\/revis-q5cw2gh0u-hegone1s-projects\.vercel\.app\/auth\/callback\?next=/,
+        ),
+      }),
+    });
+  });
+});

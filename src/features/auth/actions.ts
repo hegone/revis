@@ -169,6 +169,7 @@ export async function socialLoginAction(
       ? redirectPath
       : "/dashboard";
   const headerStore = await headers();
+  const isVercelDeployment = Boolean(process.env.VERCEL);
   // Server Actions may not include a reliable `Origin` header. Prefer forwarded/host
   // headers so `redirectTo` stays on the same origin that received the PKCE cookies.
   const forwardedProto = headerStore
@@ -181,7 +182,7 @@ export async function socialLoginAction(
     ?.trim();
   const host = forwardedHost ?? headerStore.get("host")?.split(",")[0]?.trim();
   const requestOriginFromHost = host
-    ? `${forwardedProto ?? "http"}://${host}`
+    ? `${forwardedProto ?? (isVercelDeployment ? "https" : "http")}://${host}`
     : null;
 
   const requestOriginHeader = headerStore.get("origin");
@@ -190,9 +191,16 @@ export async function socialLoginAction(
       ? new URL(requestOriginHeader).origin
       : null;
 
+  const vercelUrl = process.env.VERCEL_URL?.trim();
+  const requestOriginFromVercel =
+    vercelUrl && URL.canParse(`https://${vercelUrl}`)
+      ? `https://${vercelUrl}`
+      : null;
+
   const requestOrigin =
     requestOriginFromHost ??
     requestOriginFromHeader ??
+    requestOriginFromVercel ??
     "http://localhost:3000";
 
   try {

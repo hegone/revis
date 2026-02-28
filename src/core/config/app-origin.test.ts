@@ -41,6 +41,16 @@ describe("resolveAppOrigin", () => {
     );
   });
 
+  it("falls back to VERCEL_URL origin on preview when request origin is invalid", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("VERCEL_URL", "revis-q5cw2gh0u-hegone1s-projects.vercel.app");
+
+    expect(resolveAppOrigin("not-a-url")).toBe(
+      "https://revis-q5cw2gh0u-hegone1s-projects.vercel.app",
+    );
+  });
+
   it("returns request origin when NEXT_PUBLIC_APP_URL is missing", () => {
     expect(resolveAppOrigin("http://localhost:3000")).toBe("http://localhost:3000");
   });
