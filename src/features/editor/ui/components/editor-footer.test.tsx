@@ -12,6 +12,7 @@ const defaultProps = {
   timerRunning: true,
   focusMode: false,
   onToggleTimer: vi.fn(),
+  onTargetChange: vi.fn(),
 };
 
 describe("EditorFooter", () => {
@@ -91,5 +92,39 @@ describe("EditorFooter", () => {
     render(<EditorFooter {...defaultProps} timerSeconds={0} />);
 
     expect(screen.getByText("00:00:00")).toBeInTheDocument();
+  });
+
+  it("enters edit mode when target is clicked and commits on Enter", async () => {
+    const onTargetChange = vi.fn();
+    render(
+      <EditorFooter {...defaultProps} onTargetChange={onTargetChange} />,
+    );
+
+    // Click the target button
+    await userEvent.click(screen.getByTitle("목표 글자수 변경"));
+
+    // Should show an input with current value
+    const input = screen.getByRole("textbox");
+    expect(input).toHaveValue("6000");
+
+    // Clear and type new value
+    await userEvent.clear(input);
+    await userEvent.type(input, "8000{Enter}");
+
+    expect(onTargetChange).toHaveBeenCalledWith(8000);
+  });
+
+  it("reverts target edit on Escape", async () => {
+    render(<EditorFooter {...defaultProps} />);
+
+    await userEvent.click(screen.getByTitle("목표 글자수 변경"));
+    const input = screen.getByRole("textbox");
+    await userEvent.clear(input);
+    await userEvent.type(input, "9999{Escape}");
+
+    // Should revert — the target button should show original value
+    expect(screen.getByTitle("목표 글자수 변경")).toHaveTextContent(
+      "6,000자 목표",
+    );
   });
 });

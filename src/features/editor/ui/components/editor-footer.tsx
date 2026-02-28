@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useRef, useEffect, useCallback } from "react";
 import { Clock, Pause, Play } from "lucide-react";
 
 interface EditorFooterProps {
@@ -11,6 +12,7 @@ interface EditorFooterProps {
   timerRunning: boolean;
   focusMode: boolean;
   onToggleTimer: () => void;
+  onTargetChange: (target: number) => void;
 }
 
 /**
@@ -25,6 +27,16 @@ function formatTimer(totalSeconds: number): string {
     .join(":");
 }
 
+/** Thin vertical divider between stat groups. */
+function StatDivider() {
+  return (
+    <div
+      className="h-3 w-px shrink-0"
+      style={{ background: "var(--border)" }}
+    />
+  );
+}
+
 export function EditorFooter({
   charCount,
   charCountWithSpaces,
@@ -34,6 +46,7 @@ export function EditorFooter({
   timerRunning,
   focusMode,
   onToggleTimer,
+  onTargetChange,
 }: EditorFooterProps) {
   const percentage = Math.min(
     100,
@@ -41,9 +54,40 @@ export function EditorFooter({
   );
   const reachedTarget = percentage >= 100;
 
+  // Editable target
+  const [editingTarget, setEditingTarget] = useState(false);
+  const [targetDraft, setTargetDraft] = useState(String(targetChars));
+  const targetInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (editingTarget) {
+      targetInputRef.current?.focus();
+      targetInputRef.current?.select();
+    }
+  }, [editingTarget]);
+
+  const commitTarget = useCallback(() => {
+    setEditingTarget(false);
+    const parsed = parseInt(targetDraft.replace(/,/g, ""), 10);
+    if (!Number.isNaN(parsed) && parsed > 0 && parsed !== targetChars) {
+      onTargetChange(parsed);
+    } else {
+      setTargetDraft(String(targetChars));
+    }
+  }, [targetDraft, targetChars, onTargetChange]);
+
+  function handleTargetKeyDown(event: React.KeyboardEvent) {
+    if (event.key === "Enter") {
+      commitTarget();
+    } else if (event.key === "Escape") {
+      setTargetDraft(String(targetChars));
+      setEditingTarget(false);
+    }
+  }
+
   return (
     <footer
-      className="flex h-10 shrink-0 items-center gap-3.5 border-t px-[18px] transition-opacity duration-300"
+      className="flex h-10 shrink-0 items-center gap-3 border-t px-[18px] transition-opacity duration-300"
       style={{
         background: "var(--bg-alt)",
         borderColor: "var(--border-light)",
@@ -51,21 +95,26 @@ export function EditorFooter({
       }}
       data-testid="editor-footer"
     >
-      {/* Character counts */}
+      {/* ── Stats ── */}
       <div className="flex items-center gap-2.5">
-        <span className="flex items-center gap-[3px]">
+        {/* Char count (excl. spaces) */}
+        <span className="flex items-center gap-1">
           <span
-            className="font-mono text-xs font-semibold"
+            className="font-mono text-sm font-semibold"
             style={{ color: "var(--coral)" }}
           >
             {charCount.toLocaleString()}
           </span>
-          <span className="text-[11px]" style={{ color: "var(--ink-muted)" }}>
+          <span className="text-[13px]" style={{ color: "var(--ink-muted)" }}>
             자
           </span>
         </span>
-        <span className="text-[11px]" style={{ color: "var(--ink-muted)" }}>
-          공백 포함{" "}
+
+        <StatDivider />
+
+        {/* Char count (incl. spaces) */}
+        <span className="flex items-center gap-1 text-[13px]" style={{ color: "var(--ink-muted)" }}>
+          <span>공백 포함</span>
           <span
             className="font-mono font-medium"
             style={{ color: "var(--ink-light)" }}
@@ -73,14 +122,18 @@ export function EditorFooter({
             {charCountWithSpaces.toLocaleString()}
           </span>
         </span>
-        <span className="text-[11px]" style={{ color: "var(--ink-muted)" }}>
+
+        <StatDivider />
+
+        {/* Paragraph count */}
+        <span className="flex items-center gap-1 text-[13px]" style={{ color: "var(--ink-muted)" }}>
+          <span>문단</span>
           <span
             className="font-mono font-medium"
             style={{ color: "var(--ink-light)" }}
           >
             {paragraphCount.toLocaleString()}
-          </span>{" "}
-          문단
+          </span>
         </span>
       </div>
 
@@ -90,8 +143,8 @@ export function EditorFooter({
         style={{ background: "var(--border-light)" }}
       />
 
-      {/* Target progress */}
-      <div className="flex items-center gap-1.5">
+      {/* ── Target progress ── */}
+      <div className="flex items-center gap-2">
         <div
           className="h-1.5 w-[70px] overflow-hidden rounded-sm"
           style={{ background: "var(--border-light)" }}
@@ -107,26 +160,53 @@ export function EditorFooter({
           />
         </div>
         <span
-          className="font-mono text-[10px] font-semibold"
+          className="font-mono text-xs font-semibold"
           style={{
             color: reachedTarget ? "var(--success)" : "var(--ink-muted)",
           }}
         >
           {percentage}%
         </span>
-        <span className="text-[11px]" style={{ color: "var(--ink-muted)" }}>
-          · {targetChars.toLocaleString()}자 목표
-        </span>
+
+        {/* Editable target */}
+        {editingTarget ? (
+          <span className="flex items-center gap-0.5 text-[13px]" style={{ color: "var(--ink-muted)" }}>
+            <input
+              ref={targetInputRef}
+              type="text"
+              inputMode="numeric"
+              value={targetDraft}
+              onChange={(event) => setTargetDraft(event.target.value)}
+              onBlur={commitTarget}
+              onKeyDown={handleTargetKeyDown}
+              className="w-[60px] rounded border border-coral bg-surface px-1 py-px text-center font-mono text-[13px] font-semibold text-ink outline-none"
+            />
+            <span>자 목표</span>
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setTargetDraft(String(targetChars));
+              setEditingTarget(true);
+            }}
+            className="border-b border-dashed border-transparent text-[13px] transition-colors hover:border-ink-muted"
+            style={{ color: "var(--ink-muted)" }}
+            title="목표 글자수 변경"
+          >
+            {targetChars.toLocaleString()}자 목표
+          </button>
+        )}
       </div>
 
       {/* Spacer */}
       <div className="flex-1" />
 
-      {/* Timer */}
-      <div className="flex items-center gap-1">
+      {/* ── Timer ── */}
+      <div className="flex items-center gap-1.5">
         <button
           type="button"
-          className="inline-flex h-[26px] w-[26px] items-center justify-center rounded-[5px]"
+          className="inline-flex h-[28px] w-[28px] items-center justify-center rounded-[5px]"
           style={{
             background: timerRunning ? "none" : "rgba(245, 158, 11, 0.08)",
             color: timerRunning ? "var(--ink-muted)" : "var(--warning)",
@@ -140,7 +220,7 @@ export function EditorFooter({
             <Play size={15} />
           )}
         </button>
-        <span className="flex items-center gap-[3px]">
+        <span className="flex items-center gap-1">
           <Clock
             size={15}
             style={{
@@ -148,7 +228,7 @@ export function EditorFooter({
             }}
           />
           <span
-            className="font-mono text-[12px] font-medium"
+            className="font-mono text-[13px] font-medium"
             style={{
               color: timerRunning ? "var(--ink-light)" : "var(--warning)",
             }}
@@ -158,7 +238,7 @@ export function EditorFooter({
         </span>
         {!timerRunning && (
           <span
-            className="text-[11px] font-semibold"
+            className="text-xs font-semibold"
             style={{ color: "var(--warning)" }}
           >
             일시정지

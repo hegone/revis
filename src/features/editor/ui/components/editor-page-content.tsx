@@ -86,6 +86,9 @@ export function EditorPageContent({
   // Version history
   const [versions, setVersions] = useState<VersionMetadata[]>([]);
 
+  // Target character count (user-adjustable)
+  const [targetChars, setTargetChars] = useState(DEFAULT_CHAR_TARGET);
+
   // Character counts — computed from editor text
   const [charCounts, setCharCounts] = useState({
     charCount: episode.charCount,
@@ -362,11 +365,12 @@ export function EditorPageContent({
         charCount={charCounts.charCount}
         charCountWithSpaces={charCounts.charCountWithSpaces}
         paragraphCount={charCounts.paragraphCount}
-        targetChars={DEFAULT_CHAR_TARGET}
+        targetChars={targetChars}
         timerSeconds={writingTimer.elapsedSeconds}
         timerRunning={writingTimer.isRunning}
         focusMode={focusMode}
         onToggleTimer={writingTimer.toggle}
+        onTargetChange={setTargetChars}
       />
     </div>
   );
