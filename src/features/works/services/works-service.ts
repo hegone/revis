@@ -9,7 +9,7 @@ import type { CreateWorkInput, UpdateWorkInput, Work } from "@/core/types/work";
 import { logger } from "@/core/utils/logger";
 import { computeEditorCharCounts } from "@/core/utils/text-metrics";
 import { episodesRepository as defaultEpisodesRepository } from "@/features/works/data/episodes-repository";
-import { episodeVersionsRepository } from "@/features/works/data/episode-versions-repository";
+import { episodeVersionsRepository as defaultEpisodeVersionsRepository } from "@/features/works/data/episode-versions-repository";
 import { RepositoryError } from "@/features/works/data/repository-error";
 import { worksRepository as defaultWorksRepository } from "@/features/works/data/works-repository";
 
@@ -25,6 +25,7 @@ export interface WorksServiceContext {
   user: AuthenticatedUser;
   worksRepository?: typeof defaultWorksRepository;
   episodesRepository?: typeof defaultEpisodesRepository;
+  episodeVersionsRepository?: typeof defaultEpisodeVersionsRepository;
 }
 
 function createUnexpectedError(): ApiError {
@@ -667,6 +668,8 @@ export async function updateEpisodeStatusForUser(
   context: WorksServiceContext,
 ): Promise<ActionResult<{ episode: Awaited<ReturnType<typeof defaultEpisodesRepository.updateEpisodeStatusForWork>> }>> {
   const episodesRepository = context.episodesRepository ?? defaultEpisodesRepository;
+  const episodeVersionsRepository =
+    context.episodeVersionsRepository ?? defaultEpisodeVersionsRepository;
 
   try {
     const workResult = await loadActiveWorkForUser({ workId: input.workId }, context);

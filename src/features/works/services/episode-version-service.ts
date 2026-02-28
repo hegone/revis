@@ -266,14 +266,7 @@ export async function rollbackEpisodeToVersionForUser(
       };
     }
 
-    const currentCharCount = computeEditorCharCounts(episode.contentText).charCount;
-    await episodeVersionsRepository.createSnapshotForEpisode(context.supabaseClient, {
-      episodeId: input.episodeId,
-      contentJson: episode.contentJson,
-      contentText: episode.contentText,
-      charCount: currentCharCount,
-      trigger: "pre_rollback",
-    });
+    const preRollbackCharCount = computeEditorCharCounts(episode.contentText).charCount;
 
     const restoredCounts = computeEditorCharCounts(targetSnapshot.contentText);
     const newVersion = episode.version + 1;
@@ -300,6 +293,27 @@ export async function rollbackEpisodeToVersionForUser(
           message: "회차가 다른 요청에서 먼저 저장되었습니다. 새로고침 후 다시 시도해주세요.",
         },
       };
+    }
+
+    try {
+      await episodeVersionsRepository.createSnapshotForEpisode(context.supabaseClient, {
+        episodeId: input.episodeId,
+        contentJson: episode.contentJson,
+        contentText: episode.contentText,
+        charCount: preRollbackCharCount,
+        trigger: "pre_rollback",
+      });
+    } catch (error: unknown) {
+      logger.error(
+        "episode_version_service.rollback.pre_rollback_snapshot_failed",
+        {
+          userId: context.user.id,
+          workId: input.workId,
+          episodeId: input.episodeId,
+          targetVersionNo: input.targetVersionNo,
+        },
+        error,
+      );
     }
 
     return {
@@ -334,4 +348,3 @@ export async function rollbackEpisodeToVersionForUser(
     };
   }
 }
-

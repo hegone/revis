@@ -101,8 +101,7 @@ describe("GET/POST /api/works/:workId/episodes/:episodeId/versions", () => {
     );
     const body = await response.json();
 
-    expect(response.status).toBe(200);
+    expect(response.status).toBe(201);
     expect(body.data.version.versionNo).toBe(12);
   });
 });
-

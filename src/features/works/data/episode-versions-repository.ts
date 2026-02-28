@@ -8,6 +8,7 @@ import {
   type EpisodeVersionSnapshot,
   type EpisodeVersionTrigger,
 } from "@/core/types/episode-version";
+import { logger } from "@/core/utils/logger";
 import { RepositoryError } from "@/features/works/data/repository-error";
 
 type ServerSupabaseClient = Awaited<
@@ -24,7 +25,11 @@ function mapTriggerOrNull(rawTrigger: string | null): EpisodeVersionTrigger | nu
   }
 
   const parsed = episodeVersionTriggerSchema.safeParse(rawTrigger);
-  return parsed.success ? parsed.data : null;
+  if (!parsed.success) {
+    logger.warn("episode_versions_repository.unknown_trigger", { rawTrigger });
+    return null;
+  }
+  return parsed.data;
 }
 
 function mapEpisodeVersionMetadata(
@@ -199,9 +204,10 @@ export const episodeVersionsRepository: EpisodeVersionsRepository = {
     supabaseClient,
     { episodeId, contentJson, contentText, charCount, trigger },
   ) {
+    const maxAttempts = 5;
     let attempt = 0;
 
-    while (attempt < 2) {
+    while (attempt < maxAttempts) {
       attempt += 1;
 
       const { data: lastData, error: lastError } = await supabaseClient
@@ -246,7 +252,7 @@ export const episodeVersionsRepository: EpisodeVersionsRepository = {
         .single();
 
       if (error) {
-        if (error.code === "23505" && attempt < 2) {
+        if (error.code === "23505" && attempt < maxAttempts) {
           continue;
         }
 

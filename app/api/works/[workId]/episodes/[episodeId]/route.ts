@@ -13,6 +13,9 @@ const autosaveBodySchema = z.object({
   content_text: z.string(),
   writing_time_delta_seconds: z.number().int().nonnegative(),
   client_version: z.number().int().positive().optional(),
+}).refine((value) => value.client_version !== undefined, {
+  path: ["client_version"],
+  message: "클라이언트 버전(client_version)이 필요합니다.",
 });
 
 function createValidationErrorResponse(message: string) {
@@ -132,6 +135,11 @@ export async function PATCH(
     return createValidationErrorResponse(parsedBody.error.issues[0]?.message ?? "요청 본문이 올바르지 않습니다.");
   }
 
+  const clientVersion = parsedBody.data.client_version;
+  if (clientVersion === undefined) {
+    return createValidationErrorResponse("클라이언트 버전(client_version)이 필요합니다.");
+  }
+
   try {
     const serviceContext = await createContext();
     const result = await autosaveEpisodeForUser(
@@ -141,7 +149,7 @@ export async function PATCH(
         contentJson: parsedBody.data.content_json,
         contentText: parsedBody.data.content_text,
         writingTimeDeltaSeconds: parsedBody.data.writing_time_delta_seconds,
-        clientVersion: parsedBody.data.client_version,
+        clientVersion,
       },
       serviceContext,
     );

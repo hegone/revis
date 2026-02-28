@@ -65,7 +65,7 @@ REV-4 수락 기준 중 **백엔드 범위**(자동 저장 API, JSON↔Plain Tex
      - Update/Create: `src/features/works/services/works-service.ts` 또는 `src/features/works/services/episode-editor-service.ts` (autosave 도메인 규칙)
      - Update: `src/features/works/data/repository-error.ts` (필요 시 autosave용 에러 매핑 추가)
    - Scope:
-     - PATCH payload: `{ content_json, content_text, writing_time_delta_seconds }` (+ 옵션: `client_version` for optimistic concurrency)
+     - PATCH payload: `{ content_json, content_text, writing_time_delta_seconds, client_version }` (optimistic concurrency)
      - `episodes` 업데이트: content_json/content_text + char counts(서버 계산) + `writing_time_seconds += delta` + `version += 1`
      - GET: 최신 episode(content + meta) 반환(새로고침 복원)
    - Acceptance:
@@ -121,11 +121,12 @@ REV-4 수락 기준 중 **백엔드 범위**(자동 저장 API, JSON↔Plain Tex
 |------|----------|-----------|
 | 2026-02-28 | 자동 저장/버전/롤백은 `app/api/**` Route Handler로 제공 | 고빈도 호출(autosave) + FE(fetch) 흐름과 `docs/revis-backend-plan.md`(§6.2~6.4) 경로에 맞추기 위함 |
 | 2026-02-28 | 글자 수는 서버에서 `content_text` 기준으로 계산 | 클라이언트 계산 오차/조작을 방지하고 "정확도 100%" 요구를 보수적으로 만족하기 위함 |
+| 2026-02-28 | autosave는 `client_version`을 **필수**로 요구 | 멀티 탭/동시 저장에서 stale write를 차단하여 데이터 유실 리스크를 낮추기 위함 |
 | 2026-02-28 | status 전이는 양방향(스킵 허용)으로 둔다 | 수정/되돌리기 등 편집 워크플로우를 방해하지 않기 위함 |
 
 ## Risks & Open Questions
 
-- [ ] (계약) autosave 경합 처리: `client_version` 기반 optimistic concurrency를 요구할지? (없으면 동시 탭/동시 저장에서 집필시간/버전 증가가 유실될 수 있음)
+- [x] (계약) autosave 경합 처리: `client_version` 기반 optimistic concurrency를 **요구**
 - [ ] (정책) autosave를 `status=draft`에만 허용할지? (허용 범위를 좁히면 안전하지만, “발행 후 수정” UX를 막을 수 있음)
 - [x] (정책) status 전이는 **양방향(정방향/역방향)**, 스킵 허용 (UI 컨셉은 추후 동기화)
 - [ ] (DB) 스냅샷 50개 정책에서 삭제 대상 우선순위(`auto`만 삭제 vs 전체 oldest) 확정 필요

@@ -261,5 +261,64 @@ describe("episode-version-service", () => {
       },
     });
   });
-});
 
+  it("does not create pre_rollback snapshot when rollback conflicts", async () => {
+    vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
+      id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+      userId: authenticatedUser.id,
+      title: "작품",
+      genre: "판타지",
+      platform: "kakaopage",
+      status: "active",
+      settings: {},
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
+    vi.mocked(episodesRepository.getEpisodeByIdForWork).mockResolvedValue({
+      id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+      workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+      episodeNumber: 1,
+      episodeType: "main",
+      title: "1화",
+      contentJson: { type: "doc" },
+      contentText: "현재",
+      charCount: 2,
+      charCountWithSpaces: 2,
+      status: "draft",
+      writingTimeSeconds: 10,
+      version: 25,
+      lastSnapshotAt: null,
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
+    vi.mocked(episodeVersionsRepository.getEpisodeVersionSnapshotByNo).mockResolvedValue({
+      id: "e5a7c4d7-4f75-4c22-a3fc-e8c1ff0f9b43",
+      episodeId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+      versionNo: 12,
+      contentJson: { type: "doc" },
+      contentText: "복원",
+      charCount: 2,
+      trigger: "manual",
+      createdAt: "2026-02-28T00:00:10.000Z",
+    });
+    vi.mocked(episodesRepository.restoreEpisodeFromVersionForWork).mockResolvedValue(null);
+
+    const result = await rollbackEpisodeToVersionForUser(
+      {
+        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+        episodeId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+        targetVersionNo: 12,
+      },
+      { supabaseClient: {} as never, user: authenticatedUser },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "CONCURRENT_UPDATE",
+        message: "회차가 다른 요청에서 먼저 저장되었습니다. 새로고침 후 다시 시도해주세요.",
+      },
+    });
+    expect(episodeVersionsRepository.createSnapshotForEpisode).not.toHaveBeenCalled();
+  });
+});

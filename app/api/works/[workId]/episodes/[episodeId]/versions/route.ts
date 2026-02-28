@@ -152,7 +152,7 @@ export async function POST(
           version: result.data.version,
         },
       },
-      { status: 200 },
+      { status: 201 },
     );
   } catch (error: unknown) {
     if (error instanceof AuthError) {

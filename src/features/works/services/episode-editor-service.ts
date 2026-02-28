@@ -48,7 +48,7 @@ export async function autosaveEpisodeForUser(
     contentJson: unknown;
     contentText: string;
     writingTimeDeltaSeconds: number;
-    clientVersion?: number;
+    clientVersion: number;
   },
   context: EpisodeEditorServiceContext,
 ): Promise<ActionResult<{ savedAt: string; version: number }>> {
@@ -97,7 +97,7 @@ export async function autosaveEpisodeForUser(
       };
     }
 
-    if (input.clientVersion !== undefined && input.clientVersion !== episode.version) {
+    if (input.clientVersion !== episode.version) {
       return {
         success: false,
         error: {
@@ -163,4 +163,3 @@ export async function autosaveEpisodeForUser(
     };
   }
 }
-
