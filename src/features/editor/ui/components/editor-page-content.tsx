@@ -15,12 +15,14 @@ import type { VersionMetadata } from "@/features/editor/types";
 import { computeEditorCharCounts } from "@/core/utils/text-metrics";
 import { useToast } from "@/core/ui/toast";
 import { updateEpisodeStatusAction } from "@/features/works/actions";
+import { useResizable } from "@/core/hooks/use-resizable";
 import { TiptapEditor } from "./tiptap-editor";
 import { EditorTitleBar } from "./editor-title-bar";
 import { EditorToolbar } from "./editor-toolbar";
 import { EditorFooter } from "./editor-footer";
 import { EpisodeSidebar } from "./episode-sidebar";
 import { AssistantSidebar } from "./assistant-sidebar";
+import { ResizeHandle } from "./resize-handle";
 import { useEditorApi } from "../hooks/use-editor-api";
 import { useAutosave } from "../hooks/use-autosave";
 import { useWritingTimer } from "../hooks/use-writing-timer";
@@ -53,6 +55,22 @@ export function EditorPageContent({
     "codex" | "contradiction" | "foreshadow"
   >("codex");
   const [focusMode, setFocusMode] = useState(false);
+
+  // Resizable panels
+  const leftResize = useResizable({
+    defaultWidth: 210,
+    minWidth: 180,
+    maxWidth: 360,
+    direction: "left",
+    enabled: leftOpen && !focusMode,
+  });
+  const rightResize = useResizable({
+    defaultWidth: 290,
+    minWidth: 240,
+    maxWidth: 420,
+    direction: "right",
+    enabled: rightOpen && !focusMode,
+  });
 
   // Formatting state
   const [fontId, setFontId] = useState("noto-sans");
@@ -285,12 +303,22 @@ export function EditorPageContent({
       <div className="flex flex-1 overflow-hidden">
         {/* Episode sidebar (left) */}
         {!focusMode && (
-          <EpisodeSidebar
-            episodes={episodes}
-            activeEpisodeId={episode.id}
-            workId={work.id}
-            isOpen={leftOpen}
-          />
+          <>
+            <EpisodeSidebar
+              episodes={episodes}
+              activeEpisodeId={episode.id}
+              workId={work.id}
+              isOpen={leftOpen}
+              width={leftResize.width}
+            />
+            {leftOpen && (
+              <ResizeHandle
+                isDragging={leftResize.isDragging}
+                handleProps={leftResize.handleProps}
+                side="left"
+              />
+            )}
+          </>
         )}
 
         {/* Editor area */}
@@ -311,11 +339,21 @@ export function EditorPageContent({
 
         {/* Assistant sidebar (right) */}
         {!focusMode && (
-          <AssistantSidebar
-            isOpen={rightOpen}
-            activeTab={rightTab}
-            onTabChange={setRightTab}
-          />
+          <>
+            {rightOpen && (
+              <ResizeHandle
+                isDragging={rightResize.isDragging}
+                handleProps={rightResize.handleProps}
+                side="right"
+              />
+            )}
+            <AssistantSidebar
+              isOpen={rightOpen}
+              activeTab={rightTab}
+              onTabChange={setRightTab}
+              width={rightResize.width}
+            />
+          </>
         )}
       </div>
 

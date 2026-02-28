@@ -57,6 +57,26 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
 
+const mockHandleProps = {
+  onMouseDown: vi.fn(),
+  onKeyDown: vi.fn(),
+  role: "separator" as const,
+  "aria-orientation": "vertical" as const,
+  "aria-valuenow": 210,
+  "aria-valuemin": 180,
+  "aria-valuemax": 360,
+  tabIndex: 0,
+};
+
+vi.mock("@/core/hooks/use-resizable", () => ({
+  useResizable: () => ({
+    width: 210,
+    isDragging: false,
+    handleProps: mockHandleProps,
+    setWidth: vi.fn(),
+  }),
+}));
+
 import { EditorPageContent } from "./editor-page-content";
 
 const MOCK_WORK = {
@@ -145,6 +165,19 @@ describe("EditorPageContent", () => {
       />,
     );
     expect(screen.getByText("코덱스")).toBeInTheDocument();
+  });
+
+  it("renders resize handles for sidebars", () => {
+    render(
+      <EditorPageContent
+        work={MOCK_WORK}
+        episode={MOCK_EPISODE}
+        episodes={[MOCK_EPISODE]}
+      />,
+    );
+    const handles = screen.getAllByRole("separator");
+    expect(handles.length).toBe(2);
+    expect(handles[0]).toHaveAttribute("aria-orientation", "vertical");
   });
 
   it("toggles focus mode and hides toolbar", async () => {
