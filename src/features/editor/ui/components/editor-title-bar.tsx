@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import Link from "next/link";
 import {
   PanelLeftClose,
   PanelLeftOpen,
@@ -17,6 +18,7 @@ import { StatusDropdown } from "./status-dropdown";
 import { VersionHistoryDropdown } from "./version-history-dropdown";
 
 interface EditorTitleBarProps {
+  workId: string;
   episodeNumber: number;
   episodeTitle: string | null;
   currentStatus: EpisodeStatus;
@@ -38,6 +40,7 @@ interface EditorTitleBarProps {
 }
 
 export function EditorTitleBar({
+  workId,
   episodeNumber,
   episodeTitle,
   currentStatus,
@@ -98,9 +101,13 @@ export function EditorTitleBar({
       {/* Left section: logo + panel toggle OR back button in focus mode */}
       {!focusMode && (
         <div className="flex items-center gap-[5px]">
-          <div className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-coral font-display text-[13px] font-bold text-white">
+          <Link
+            href={`/works/${workId}/episodes`}
+            className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-coral font-display text-[13px] font-bold text-white transition-opacity hover:opacity-80"
+            title="작품으로 돌아가기"
+          >
             R
-          </div>
+          </Link>
           <button
             type="button"
             onClick={onToggleLeftPanel}

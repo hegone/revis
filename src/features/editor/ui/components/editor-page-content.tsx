@@ -268,6 +268,7 @@ export function EditorPageContent({
     <div className="flex h-screen flex-col bg-bg font-sans text-ink">
       {/* Title bar */}
       <EditorTitleBar
+        workId={work.id}
         episodeNumber={episode.episodeNumber}
         episodeTitle={episodeTitle}
         currentStatus={currentStatus}

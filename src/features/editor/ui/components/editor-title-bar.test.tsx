@@ -5,6 +5,7 @@ import { EditorTitleBar } from "./editor-title-bar";
 
 function createDefaultProps() {
   return {
+    workId: "a0000000-0000-4000-a000-000000000001",
     episodeNumber: 247,
     episodeTitle: "그림자가 삼킨 달",
     currentStatus: "ready" as const,
