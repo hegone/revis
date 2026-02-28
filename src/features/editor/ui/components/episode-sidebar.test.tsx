@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi } from "vitest";
 import type { Episode } from "@/core/types/episode";
@@ -80,9 +80,11 @@ describe("EpisodeSidebar", () => {
     const searchInput = screen.getByPlaceholderText("회차 검색...");
     await userEvent.type(searchInput, "운명");
 
-    expect(screen.getByText("운명의 만남")).toBeInTheDocument();
-    expect(screen.queryByText("시작의 날")).not.toBeInTheDocument();
-    expect(screen.queryByText("전쟁의 서막")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("운명의 만남")).toBeInTheDocument();
+      expect(screen.queryByText("시작의 날")).not.toBeInTheDocument();
+      expect(screen.queryByText("전쟁의 서막")).not.toBeInTheDocument();
+    });
   });
 
   it("filters episodes by number", async () => {
@@ -98,9 +100,11 @@ describe("EpisodeSidebar", () => {
     const searchInput = screen.getByPlaceholderText("회차 검색...");
     await userEvent.type(searchInput, "3");
 
-    expect(screen.getByText("전쟁의 서막")).toBeInTheDocument();
-    expect(screen.queryByText("시작의 날")).not.toBeInTheDocument();
-    expect(screen.queryByText("운명의 만남")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("전쟁의 서막")).toBeInTheDocument();
+      expect(screen.queryByText("시작의 날")).not.toBeInTheDocument();
+      expect(screen.queryByText("운명의 만남")).not.toBeInTheDocument();
+    });
   });
 
   it("highlights active episode", () => {

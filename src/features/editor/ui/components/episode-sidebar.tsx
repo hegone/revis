@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
 import type { Episode } from "@/core/types/episode";
@@ -22,9 +22,24 @@ export function EpisodeSidebar({
   width = 262,
 }: EpisodeSidebarProps) {
   const router = useRouter();
-  const [searchInput, setSearchInput] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const composingRef = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout>>(null);
+
+  // Debounced filter: waits 150ms after last keystroke so Korean IME
+  // composition isn't interrupted by list re-renders.
+  const handleSearchInput = useCallback(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      setSearchQuery(inputRef.current?.value ?? "");
+    }, 150);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, []);
 
   // Sort episodes by episode number descending (newest first)
   const sortedEpisodes = useMemo(
@@ -64,28 +79,21 @@ export function EpisodeSidebar({
         >
           <Search size={19} style={{ color: "var(--ink-muted)" }} />
           <input
+            ref={inputRef}
             type="text"
             placeholder="회차 검색..."
-            value={searchInput}
-            onChange={(e) => {
-              setSearchInput(e.target.value);
-              if (!composingRef.current) {
-                setSearchQuery(e.target.value);
-              }
-            }}
-            onCompositionStart={() => { composingRef.current = true; }}
-            onCompositionEnd={(e) => {
-              composingRef.current = false;
-              setSearchQuery(e.currentTarget.value);
-            }}
+            onInput={handleSearchInput}
             className="w-full border-none bg-transparent text-[15px] outline-none"
             style={{ color: "var(--ink)" }}
           />
-          {searchInput && (
+          {searchQuery && (
             <button
               type="button"
               className="inline-flex h-[22px] w-[22px] items-center justify-center"
-              onClick={() => { setSearchInput(""); setSearchQuery(""); }}
+              onClick={() => {
+                if (inputRef.current) inputRef.current.value = "";
+                setSearchQuery("");
+              }}
               aria-label="검색 초기화"
             >
               <X size={15} style={{ color: "var(--ink-muted)" }} />
