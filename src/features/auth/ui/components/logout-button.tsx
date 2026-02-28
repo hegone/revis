@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/core/ui/button";
+import { logger } from "@/core/utils/logger";
 
 /**
  * Logout button that calls the server logout API and redirects to login.
@@ -18,13 +19,16 @@ export function LogoutButton() {
       const logoutResponse = await fetch("/api/auth/logout", {
         method: "POST",
       });
-      if (logoutResponse.ok) {
-        router.push("/login");
-        router.refresh();
+      if (!logoutResponse.ok) {
+        logger.warn("Logout API returned non-OK status", {
+          status: logoutResponse.status,
+        });
       }
-    } catch {
-      router.push("/login");
+    } catch (error) {
+      logger.error("Logout request failed", { error });
     } finally {
+      router.push("/login");
+      router.refresh();
       setIsLoading(false);
     }
   };

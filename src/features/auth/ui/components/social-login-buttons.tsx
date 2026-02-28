@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/core/ui/button";
+import { logger } from "@/core/utils/logger";
 import { socialLoginAction } from "@/features/auth/actions";
 import { LoginErrorAlert } from "@/features/auth/ui/components/login-error-alert";
 import type { SocialProvider } from "@/features/auth/types";
@@ -60,15 +61,21 @@ export function SocialLoginButtons({
     setErrorCode(null);
     setIsPending(true);
 
-    const actionResult = await socialLoginAction(provider, redirectPath);
+    try {
+      const actionResult = await socialLoginAction(provider, redirectPath);
 
-    if (!actionResult.success) {
-      setErrorCode(actionResult.error.code);
+      if (!actionResult.success) {
+        setErrorCode(actionResult.error.code);
+        return;
+      }
+
+      window.location.assign(actionResult.data.url);
+    } catch (error) {
+      logger.error("Social login action failed", { error, provider });
+      setErrorCode("UNEXPECTED_ERROR");
+    } finally {
       setIsPending(false);
-      return;
     }
-
-    window.location.assign(actionResult.data.url);
   };
 
   const googleLabel = variant === "signup" ? "Google로 시작" : "Google";

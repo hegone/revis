@@ -73,4 +73,16 @@ describe("SocialLoginButtons", () => {
       screen.getByText("소셜 로그인 시작에 실패했습니다. 다시 시도해주세요."),
     ).toBeInTheDocument();
   });
+
+  it("re-enables buttons and shows error when social login action throws", async () => {
+    vi.mocked(socialLoginAction).mockRejectedValue(new Error("Action failed"));
+    const user = userEvent.setup();
+    render(<SocialLoginButtons redirectPath="/dashboard" />);
+    await user.click(screen.getByRole("button", { name: /google/i }));
+    expect(
+      screen.getByText("예상치 못한 오류가 발생했습니다. 다시 시도해주세요."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /google/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /kakao/i })).toBeEnabled();
+  });
 });

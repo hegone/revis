@@ -12,7 +12,10 @@ export const metadata: Metadata = {
 };
 
 interface LoginPageProps {
-  searchParams: Promise<{ next?: string; error?: string }>;
+  searchParams: Promise<{
+    next?: string | string[];
+    error?: string | string[];
+  }>;
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
@@ -23,13 +26,17 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   }
 
   const { next, error } = await searchParams;
+  const nextParam = Array.isArray(next) ? next[0] : next;
+  const errorParam = Array.isArray(error) ? error[0] : error;
   const redirectPath =
-    next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
+    nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")
+      ? nextParam
+      : "/dashboard";
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-5 py-10">
       <AuthBackground />
-      <AuthCard redirectPath={redirectPath} errorCode={error} />
+      <AuthCard redirectPath={redirectPath} errorCode={errorParam} />
 
       <div className="absolute bottom-5 left-0 right-0 z-10 text-center text-[11px] text-ink-muted">
         &copy; 2026 Revis &middot;{" "}

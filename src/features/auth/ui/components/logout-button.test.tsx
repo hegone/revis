@@ -52,6 +52,16 @@ describe("LogoutButton", () => {
     });
   });
 
+  it("redirects to login when logout API returns non-OK status", async () => {
+    const user = userEvent.setup();
+    (global.fetch as ReturnType<typeof vi.fn>).mockResolvedValue({ ok: false, status: 500 });
+    render(<LogoutButton />);
+    await user.click(screen.getByRole("button", { name: "로그아웃" }));
+    await waitFor(() => {
+      expect(mockPush).toHaveBeenCalledWith("/login");
+    });
+  });
+
   it("shows loading state while logging out", async () => {
     const user = userEvent.setup();
     let resolveLogout: (value: { ok: boolean }) => void;

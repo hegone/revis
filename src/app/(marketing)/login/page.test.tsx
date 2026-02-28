@@ -83,6 +83,18 @@ describe("LoginPage", () => {
     expect(screen.getByTestId("auth-card")).toHaveAttribute("data-redirect-path", "/works/42");
   });
 
+  it("uses the first next param when query key is repeated", async () => {
+    mockGetAuthUserOrNull.mockResolvedValue(null);
+    const result = await LoginPage({
+      searchParams: Promise.resolve({ next: ["/works/1", "/works/2"] }),
+    });
+    render(result);
+    expect(screen.getByTestId("auth-card")).toHaveAttribute(
+      "data-redirect-path",
+      "/works/1",
+    );
+  });
+
   it("falls back to /dashboard when next query param is not a path", async () => {
     mockGetAuthUserOrNull.mockResolvedValue(null);
     const result = await LoginPage({
