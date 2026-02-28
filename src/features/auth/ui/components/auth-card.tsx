@@ -7,7 +7,7 @@ import { logger } from "@/core/utils/logger";
 import { Button } from "@/core/ui/button";
 import { SocialLoginButtons } from "@/features/auth/ui/components/social-login-buttons";
 import { LoginErrorAlert } from "@/features/auth/ui/components/login-error-alert";
-import { FloatingInput } from "@/features/auth/ui/components/floating-input";
+import { FloatingInput } from "@/core/ui/floating-input";
 import { PasswordStrengthMeter } from "@/features/auth/ui/components/password-strength-meter";
 import {
   emailLoginAction,

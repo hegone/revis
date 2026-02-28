@@ -30,6 +30,7 @@ const config: Config = {
         warning: "var(--warning)",
         success: "var(--success)",
         info: "var(--info)",
+        purple: "var(--purple)",
       },
       borderRadius: {
         lg: "var(--radius-lg)",

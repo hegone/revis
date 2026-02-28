@@ -1,25 +1,21 @@
-import Link from "next/link";
-import { LogoutButton } from "@/features/auth/ui/components/logout-button";
+import { redirect } from "next/navigation";
+import { requireAuth } from "@/core/auth/auth-session";
+import { logger } from "@/core/utils/logger";
+import { AppShell } from "@/core/ui/layout/app-shell";
 
 export const dynamic = "force-dynamic";
 
-export default function AuthLayout({
+export default async function AuthLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  return (
-    <div className="min-h-screen bg-background">
-      <header className="flex items-center justify-between border-b border-border px-6 py-3">
-        <Link
-          href="/dashboard"
-          className="font-display text-lg tracking-tight text-foreground"
-        >
-          Revis
-        </Link>
-        <LogoutButton />
-      </header>
-      <main>{children}</main>
-    </div>
-  );
+  try {
+    await requireAuth();
+  } catch (error: unknown) {
+    logger.warn("auth_layout.auth_check_failed", undefined, error);
+    redirect("/login");
+  }
+
+  return <AppShell>{children}</AppShell>;
 }

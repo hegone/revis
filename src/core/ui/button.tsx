@@ -10,6 +10,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         coral: "bg-coral text-white shadow-sm hover:bg-coral-dark",
+        destructive: "bg-error text-white shadow-sm hover:bg-error/90",
         secondary:
           "bg-surface text-foreground border border-border shadow-sm hover:bg-bg-alt",
         ghost: "text-foreground hover:bg-bg-alt",

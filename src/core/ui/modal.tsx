@@ -1,0 +1,131 @@
+"use client";
+
+import { useEffect, useCallback, useRef } from "react";
+import { cn } from "@/core/utils/cn";
+
+interface ModalProps {
+  open: boolean;
+  onClose: () => void;
+  children: React.ReactNode;
+  maxWidth?: "sm" | "md" | "lg";
+  className?: string;
+  ariaLabel?: string;
+}
+
+const MAX_WIDTH_MAP = {
+  sm: "max-w-sm",
+  md: "max-w-md",
+  lg: "max-w-lg",
+} as const;
+
+export function Modal({
+  open,
+  onClose,
+  children,
+  maxWidth = "md",
+  className,
+  ariaLabel,
+}: ModalProps) {
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const previousActiveElementRef = useRef<HTMLElement | null>(null);
+
+  const getFocusableElements = useCallback((): HTMLElement[] => {
+    const dialog = dialogRef.current;
+    if (!dialog) return [];
+
+    const candidates = Array.from(
+      dialog.querySelectorAll<HTMLElement>(
+        'a[href],button:not([disabled]),textarea,input,select,[tabindex]:not([tabindex="-1"])',
+      ),
+    );
+
+    return candidates.filter((candidate) => {
+      if (candidate.getAttribute("aria-hidden") === "true") return false;
+      if (candidate.hasAttribute("disabled")) return false;
+      return true;
+    });
+  }, []);
+
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onClose();
+        return;
+      }
+
+      if (event.key !== "Tab") return;
+
+      const focusables = getFocusableElements();
+      if (focusables.length === 0) {
+        event.preventDefault();
+        dialogRef.current?.focus();
+        return;
+      }
+
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const activeElement = document.activeElement;
+
+      if (event.shiftKey) {
+        if (activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        }
+        return;
+      }
+
+      if (activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    },
+    [onClose, getFocusableElements],
+  );
+
+  useEffect(() => {
+    if (!open) return;
+    previousActiveElementRef.current = document.activeElement as HTMLElement | null;
+    document.addEventListener("keydown", handleKeyDown);
+    document.body.style.overflow = "hidden";
+
+    const focusables = getFocusableElements();
+    const initialFocusTarget = focusables[0] ?? dialogRef.current;
+    initialFocusTarget?.focus();
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = "";
+      previousActiveElementRef.current?.focus?.();
+    };
+  }, [open, handleKeyDown, getFocusableElements]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      data-testid="modal-backdrop"
+      ref={overlayRef}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/15"
+      onClick={(event) => {
+        if (event.target === overlayRef.current) onClose();
+      }}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={ariaLabel}
+        className={cn(
+          "w-full rounded-lg bg-surface shadow-lg",
+          MAX_WIDTH_MAP[maxWidth],
+          className,
+        )}
+        tabIndex={-1}
+        ref={dialogRef}
+        onClick={(event) => event.stopPropagation()}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
