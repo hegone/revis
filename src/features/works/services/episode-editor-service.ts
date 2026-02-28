@@ -39,7 +39,7 @@ function mapRepositoryErrorToApiError(error: RepositoryError): ApiError {
 }
 
 /**
- * Applies editor autosave to an episode (draft-only).
+ * Applies editor autosave to an episode.
  */
 export async function autosaveEpisodeForUser(
   input: {
@@ -83,16 +83,6 @@ export async function autosaveEpisodeForUser(
         error: {
           code: "NOT_FOUND",
           message: "회차를 찾을 수 없습니다.",
-        },
-      };
-    }
-
-    if (episode.status !== "draft") {
-      return {
-        success: false,
-        error: {
-          code: "INVALID_EPISODE_STATUS",
-          message: "초안 상태에서만 자동 저장이 가능합니다.",
         },
       };
     }

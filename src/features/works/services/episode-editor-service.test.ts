@@ -86,7 +86,7 @@ describe("episode-editor-service", () => {
     });
   });
 
-  it("returns INVALID_EPISODE_STATUS when autosaving a non-draft episode", async () => {
+  it("autosaves even when episode is not draft", async () => {
     vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
       id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
       userId: authenticatedUser.id,
@@ -115,6 +115,23 @@ describe("episode-editor-service", () => {
       createdAt: "2026-02-28T00:00:00.000Z",
       updatedAt: "2026-02-28T00:00:00.000Z",
     });
+    vi.mocked(episodesRepository.autosaveEpisodeForWork).mockResolvedValue({
+      id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+      workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+      episodeNumber: 1,
+      episodeType: "main",
+      title: "1화",
+      contentJson: { type: "doc" },
+      contentText: "안녕",
+      charCount: 2,
+      charCountWithSpaces: 2,
+      status: "ready",
+      writingTimeSeconds: 15,
+      version: 4,
+      lastSnapshotAt: null,
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:10.000Z",
+    });
 
     const result = await autosaveEpisodeForUser(
       {
@@ -129,10 +146,10 @@ describe("episode-editor-service", () => {
     );
 
     expect(result).toEqual({
-      success: false,
-      error: {
-        code: "INVALID_EPISODE_STATUS",
-        message: "초안 상태에서만 자동 저장이 가능합니다.",
+      success: true,
+      data: {
+        savedAt: "2026-02-28T00:00:10.000Z",
+        version: 4,
       },
     });
   });
