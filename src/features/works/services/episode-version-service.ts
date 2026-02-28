@@ -315,19 +315,43 @@ export async function rollbackEpisodeToVersionForUser(
         error,
       );
 
-      const revertEpisode = await episodesRepository.restoreEpisodeFromVersionForWork(
-        context.supabaseClient,
-        {
-          workId: input.workId,
-          episodeId: input.episodeId,
-          contentJson: episode.contentJson,
-          contentText: episode.contentText,
-          charCount: preRollbackCounts.charCount,
-          charCountWithSpaces: preRollbackCounts.charCountWithSpaces,
-          version: restoredEpisode.version + 1,
-          expectedCurrentVersion: restoredEpisode.version,
-        },
-      );
+      let revertEpisode: Awaited<
+        ReturnType<typeof defaultEpisodesRepository.restoreEpisodeFromVersionForWork>
+      >;
+      try {
+        revertEpisode = await episodesRepository.restoreEpisodeFromVersionForWork(
+          context.supabaseClient,
+          {
+            workId: input.workId,
+            episodeId: input.episodeId,
+            contentJson: episode.contentJson,
+            contentText: episode.contentText,
+            charCount: preRollbackCounts.charCount,
+            charCountWithSpaces: preRollbackCounts.charCountWithSpaces,
+            version: restoredEpisode.version + 1,
+            expectedCurrentVersion: restoredEpisode.version,
+          },
+        );
+      } catch (revertError: unknown) {
+        logger.error(
+          "episode_version_service.rollback.revert_failed",
+          {
+            userId: context.user.id,
+            workId: input.workId,
+            episodeId: input.episodeId,
+            targetVersionNo: input.targetVersionNo,
+          },
+          revertError,
+        );
+
+        return {
+          success: false,
+          error: {
+            code: "UNEXPECTED_ERROR",
+            message: "롤백 기록 저장에 실패했습니다. 잠시 후 다시 시도해주세요.",
+          },
+        };
+      }
 
       if (!revertEpisode) {
         return {
