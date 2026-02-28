@@ -209,6 +209,17 @@ export const worksRepository: WorksRepository = {
       .single();
 
     if (error) {
+      if (
+        error.code === "P0001" &&
+        error.message.includes("free_plan_work_limit_exceeded")
+      ) {
+        throw createRepositoryError(
+          "WORK_PLAN_LIMIT_EXCEEDED",
+          "무료 플랜은 작품을 1개까지만 생성할 수 있습니다.",
+          error,
+        );
+      }
+
       throw createRepositoryError(
         "WORK_CREATE_FAILED",
         "작품을 생성하지 못했습니다.",

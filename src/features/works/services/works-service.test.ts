@@ -5,6 +5,7 @@ import {
   reorderEpisodesForWorkForUser,
   updateEpisodeStatusForUser,
 } from "@/features/works/services/works-service";
+import { RepositoryError } from "@/features/works/data/repository-error";
 import { worksRepository } from "@/features/works/data/works-repository";
 import { episodesRepository } from "@/features/works/data/episodes-repository";
 
@@ -52,6 +53,35 @@ describe("works-service", () => {
         message: "무료 플랜은 작품을 1개까지만 생성할 수 있습니다.",
         details: {
           current: 1,
+          limit: 1,
+          plan: "free",
+        },
+      },
+    });
+  });
+
+  it("returns PLAN_LIMIT_EXCEEDED when repository detects concurrent free-plan limit race", async () => {
+    vi.mocked(worksRepository.getUserPlanById).mockResolvedValue("free");
+    vi.mocked(worksRepository.countNonArchivedWorksForUser).mockResolvedValue(0);
+    vi.mocked(worksRepository.createWorkForUser).mockRejectedValue(
+      new RepositoryError(
+        "WORK_PLAN_LIMIT_EXCEEDED",
+        "무료 플랜은 작품을 1개까지만 생성할 수 있습니다.",
+        "P0001",
+      ),
+    );
+
+    const result = await createWorkForUser(
+      { title: "신작", genre: "판타지", platform: "kakaopage" },
+      { supabaseClient: {} as never, user: authenticatedUser },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "PLAN_LIMIT_EXCEEDED",
+        message: "무료 플랜은 작품을 1개까지만 생성할 수 있습니다.",
+        details: {
           limit: 1,
           plan: "free",
         },

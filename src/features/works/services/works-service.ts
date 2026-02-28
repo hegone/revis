@@ -41,6 +41,17 @@ function createUnexpectedError(): ApiError {
 }
 
 function mapRepositoryErrorToApiError(error: RepositoryError): ApiError {
+  if (error.code === "WORK_PLAN_LIMIT_EXCEEDED") {
+    return {
+      code: "PLAN_LIMIT_EXCEEDED",
+      message: "무료 플랜은 작품을 1개까지만 생성할 수 있습니다.",
+      details: {
+        limit: 1,
+        plan: "free",
+      },
+    };
+  }
+
   if (error.dbCode === "23505") {
     return {
       code: "EPISODE_NUMBER_CONFLICT",
@@ -206,6 +217,13 @@ export async function createWorkForUser(
       data: { work },
     };
   } catch (error: unknown) {
+    if (error instanceof RepositoryError) {
+      return {
+        success: false,
+        error: mapRepositoryErrorToApiError(error),
+      };
+    }
+
     logger.error("works_service.create_work.failed", { userId: context.user.id }, error);
     return {
       success: false,
