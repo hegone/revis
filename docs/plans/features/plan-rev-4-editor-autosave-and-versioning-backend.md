@@ -82,7 +82,7 @@ REV-4 수락 기준 중 **백엔드 범위**(자동 저장 API, JSON↔Plain Tex
      - Create/Update: `src/features/works/services/episode-version-service.ts`
      - Update: `src/features/works/services/works-service.ts` (상태 변경 시 `status_change` 스냅샷 생성 연결)
    - Scope:
-     - `POST /versions`: trigger(`manual|analysis|status_change`) 기반 스냅샷 생성
+     - `POST /versions`: trigger(`manual|analysis`) 기반 스냅샷 생성 (`status_change`/`pre_rollback`는 내부 생성)
      - `GET /versions`: 최신 순 목록 반환(콘텐츠 원문은 포함하지 않음; 메타만)
      - `POST /rollback`: `pre_rollback` 스냅샷 생성 → target 버전 복원 → `episodes.version += 1`
      - 스냅샷 50개 보관 정책 적용(초과 시 삭제)

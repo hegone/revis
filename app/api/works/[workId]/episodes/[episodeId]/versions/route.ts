@@ -11,7 +11,7 @@ import {
 } from "@/features/works/services/episode-version-service";
 
 const createVersionBodySchema = z.object({
-  trigger: z.enum(["manual", "analysis", "status_change"]),
+  trigger: z.enum(["manual", "analysis"]),
 });
 
 function createValidationErrorResponse(message: string) {
