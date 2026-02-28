@@ -70,7 +70,12 @@ export interface EpisodesRepository {
   ) => Promise<boolean>;
   updateEpisodeStatusForWork: (
     supabaseClient: ServerSupabaseClient,
-    input: { workId: string; episodeId: string; status: EpisodeStatus },
+    input: {
+      workId: string;
+      episodeId: string;
+      status: EpisodeStatus;
+      expectedCurrentStatus: EpisodeStatus;
+    },
   ) => Promise<Episode | null>;
   reorderEpisodesByIdsForWork: (
     supabaseClient: ServerSupabaseClient,
@@ -239,7 +244,10 @@ export const episodesRepository: EpisodesRepository = {
     return Boolean(data);
   },
 
-  async updateEpisodeStatusForWork(supabaseClient, { workId, episodeId, status }) {
+  async updateEpisodeStatusForWork(
+    supabaseClient,
+    { workId, episodeId, status, expectedCurrentStatus },
+  ) {
     const { data, error } = await supabaseClient
       .from("episodes")
       .update({
@@ -247,6 +255,7 @@ export const episodesRepository: EpisodesRepository = {
       })
       .eq("id", episodeId)
       .eq("work_id", workId)
+      .eq("status", expectedCurrentStatus)
       .select("*")
       .maybeSingle();
 

@@ -699,15 +699,18 @@ export async function updateEpisodeStatusForUser(
 
     const updatedEpisode = await episodesRepository.updateEpisodeStatusForWork(
       context.supabaseClient,
-      input,
+      {
+        ...input,
+        expectedCurrentStatus: episode.status,
+      },
     );
 
     if (!updatedEpisode) {
       return {
         success: false,
         error: {
-          code: "NOT_FOUND",
-          message: "회차를 찾을 수 없습니다.",
+          code: "STATUS_TRANSITION_CONFLICT",
+          message: "회차 상태가 다른 요청에서 먼저 변경되었습니다. 새로고침 후 다시 시도해주세요.",
         },
       };
     }
