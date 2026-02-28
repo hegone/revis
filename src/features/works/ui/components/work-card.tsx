@@ -11,8 +11,8 @@ import {
 
 interface WorkCardProps {
   work: Work;
-  episodeCount: number;
-  charCount: number;
+  episodeCount?: number | null;
+  charCount?: number | null;
   onClick: () => void;
   onArchive?: () => void;
   onEdit?: () => void;
@@ -29,6 +29,8 @@ export function WorkCard({
   const genres = getGenreDisplayList(work.genre);
   const platforms = getPlatformDisplayList(work.platform);
   const status = WORK_STATUS_DISPLAY[work.status];
+  const hasStats = episodeCount !== null && episodeCount !== undefined
+    && charCount !== null && charCount !== undefined;
 
   return (
     <article
@@ -107,12 +109,14 @@ export function WorkCard({
       {/* Footer stats */}
       <div className="flex items-center gap-4 border-t border-border-light pt-3.5">
         <div className="flex items-center gap-1">
-          <span className="font-mono text-sm font-bold text-ink">{episodeCount}</span>
+          <span className="font-mono text-sm font-bold text-ink">
+            {hasStats ? episodeCount : "—"}
+          </span>
           <span className="text-xs text-ink-muted">회차</span>
         </div>
         <div className="flex items-center gap-1">
           <span className="font-mono text-sm font-bold text-ink">
-            {(charCount / 10000).toFixed(1)}
+            {hasStats ? (Number(charCount) / 10000).toFixed(1) : "—"}
           </span>
           <span className="text-xs text-ink-muted">만 자</span>
         </div>

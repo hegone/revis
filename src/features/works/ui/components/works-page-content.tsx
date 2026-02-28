@@ -90,8 +90,8 @@ export function WorksPageContent({ works: initialWorks, userPlan }: WorksPageCon
             <WorkCard
               key={work.id}
               work={work}
-              episodeCount={0}
-              charCount={0}
+              episodeCount={null}
+              charCount={null}
               onClick={() => handleWorkClick(work.id)}
               onArchive={() => setArchiveTarget(work)}
               onEdit={() => setEditTarget(work)}

@@ -252,7 +252,10 @@ export function EpisodesPageContent({
       <DeleteEpisodeModal
         open={deleteTargetId !== null}
         onClose={() => setDeleteTargetId(null)}
-        onConfirm={() => deleteTargetId && handleDeleteEpisode(deleteTargetId)}
+        onConfirm={async () => {
+          if (!deleteTargetId) return;
+          await handleDeleteEpisode(deleteTargetId);
+        }}
       />
     </main>
   );

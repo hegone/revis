@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback, useState } from "react";
 import { Trash2 } from "lucide-react";
 import { Modal } from "@/core/ui/modal";
 import { Button } from "@/core/ui/button";
@@ -7,12 +8,33 @@ import { Button } from "@/core/ui/button";
 interface DeleteEpisodeModalProps {
   open: boolean;
   onClose: () => void;
-  onConfirm: () => void;
+  onConfirm: () => Promise<void>;
 }
 
 export function DeleteEpisodeModal({ open, onClose, onConfirm }: DeleteEpisodeModalProps) {
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
+
+  const handleConfirm = useCallback(async () => {
+    setSubmitting(true);
+    setErrorMessage("");
+    try {
+      await onConfirm();
+    } catch {
+      setErrorMessage("요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
+    } finally {
+      setSubmitting(false);
+    }
+  }, [onConfirm]);
+
+  const handleClose = useCallback(() => {
+    if (submitting) return;
+    setErrorMessage("");
+    onClose();
+  }, [submitting, onClose]);
+
   return (
-    <Modal open={open} onClose={onClose} maxWidth="sm">
+    <Modal open={open} onClose={handleClose} maxWidth="sm">
       <div className="p-6 text-center">
         {/* Destructive action icon to reinforce the gravity of deletion */}
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-error/5 text-error">
@@ -26,16 +48,24 @@ export function DeleteEpisodeModal({ open, onClose, onConfirm }: DeleteEpisodeMo
           원고 내용도 함께 삭제됩니다.
         </p>
 
+        {/* Error */}
+        {errorMessage && (
+          <p className="mb-4 rounded-md bg-error/5 px-3 py-2 text-sm text-error">
+            {errorMessage}
+          </p>
+        )}
+
         <div className="flex gap-2.5">
-          <Button variant="outline" onClick={onClose} className="flex-1">
+          <Button variant="outline" onClick={handleClose} className="flex-1">
             취소
           </Button>
           <Button
             variant="destructive"
-            onClick={onConfirm}
+            onClick={handleConfirm}
+            disabled={submitting}
             className="flex-1"
           >
-            삭제
+            {submitting ? "삭제 중..." : "삭제"}
           </Button>
         </div>
       </div>
