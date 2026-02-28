@@ -6,10 +6,7 @@ export function Header() {
   return (
     <header className="sticky top-0 z-10 flex items-center justify-between border-b border-border-light bg-surface px-8 py-3.5">
       {/* Search placeholder */}
-      <div
-        className="flex items-center gap-2 rounded-md bg-bg-alt px-3.5 py-1.5 text-sm text-ink-muted"
-        style={{ width: 260 }}
-      >
+      <div className="flex w-[260px] items-center gap-2 rounded-md bg-bg-alt px-3.5 py-1.5 text-sm text-ink-muted">
         <Search size={16} />
         <span>검색...</span>
       </div>

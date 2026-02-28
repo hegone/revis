@@ -31,9 +31,9 @@ export function DeleteEpisodeModal({ open, onClose, onConfirm }: DeleteEpisodeMo
             취소
           </Button>
           <Button
-            variant="coral"
+            variant="destructive"
             onClick={onConfirm}
-            className="flex-1 bg-error hover:bg-error/90"
+            className="flex-1"
           >
             삭제
           </Button>

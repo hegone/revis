@@ -36,8 +36,10 @@ export function EditWorkModal({ open, onClose, onUpdated, work }: EditWorkModalP
     setSubmitting(true);
     setErrorMessage("");
 
-    const platformValue =
-      platforms.filter((p) => p !== "none").join(",") || undefined;
+    const filteredPlatforms = platforms.filter((p) => p !== "none");
+    const platformValue = filteredPlatforms.length > 0
+      ? filteredPlatforms.join(",")
+      : "";
 
     const result = await updateWorkAction({
       workId: work.id,

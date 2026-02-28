@@ -22,8 +22,11 @@ export function ArchiveWorkModal({
 
   const handleConfirm = useCallback(async () => {
     setSubmitting(true);
-    await onConfirm();
-    setSubmitting(false);
+    try {
+      await onConfirm();
+    } finally {
+      setSubmitting(false);
+    }
   }, [onConfirm]);
 
   return (

@@ -48,31 +48,31 @@ export function EpisodesPageContent({
   const platforms = getPlatformDisplayList(work.platform);
   const status = WORK_STATUS_DISPLAY[work.status];
   const totalChars = episodes.reduce((sum, ep) => sum + ep.charCount, 0);
+  const nextEpisodeNumber =
+    episodes.length > 0
+      ? Math.max(...episodes.map((ep) => ep.episodeNumber)) + 1
+      : 1;
 
   // --- Handlers ---
 
   const handleCreateEpisode = useCallback(
     async (title: string) => {
-      const nextNumber =
-        episodes.length > 0
-          ? Math.max(...episodes.map((ep) => ep.episodeNumber)) + 1
-          : 1;
 
       const actionResult = await createEpisodeAction({
         workId: work.id,
-        episodeNumber: nextNumber,
+        episodeNumber: nextEpisodeNumber,
         episodeType: "main",
         title: title || undefined,
       });
 
       if (actionResult.success) {
-        setEpisodes((prev) => [actionResult.data.episode, ...prev]);
+        setEpisodes((prev) => [...prev, actionResult.data.episode]);
         setShowCreateModal(false);
       }
 
       return actionResult;
     },
-    [work.id, episodes],
+    [work.id, nextEpisodeNumber],
   );
 
   const handleDeleteEpisode = useCallback(
@@ -129,12 +129,19 @@ export function EpisodesPageContent({
   );
 
   // --- Status counts ---
-  const statusCounts = EPISODE_STATUS_KEYS.reduce(
-    (acc, key) => {
-      acc[key] = episodes.filter((ep) => ep.status === key).length;
+  const initialCounts: Record<EpisodeStatus, number> = {
+    draft: 0,
+    reviewing: 0,
+    proofread: 0,
+    ready: 0,
+    published: 0,
+  };
+  const statusCounts = episodes.reduce(
+    (acc, ep) => {
+      acc[ep.status]++;
       return acc;
     },
-    {} as Record<EpisodeStatus, number>,
+    { ...initialCounts },
   );
 
   return (
@@ -230,11 +237,7 @@ export function EpisodesPageContent({
         open={showCreateModal}
         onClose={() => setShowCreateModal(false)}
         onSubmit={handleCreateEpisode}
-        nextEpisodeNumber={
-          episodes.length > 0
-            ? Math.max(...episodes.map((ep) => ep.episodeNumber)) + 1
-            : 1
-        }
+        nextEpisodeNumber={nextEpisodeNumber}
       />
 
       {/* Delete modal */}

@@ -30,24 +30,23 @@ interface MultiSelectProps extends ChipGroupBaseProps {
 type ChipGroupProps = SingleSelectProps | MultiSelectProps;
 
 export function ChipGroup(props: ChipGroupProps) {
-  const { options, columns = 4, className, multiple } = props;
+  const { options, columns = 4, className } = props;
 
   const isSelected = (optionValue: string): boolean => {
-    if (multiple) {
-      return (props as MultiSelectProps).value.includes(optionValue);
+    if (props.multiple) {
+      return props.value.includes(optionValue);
     }
-    return (props as SingleSelectProps).value === optionValue;
+    return props.value === optionValue;
   };
 
   const handleClick = (optionValue: string) => {
-    if (multiple) {
-      const multiProps = props as MultiSelectProps;
-      const newValues = multiProps.value.includes(optionValue)
-        ? multiProps.value.filter((v) => v !== optionValue)
-        : [...multiProps.value, optionValue];
-      multiProps.onChange(newValues);
+    if (props.multiple) {
+      const newValues = props.value.includes(optionValue)
+        ? props.value.filter((v) => v !== optionValue)
+        : [...props.value, optionValue];
+      props.onChange(newValues);
     } else {
-      (props as SingleSelectProps).onChange(optionValue);
+      props.onChange(optionValue);
     }
   };
 

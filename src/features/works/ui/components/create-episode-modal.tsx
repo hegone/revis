@@ -24,9 +24,11 @@ export function CreateEpisodeModal({
 
   const handleSubmit = useCallback(async () => {
     setSubmitting(true);
-    await onSubmit(title.trim());
+    const actionResult = await onSubmit(title.trim());
     setSubmitting(false);
-    setTitle("");
+    if (actionResult.success) {
+      setTitle("");
+    }
   }, [title, onSubmit]);
 
   const handleClose = useCallback(() => {
