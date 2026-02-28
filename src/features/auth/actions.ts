@@ -232,6 +232,24 @@ export async function socialLoginAction(
       },
     };
   } catch (error: unknown) {
+    const errorMessage = error instanceof Error ? error.message : "";
+
+    if (
+      errorMessage.startsWith("Invalid public environment variables:") ||
+      errorMessage.includes(
+        "NEXT_PUBLIC_APP_URL must be set to a valid URL in production",
+      )
+    ) {
+      logger.error("auth.social_login.config_error", undefined, error);
+      return {
+        success: false,
+        error: {
+          code: "CONFIG_MISSING",
+          message: "로그인 설정이 완료되지 않았습니다. 잠시 후 다시 시도해주세요.",
+        },
+      };
+    }
+
     logger.error("auth.social_login.unexpected_error", undefined, error);
     return {
       success: false,

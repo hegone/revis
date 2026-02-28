@@ -1,6 +1,8 @@
 "use client";
 
 const AUTH_ERROR_MESSAGES: Record<string, string> = {
+  CONFIG_MISSING:
+    "로그인 설정이 완료되지 않았습니다. 잠시 후 다시 시도해주세요.",
   AUTH_CALLBACK_CODE_MISSING:
     "로그인 인증 코드가 누락되었습니다. 다시 시도해주세요.",
   AUTH_CALLBACK_FAILED:
