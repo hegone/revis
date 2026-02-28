@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { fireEvent } from "@testing-library/react";
 import { WorkCard } from "@/features/works/ui/components/work-card";
 import type { Work } from "@/core/types/work";
 
@@ -38,5 +39,22 @@ describe("WorkCard", () => {
     const userEvent = (await import("@testing-library/user-event")).default;
     await userEvent.click(container.firstChild as Element);
     expect(onClick).toHaveBeenCalled();
+  });
+
+  it("does not trigger card navigation when pressing Enter on nested actions", () => {
+    const onClick = vi.fn();
+    const onEdit = vi.fn();
+    render(
+      <WorkCard
+        work={mockWork}
+        episodeCount={247}
+        charCount={1482000}
+        onClick={onClick}
+        onEdit={onEdit}
+      />,
+    );
+
+    fireEvent.keyDown(screen.getByLabelText("작품 수정"), { key: "Enter" });
+    expect(onClick).not.toHaveBeenCalled();
   });
 });

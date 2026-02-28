@@ -39,7 +39,11 @@ export function WorkCard({
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") onClick();
+        if (e.target !== e.currentTarget) return;
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onClick();
+        }
       }}
     >
       {/* Top row: icon + actions + status */}
@@ -54,7 +58,7 @@ export function WorkCard({
                 e.stopPropagation();
                 onEdit();
               }}
-              className="rounded-md p-1 text-ink-muted opacity-0 transition-all hover:bg-info/10 hover:text-info group-hover:opacity-100"
+              className="rounded-md p-1 text-ink-muted opacity-100 transition-all hover:bg-info/10 hover:text-info md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
               aria-label="작품 수정"
             >
               <Pencil size={14} />
@@ -66,7 +70,7 @@ export function WorkCard({
                 e.stopPropagation();
                 onArchive();
               }}
-              className="rounded-md p-1 text-ink-muted opacity-0 transition-all hover:bg-warning/10 hover:text-warning group-hover:opacity-100"
+              className="rounded-md p-1 text-ink-muted opacity-100 transition-all hover:bg-warning/10 hover:text-warning md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
               aria-label="작품 보관"
             >
               <Archive size={14} />
