@@ -24,16 +24,18 @@ BEGIN
       MESSAGE = 'episode_ids must not be empty';
   END IF;
 
+  -- Lock current episode rows so deletes/updates cannot interleave with reorder.
+  -- Locking episodes first keeps lock order consistent with episode mutations
+  -- that lock an episode row and then check the parent work (avoids deadlocks).
+  PERFORM 1
+    FROM public.episodes
+   WHERE work_id = p_work_id
+   FOR UPDATE;
+
   -- Serialize reorder with concurrent episode writes for the same work.
   PERFORM 1
     FROM public.works
    WHERE id = p_work_id
-   FOR UPDATE;
-
-  -- Lock current episode rows so deletes/updates cannot interleave with reorder.
-  PERFORM 1
-    FROM public.episodes
-   WHERE work_id = p_work_id
    FOR UPDATE;
 
   SELECT COUNT(*)

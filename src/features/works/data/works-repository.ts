@@ -249,6 +249,7 @@ export const worksRepository: WorksRepository = {
       })
       .eq("id", input.workId)
       .eq("user_id", input.userId)
+      .neq("status", "archived")
       .select("*")
       .maybeSingle();
 
