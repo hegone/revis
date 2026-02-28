@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { requireAuth } from "@/core/auth/auth-session";
 import { createServerSupabaseClient } from "@/core/db/supabase/server";
+import { getWorkInputSchema } from "@/core/types/work";
 import {
   getWorkForUser,
   listEpisodesForWorkForUser,
@@ -22,6 +23,10 @@ export default async function WorkDetailPage({
   params: Promise<{ workId: string }>;
 }) {
   const { workId } = await params;
+  const parsedWorkId = getWorkInputSchema.safeParse({ workId });
+  if (!parsedWorkId.success) {
+    notFound();
+  }
 
   const [user, supabaseClient] = await Promise.all([
     requireAuth(),
@@ -31,8 +36,8 @@ export default async function WorkDetailPage({
   const context = { supabaseClient, user };
 
   const [workResult, episodesResult] = await Promise.all([
-    getWorkForUser({ workId, includeArchived: false }, context),
-    listEpisodesForWorkForUser({ workId }, context),
+    getWorkForUser({ workId: parsedWorkId.data.workId, includeArchived: false }, context),
+    listEpisodesForWorkForUser({ workId: parsedWorkId.data.workId }, context),
   ]);
 
   if (!workResult.success) {

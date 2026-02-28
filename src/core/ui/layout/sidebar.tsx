@@ -77,11 +77,13 @@ export function Sidebar() {
 
       {/* Settings */}
       <Link
-        href="/settings"
-        className="flex shrink-0 items-center gap-2.5 rounded-md px-3.5 py-2 text-sm text-ink-muted transition-colors hover:bg-bg-alt hover:text-ink-light"
+        href="#"
+        aria-disabled
+        className="flex shrink-0 items-center gap-2.5 rounded-md px-3.5 py-2 text-sm text-ink-muted opacity-40"
       >
         <Settings size={20} />
         <span>설정</span>
+        <Lock size={12} className="ml-auto" />
       </Link>
 
       {/* Plan info */}
