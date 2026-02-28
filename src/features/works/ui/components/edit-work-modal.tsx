@@ -41,20 +41,24 @@ export function EditWorkModal({ open, onClose, onUpdated, work }: EditWorkModalP
       ? filteredPlatforms.join(",")
       : "";
 
-    const result = await updateWorkAction({
-      workId: work.id,
-      title: title.trim(),
-      genre: genres.join(","),
-      platform: platformValue,
-    });
+    try {
+      const result = await updateWorkAction({
+        workId: work.id,
+        title: title.trim(),
+        genre: genres.join(","),
+        platform: platformValue,
+      });
 
-    setSubmitting(false);
-
-    if (result.success) {
-      onUpdated(result.data.work);
-      onClose();
-    } else {
-      setErrorMessage(result.error.message);
+      if (result.success) {
+        onUpdated(result.data.work);
+        onClose();
+      } else {
+        setErrorMessage(result.error.message);
+      }
+    } catch {
+      setErrorMessage("요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
+    } finally {
+      setSubmitting(false);
     }
   }, [canSubmit, title, genres, platforms, work.id, onUpdated, onClose]);
 

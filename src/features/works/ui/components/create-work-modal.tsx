@@ -34,21 +34,25 @@ export function CreateWorkModal({ open, onClose, onCreated }: CreateWorkModalPro
     const platformValue =
       platforms.filter((p) => p !== "none").join(",") || undefined;
 
-    const result = await createWorkAction({
-      title: title.trim(),
-      genre: genres.join(","),
-      platform: platformValue,
-    });
+    try {
+      const result = await createWorkAction({
+        title: title.trim(),
+        genre: genres.join(","),
+        platform: platformValue,
+      });
 
-    setSubmitting(false);
-
-    if (result.success) {
-      onCreated(result.data.work);
-      setTitle("");
-      setGenres([]);
-      setPlatforms([]);
-    } else {
-      setErrorMessage(result.error.message);
+      if (result.success) {
+        onCreated(result.data.work);
+        setTitle("");
+        setGenres([]);
+        setPlatforms([]);
+      } else {
+        setErrorMessage(result.error.message);
+      }
+    } catch {
+      setErrorMessage("요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
+    } finally {
+      setSubmitting(false);
     }
   }, [canSubmit, title, genres, platforms, onCreated]);
 

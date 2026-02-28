@@ -40,4 +40,30 @@ describe("CreateEpisodeModal", () => {
     await userEvent.click(screen.getByText("취소"));
     expect(onClose).toHaveBeenCalled();
   });
+
+  it("shows an error and re-enables submit when onSubmit throws", async () => {
+    render(
+      <CreateEpisodeModal
+        open
+        onClose={() => {}}
+        onSubmit={async () => {
+          throw new Error("network");
+        }}
+        nextEpisodeNumber={1}
+      />,
+    );
+
+    const submitButton = screen.getByRole("button", {
+      name: "만들고 에디터 열기",
+    });
+
+    await userEvent.click(submitButton);
+
+    expect(
+      await screen.findByText(
+        "요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.",
+      ),
+    ).toBeInTheDocument();
+    expect(submitButton).not.toBeDisabled();
+  });
 });

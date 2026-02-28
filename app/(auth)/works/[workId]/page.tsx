@@ -36,7 +36,10 @@ export default async function WorkDetailPage({
   ]);
 
   if (!workResult.success) {
-    notFound();
+    if (workResult.error.code === "NOT_FOUND") {
+      notFound();
+    }
+    throw new Error("작품 정보를 불러오지 못했습니다.");
   }
 
   if (!episodesResult.success) {

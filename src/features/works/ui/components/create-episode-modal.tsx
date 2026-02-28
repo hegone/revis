@@ -21,13 +21,20 @@ export function CreateEpisodeModal({
 }: CreateEpisodeModalProps) {
   const [title, setTitle] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const handleSubmit = useCallback(async () => {
     setSubmitting(true);
-    const actionResult = await onSubmit(title.trim());
-    setSubmitting(false);
-    if (actionResult.success) {
-      setTitle("");
+    setErrorMessage("");
+    try {
+      const actionResult = await onSubmit(title.trim());
+      if (actionResult.success) {
+        setTitle("");
+      }
+    } catch {
+      setErrorMessage("요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
+    } finally {
+      setSubmitting(false);
     }
   }, [title, onSubmit]);
 
@@ -35,6 +42,7 @@ export function CreateEpisodeModal({
     if (submitting) return;
     onClose();
     setTitle("");
+    setErrorMessage("");
   }, [submitting, onClose]);
 
   return (
@@ -76,6 +84,13 @@ export function CreateEpisodeModal({
         <p className="mb-5 text-xs text-ink-muted">
           비워두면 회차 번호로 저장됩니다
         </p>
+
+        {/* Error */}
+        {errorMessage && (
+          <p className="mb-4 rounded-md bg-error/5 px-3 py-2 text-sm text-error">
+            {errorMessage}
+          </p>
+        )}
 
         {/* Action buttons */}
         <div className="flex gap-2.5">
