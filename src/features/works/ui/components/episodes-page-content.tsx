@@ -43,7 +43,8 @@ export function EpisodesPageContent({
   const [episodes, setEpisodes] = useState(initialEpisodes);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
-  const reorderRequestIdRef = useRef(0);
+  const reorderInFlightRef = useRef(false);
+  const lastConfirmedEpisodesRef = useRef(initialEpisodes);
 
   const genres = getGenreDisplayList(work.genre);
   const platforms = getPlatformDisplayList(work.platform);
@@ -66,7 +67,11 @@ export function EpisodesPageContent({
       });
 
       if (actionResult.success) {
-        setEpisodes((prev) => [...prev, actionResult.data.episode]);
+        setEpisodes((prev) => {
+          const nextEpisodes = [...prev, actionResult.data.episode];
+          lastConfirmedEpisodesRef.current = nextEpisodes;
+          return nextEpisodes;
+        });
         setShowCreateModal(false);
       }
 
@@ -83,7 +88,11 @@ export function EpisodesPageContent({
       });
 
       if (actionResult.success) {
-        setEpisodes((prev) => prev.filter((ep) => ep.id !== episodeId));
+        setEpisodes((prev) => {
+          const nextEpisodes = prev.filter((ep) => ep.id !== episodeId);
+          lastConfirmedEpisodesRef.current = nextEpisodes;
+          return nextEpisodes;
+        });
         setDeleteTargetId(null);
       }
 
@@ -94,36 +103,37 @@ export function EpisodesPageContent({
 
   const handleMoveEpisode = useCallback(
     async (index: number, direction: -1 | 1) => {
+      if (reorderInFlightRef.current) return;
       const targetIndex = index + direction;
       if (targetIndex < 0 || targetIndex >= episodes.length) return;
 
-      const previousEpisodes = episodes;
-      const newEpisodes = [...previousEpisodes];
+      reorderInFlightRef.current = true;
+
+      const newEpisodes = [...episodes];
       [newEpisodes[index], newEpisodes[targetIndex]] = [
         newEpisodes[targetIndex],
         newEpisodes[index],
       ];
 
-      reorderRequestIdRef.current += 1;
-      const requestId = reorderRequestIdRef.current;
-
       // Optimistic update
       setEpisodes(newEpisodes);
 
-      const actionResult = await reorderEpisodesAction({
-        workId: work.id,
-        episodeIds: newEpisodes.map((ep) => ep.id),
-      });
+      try {
+        const actionResult = await reorderEpisodesAction({
+          workId: work.id,
+          episodeIds: newEpisodes.map((ep) => ep.id),
+        });
 
-      if (requestId !== reorderRequestIdRef.current) {
-        return;
-      }
-
-      if (actionResult.success) {
-        setEpisodes(actionResult.data.episodes);
-      } else {
-        // Revert on failure
-        setEpisodes(previousEpisodes);
+        if (actionResult.success) {
+          lastConfirmedEpisodesRef.current = actionResult.data.episodes;
+          setEpisodes(actionResult.data.episodes);
+        } else {
+          setEpisodes(lastConfirmedEpisodesRef.current);
+        }
+      } catch {
+        setEpisodes(lastConfirmedEpisodesRef.current);
+      } finally {
+        reorderInFlightRef.current = false;
       }
     },
     [work.id, episodes],

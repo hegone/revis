@@ -1,7 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { EpisodesPageContent } from "@/features/works/ui/components/episodes-page-content";
 import type { Work } from "@/core/types/work";
 import type { Episode } from "@/core/types/episode";
+import { reorderEpisodesAction } from "@/features/works/actions";
 
 // Mock next/navigation
 vi.mock("next/navigation", () => ({
@@ -76,5 +77,39 @@ describe("EpisodesPageContent", () => {
       <EpisodesPageContent work={mockWork} initialEpisodes={mockEpisodes} />,
     );
     expect(screen.getByText("새 회차")).toBeInTheDocument();
+  });
+
+  it("reverts reorder on action failure", async () => {
+    vi.mocked(reorderEpisodesAction).mockResolvedValueOnce({
+      success: false,
+      error: { code: "REORDER_INVALID", message: "회차 순서 변경에 실패했습니다." },
+    });
+
+    const episodes: Episode[] = [
+      {
+        ...mockEpisodes[0],
+        id: "e1",
+        episodeNumber: 1,
+        title: "첫 회차",
+      },
+      {
+        ...mockEpisodes[0],
+        id: "e2",
+        episodeNumber: 2,
+        title: "둘째 회차",
+      },
+    ];
+
+    render(<EpisodesPageContent work={mockWork} initialEpisodes={episodes} />);
+
+    const user = (await import("@testing-library/user-event")).default.setup();
+
+    await user.click(screen.getAllByLabelText("위로 이동")[1]);
+
+    await waitFor(() => {
+      const first = screen.getByText("1화");
+      const second = screen.getByText("2화");
+      expect(first.compareDocumentPosition(second)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    });
   });
 });
