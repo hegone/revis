@@ -5,6 +5,17 @@ const AUTH_ERROR_MESSAGES: Record<string, string> = {
     "로그인 인증 코드가 누락되었습니다. 다시 시도해주세요.",
   AUTH_CALLBACK_FAILED:
     "로그인 처리 중 오류가 발생했습니다. 다시 시도해주세요.",
+  OAUTH_START_FAILED:
+    "소셜 로그인 시작에 실패했습니다. 다시 시도해주세요.",
+  OAUTH_REDIRECT_MISSING:
+    "로그인 연결 정보를 찾지 못했습니다. 다시 시도해주세요.",
+  LOGIN_FAILED: "이메일 또는 비밀번호가 올바르지 않습니다.",
+  SIGNUP_FAILED: "회원가입에 실패했습니다. 다시 시도해주세요.",
+  RESET_FAILED: "비밀번호 재설정 메일 발송에 실패했습니다.",
+  VALIDATION_ERROR: "입력 내용을 확인해주세요.",
+  UNEXPECTED_ERROR: "예상치 못한 오류가 발생했습니다. 다시 시도해주세요.",
+  EMAIL_NOT_CONFIRMED:
+    "이메일 인증이 완료되지 않았습니다. 메일함을 확인해주세요.",
 };
 
 interface LoginErrorAlertProps {

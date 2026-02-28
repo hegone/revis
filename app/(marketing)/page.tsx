@@ -134,7 +134,10 @@ export default function RevisLight() {
   const [annual, setAnnual] = useState(false);
 
   useEffect(() => {
-    const fn = () => setScrolled(window.scrollY > 48);
+    const fn = () => {
+      const nextScrolled = window.scrollY > 48;
+      setScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
+    };
     window.addEventListener("scroll", fn, { passive: true });
     return () => window.removeEventListener("scroll", fn);
   }, []);

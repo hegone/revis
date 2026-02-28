@@ -11,17 +11,33 @@ vi.mock("next/navigation", () => ({
     mockRedirect(...args);
     throw new Error("NEXT_REDIRECT");
   },
+  useRouter: () => ({
+    push: vi.fn(),
+    refresh: vi.fn(),
+    replace: vi.fn(),
+    back: vi.fn(),
+    forward: vi.fn(),
+    prefetch: vi.fn(),
+  }),
 }));
 
-vi.mock("@/features/auth/ui/components/social-login-buttons", () => ({
-  SocialLoginButtons: ({ redirectPath }: { redirectPath: string }) => (
-    <div data-testid="social-login-buttons" data-redirect-path={redirectPath} />
-  ),
+vi.mock("@/features/auth/ui/components/auth-background", () => ({
+  AuthBackground: () => <div data-testid="auth-background" />,
 }));
 
-vi.mock("@/features/auth/ui/components/login-error-alert", () => ({
-  LoginErrorAlert: ({ errorCode }: { errorCode: string }) => (
-    <div data-testid="login-error-alert" data-error-code={errorCode} />
+vi.mock("@/features/auth/ui/components/auth-card", () => ({
+  AuthCard: ({
+    redirectPath,
+    errorCode,
+  }: {
+    redirectPath: string;
+    errorCode?: string;
+  }) => (
+    <div
+      data-testid="auth-card"
+      data-redirect-path={redirectPath}
+      data-error-code={errorCode ?? ""}
+    />
   ),
 }));
 
@@ -38,41 +54,51 @@ describe("LoginPage", () => {
     expect(mockRedirect).toHaveBeenCalledWith("/dashboard");
   });
 
-  it("renders login form when user is not authenticated", async () => {
+  it("renders auth card when user is not authenticated", async () => {
     mockGetAuthUserOrNull.mockResolvedValue(null);
     const result = await LoginPage({ searchParams: Promise.resolve({}) });
     render(result);
-    expect(screen.getByText("Revis")).toBeInTheDocument();
-    expect(screen.getByText("작가의 서재에 오신 것을 환영합니다")).toBeInTheDocument();
-    expect(screen.getByTestId("social-login-buttons")).toBeInTheDocument();
+    expect(screen.getByTestId("auth-background")).toBeInTheDocument();
+    expect(screen.getByTestId("auth-card")).toBeInTheDocument();
   });
 
-  it("shows error alert when error query param is present", async () => {
+  it("passes error code to AuthCard when error query param is present", async () => {
     mockGetAuthUserOrNull.mockResolvedValue(null);
     const result = await LoginPage({ searchParams: Promise.resolve({ error: "AUTH_CALLBACK_FAILED" }) });
     render(result);
-    const errorAlert = screen.getByTestId("login-error-alert");
-    expect(errorAlert).toHaveAttribute("data-error-code", "AUTH_CALLBACK_FAILED");
+    expect(screen.getByTestId("auth-card")).toHaveAttribute("data-error-code", "AUTH_CALLBACK_FAILED");
   });
 
-  it("does not show error alert when no error param", async () => {
+  it("does not pass error code when no error param", async () => {
     mockGetAuthUserOrNull.mockResolvedValue(null);
     const result = await LoginPage({ searchParams: Promise.resolve({}) });
     render(result);
-    expect(screen.queryByTestId("login-error-alert")).not.toBeInTheDocument();
+    expect(screen.getByTestId("auth-card")).toHaveAttribute("data-error-code", "");
   });
 
-  it("passes next query param to SocialLoginButtons", async () => {
+  it("passes next query param as redirectPath to AuthCard", async () => {
     mockGetAuthUserOrNull.mockResolvedValue(null);
     const result = await LoginPage({ searchParams: Promise.resolve({ next: "/works/42" }) });
     render(result);
-    expect(screen.getByTestId("social-login-buttons")).toHaveAttribute("data-redirect-path", "/works/42");
+    expect(screen.getByTestId("auth-card")).toHaveAttribute("data-redirect-path", "/works/42");
+  });
+
+  it("falls back to /dashboard when next query param is not a path", async () => {
+    mockGetAuthUserOrNull.mockResolvedValue(null);
+    const result = await LoginPage({
+      searchParams: Promise.resolve({ next: "https://evil.example/phish" }),
+    });
+    render(result);
+    expect(screen.getByTestId("auth-card")).toHaveAttribute(
+      "data-redirect-path",
+      "/dashboard",
+    );
   });
 
   it("defaults redirect path to /dashboard when no next param", async () => {
     mockGetAuthUserOrNull.mockResolvedValue(null);
     const result = await LoginPage({ searchParams: Promise.resolve({}) });
     render(result);
-    expect(screen.getByTestId("social-login-buttons")).toHaveAttribute("data-redirect-path", "/dashboard");
+    expect(screen.getByTestId("auth-card")).toHaveAttribute("data-redirect-path", "/dashboard");
   });
 });

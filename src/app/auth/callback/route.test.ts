@@ -40,9 +40,13 @@ describe("GET /auth/callback", () => {
 
     const response = await GET(new Request("http://localhost:3000/auth/callback?code=oauth-code"));
     const redirectUrl = response.headers.get("location");
+    const redirectLocation = redirectUrl ? new URL(redirectUrl) : null;
 
     expect(response.status).toBe(307);
-    expect(redirectUrl).toBe("http://localhost:3000/login?error=AUTH_CALLBACK_FAILED");
+    expect(redirectLocation?.origin).toBe("http://localhost:3000");
+    expect(redirectLocation?.pathname).toBe("/login");
+    expect(redirectLocation?.searchParams.get("error")).toBe("AUTH_CALLBACK_FAILED");
+    expect(redirectLocation?.searchParams.get("debug")).toBe("exchange failed");
   });
 
   it("redirects to dashboard on successful session exchange", async () => {
@@ -73,6 +77,7 @@ describe("GET /auth/callback", () => {
 
   it("uses NEXT_PUBLIC_APP_URL as canonical redirect origin when configured", async () => {
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://revis.example.com");
+    vi.stubEnv("NODE_ENV", "production");
     vi.mocked(createServerSupabaseClient).mockResolvedValue({
       auth: {
         exchangeCodeForSession: vi.fn().mockResolvedValue({

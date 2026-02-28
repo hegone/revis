@@ -27,6 +27,10 @@ export async function GET(request: Request) {
   if (error) {
     const loginRedirectUrl = new URL("/login", appOrigin);
     loginRedirectUrl.searchParams.set("error", "AUTH_CALLBACK_FAILED");
+    // Dev-only: preserve the actual Supabase error message to speed up local diagnosis.
+    if (process.env.NODE_ENV !== "production" && error.message) {
+      loginRedirectUrl.searchParams.set("debug", error.message.slice(0, 300));
+    }
     return NextResponse.redirect(loginRedirectUrl);
   }
 

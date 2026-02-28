@@ -8,7 +8,7 @@ const PROTECTED_ROUTE_PREFIXES = ["/works", "/editor", "/codex", "/dashboard", "
 /**
  * Validates authentication for protected routes and redirects unauthenticated users to login.
  */
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const isProtectedRoute = PROTECTED_ROUTE_PREFIXES.some(
     (routePrefix) =>
       request.nextUrl.pathname === routePrefix || request.nextUrl.pathname.startsWith(`${routePrefix}/`),

@@ -31,5 +31,8 @@ export function parsePublicEnvironment(
  * Reads and validates the runtime process environment for public variables.
  */
 export function getPublicEnvironment(): PublicEnvironment {
-  return parsePublicEnvironment(process.env);
+  return parsePublicEnvironment({
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  });
 }

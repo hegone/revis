@@ -1,14 +1,31 @@
 /**
- * Resolves the canonical application origin for security-sensitive flows.
+ * Resolves the application origin for security-sensitive flows.
  *
- * Uses `NEXT_PUBLIC_APP_URL` when valid and falls back to the current request origin.
+ * In production, prefers the configured `NEXT_PUBLIC_APP_URL` to prevent host-header
+ * based origin confusion. In non-production, prefers the request origin to support
+ * local development on localhost/IP variants.
  */
-export function resolveAppOrigin(fallbackOrigin: string): string {
+export function resolveAppOrigin(requestOrigin: string): string {
   const configuredAppUrl = process.env.NEXT_PUBLIC_APP_URL;
+  const hasValidConfiguredOrigin = configuredAppUrl && URL.canParse(configuredAppUrl);
 
-  if (!configuredAppUrl || !URL.canParse(configuredAppUrl)) {
-    return fallbackOrigin;
+  if (process.env.NODE_ENV === "production") {
+    if (!hasValidConfiguredOrigin) {
+      throw new Error(
+        "NEXT_PUBLIC_APP_URL must be set to a valid URL in production",
+      );
+    }
+
+    return new URL(configuredAppUrl).origin;
   }
 
-  return new URL(configuredAppUrl).origin;
+  if (URL.canParse(requestOrigin)) {
+    return new URL(requestOrigin).origin;
+  }
+
+  if (hasValidConfiguredOrigin) {
+    return new URL(configuredAppUrl).origin;
+  }
+
+  return "http://localhost:3000";
 }

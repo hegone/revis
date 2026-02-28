@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { middleware } from "../middleware";
+import { proxy } from "../proxy";
 import { createServerClient } from "@supabase/ssr";
 
 vi.mock("@supabase/ssr", () => ({
   createServerClient: vi.fn(),
 }));
 
-describe("middleware", () => {
+describe("proxy", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.unstubAllEnvs();
@@ -27,7 +27,7 @@ describe("middleware", () => {
       },
     } as never);
 
-    const response = await middleware(new NextRequest("http://localhost:3000/dashboard"));
+    const response = await proxy(new NextRequest("http://localhost:3000/dashboard"));
     const redirectLocation = response.headers.get("location");
 
     expect(response.status).toBe(307);
@@ -60,14 +60,14 @@ describe("middleware", () => {
       },
     } as never);
 
-    const response = await middleware(new NextRequest("http://localhost:3000/dashboard"));
+    const response = await proxy(new NextRequest("http://localhost:3000/dashboard"));
 
     expect(response.status).toBe(200);
     expect(response.headers.get("x-middleware-next")).toBe("1");
   });
 
   it("passes through routes that are not protected", async () => {
-    const response = await middleware(new NextRequest("http://localhost:3000/pricing"));
+    const response = await proxy(new NextRequest("http://localhost:3000/pricing"));
 
     expect(response.status).toBe(200);
     expect(response.headers.get("x-middleware-next")).toBe("1");

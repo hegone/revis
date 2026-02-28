@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAuthUserOrNull } from "@/core/auth/auth-session";
-import { SocialLoginButtons } from "@/features/auth/ui/components/social-login-buttons";
-import { LoginErrorAlert } from "@/features/auth/ui/components/login-error-alert";
+import { AuthBackground } from "@/features/auth/ui/components/auth-background";
+import { AuthCard } from "@/features/auth/ui/components/auth-card";
 
 export const metadata: Metadata = {
   title: "로그인 — Revis",
@@ -22,31 +21,19 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   }
 
   const { next, error } = await searchParams;
-  const redirectPath = next ?? "/dashboard";
+  const redirectPath =
+    next && next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard";
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-6">
-      <div className="w-full max-w-[400px] rounded-lg border border-border bg-surface p-8 shadow-md">
-        <div className="mb-8 text-center">
-          <h1 className="font-display text-3xl tracking-tight text-foreground">Revis</h1>
-          <p className="mt-2 text-sm text-ink-light">작가의 서재에 오신 것을 환영합니다</p>
-        </div>
+    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-5 py-10">
+      <AuthBackground />
+      <AuthCard redirectPath={redirectPath} errorCode={error} />
 
-        {error && <LoginErrorAlert errorCode={error} />}
-
-        <SocialLoginButtons redirectPath={redirectPath} />
-
-        <p className="mt-6 text-center text-xs leading-relaxed text-ink-muted">
-          로그인 시{" "}
-          <Link href="/terms" className="underline hover:text-foreground">이용약관</Link>{" "}
-          및{" "}
-          <Link href="/privacy" className="underline hover:text-foreground">개인정보처리방침</Link>
-          에 동의합니다.
-        </p>
-
-        <p className="mt-4 text-center text-xs text-ink-muted">
-          <Link href="/" className="transition-colors hover:text-foreground">← 홈으로 돌아가기</Link>
-        </p>
+      <div className="absolute bottom-5 left-0 right-0 z-10 text-center text-[11px] text-ink-muted">
+        &copy; 2026 Revis &middot;{" "}
+        <span className="font-mono text-[10px] tracking-[1px]">
+          Revision + Vision
+        </span>
       </div>
     </div>
   );

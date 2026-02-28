@@ -21,7 +21,7 @@ describe("createServerSupabaseClient", () => {
 
   it("applies secure cookie defaults and bridges cookie store operations", async () => {
     const cookieStore = {
-      get: vi.fn().mockReturnValue({ value: "existing-token" }),
+      getAll: vi.fn().mockReturnValue([{ name: "sb:token", value: "existing-token" }]),
       set: vi.fn(),
     };
 
@@ -46,26 +46,34 @@ describe("createServerSupabaseClient", () => {
 
     const options = vi.mocked(createServerClient).mock.calls[0]?.[2];
     const cookieAdapter = options?.cookies as unknown as {
-      get: (name: string) => string | undefined;
-      set: (name: string, value: string, options?: Record<string, unknown>) => void;
-      remove: (name: string, options?: Record<string, unknown>) => void;
+      getAll: () => Array<{ name: string; value: string }>;
+      setAll: (
+        cookiesToSet: Array<{
+          name: string;
+          value: string;
+          options?: Record<string, unknown>;
+        }>,
+      ) => void;
     };
 
-    expect(cookieAdapter.get("sb:token")).toBe("existing-token");
+    expect(cookieAdapter.getAll()).toEqual([
+      {
+        name: "sb:token",
+        value: "existing-token",
+      },
+    ]);
 
-    cookieAdapter.set("sb:token", "new-token", { path: "/" });
+    cookieAdapter.setAll([
+      {
+        name: "sb:token",
+        value: "new-token",
+        options: { path: "/" },
+      },
+    ]);
     expect(cookieStore.set).toHaveBeenCalledWith({
       name: "sb:token",
       value: "new-token",
       path: "/",
-    });
-
-    cookieAdapter.remove("sb:token", { path: "/" });
-    expect(cookieStore.set).toHaveBeenCalledWith({
-      name: "sb:token",
-      value: "",
-      path: "/",
-      maxAge: 0,
     });
   });
 });

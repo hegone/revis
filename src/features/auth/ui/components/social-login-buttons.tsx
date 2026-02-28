@@ -1,10 +1,14 @@
 "use client";
 
-import { createBrowserSupabaseClient } from "@/core/db/supabase/client";
+import { useState } from "react";
 import { Button } from "@/core/ui/button";
+import { socialLoginAction } from "@/features/auth/actions";
+import { LoginErrorAlert } from "@/features/auth/ui/components/login-error-alert";
+import type { SocialProvider } from "@/features/auth/types";
 
 interface SocialLoginButtonsProps {
   redirectPath: string;
+  variant?: "login" | "signup";
 }
 
 function GoogleIcon() {
@@ -45,36 +49,56 @@ function KakaoIcon() {
  * Social login buttons for Google and Kakao OAuth.
  * Triggers Supabase signInWithOAuth which redirects the browser to the provider.
  */
-export function SocialLoginButtons({ redirectPath }: SocialLoginButtonsProps) {
-  const handleSocialLogin = async (provider: "google" | "kakao") => {
-    const supabase = createBrowserSupabaseClient();
-    await supabase.auth.signInWithOAuth({
-      provider,
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(redirectPath)}`,
-      },
-    });
+export function SocialLoginButtons({
+  redirectPath,
+  variant = "login",
+}: SocialLoginButtonsProps) {
+  const [isPending, setIsPending] = useState(false);
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+
+  const handleSocialLogin = async (provider: SocialProvider) => {
+    setErrorCode(null);
+    setIsPending(true);
+
+    const actionResult = await socialLoginAction(provider, redirectPath);
+
+    if (!actionResult.success) {
+      setErrorCode(actionResult.error.code);
+      setIsPending(false);
+      return;
+    }
+
+    window.location.assign(actionResult.data.url);
   };
 
-  return (
-    <div className="flex flex-col gap-3">
-      <Button
-        variant="outline"
-        className="h-11 w-full gap-3 text-sm font-medium"
-        onClick={() => handleSocialLogin("google")}
-      >
-        <GoogleIcon />
-        Google로 계속하기
-      </Button>
+  const googleLabel = variant === "signup" ? "Google로 시작" : "Google";
+  const kakaoLabel = variant === "signup" ? "Kakao로 시작" : "Kakao";
 
-      <Button
-        variant="outline"
-        className="h-11 w-full gap-3 bg-[#FEE500] text-[#191919] border-[#FEE500] text-sm font-medium hover:bg-[#FDD835] hover:border-[#FDD835]"
-        onClick={() => handleSocialLogin("kakao")}
-      >
-        <KakaoIcon />
-        카카오로 계속하기
-      </Button>
+  return (
+    <div>
+      {errorCode && <LoginErrorAlert errorCode={errorCode} />}
+
+      <div className="flex flex-row gap-2">
+        <Button
+          variant="outline"
+          className="h-11 flex-1 gap-2 rounded-xl bg-bg-alt border-transparent text-sm font-medium hover:bg-border disabled:cursor-not-allowed disabled:opacity-60"
+          onClick={() => handleSocialLogin("google")}
+          disabled={isPending}
+        >
+          <GoogleIcon />
+          {googleLabel}
+        </Button>
+
+        <Button
+          variant="outline"
+          className="h-11 flex-1 gap-2 rounded-xl bg-[#FEE500] text-[#3C1E1E] border-transparent text-sm font-medium hover:bg-[#FDD835] hover:border-transparent disabled:cursor-not-allowed disabled:opacity-60"
+          onClick={() => handleSocialLogin("kakao")}
+          disabled={isPending}
+        >
+          <KakaoIcon />
+          {kakaoLabel}
+        </Button>
+      </div>
     </div>
   );
 }

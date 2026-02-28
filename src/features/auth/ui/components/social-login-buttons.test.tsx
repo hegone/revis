@@ -1,68 +1,76 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SocialLoginButtons } from "./social-login-buttons";
+import { socialLoginAction } from "@/features/auth/actions";
 
-const mockSignInWithOAuth = vi.fn().mockResolvedValue({ data: {}, error: null });
-
-vi.mock("@/core/db/supabase/client", () => ({
-  createBrowserSupabaseClient: () => ({
-    auth: {
-      signInWithOAuth: mockSignInWithOAuth,
-    },
-  }),
+vi.mock("@/features/auth/actions", () => ({
+  socialLoginAction: vi.fn(),
 }));
 
 describe("SocialLoginButtons", () => {
   beforeEach(() => {
-    mockSignInWithOAuth.mockClear();
+    vi.clearAllMocks();
+    vi.mocked(socialLoginAction).mockResolvedValue({
+      success: true,
+      data: { url: "https://provider.example.com/oauth/start" },
+    });
   });
 
   it("renders Google and Kakao login buttons", () => {
     render(<SocialLoginButtons redirectPath="/dashboard" />);
     expect(screen.getByRole("button", { name: /google/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /카카오/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /kakao/i })).toBeInTheDocument();
   });
 
-  it("calls signInWithOAuth with google provider on click", async () => {
+  it("shows short labels in login variant", () => {
+    render(<SocialLoginButtons redirectPath="/dashboard" variant="login" />);
+    expect(screen.getByRole("button", { name: /google/i })).toHaveTextContent("Google");
+    expect(screen.getByRole("button", { name: /kakao/i })).toHaveTextContent("Kakao");
+  });
+
+  it("shows signup labels in signup variant", () => {
+    render(<SocialLoginButtons redirectPath="/dashboard" variant="signup" />);
+    expect(screen.getByRole("button", { name: /google/i })).toHaveTextContent("Google로 시작");
+    expect(screen.getByRole("button", { name: /kakao/i })).toHaveTextContent("Kakao로 시작");
+  });
+
+  it("starts google social login via server action on click", async () => {
     const user = userEvent.setup();
     render(<SocialLoginButtons redirectPath="/dashboard" />);
     await user.click(screen.getByRole("button", { name: /google/i }));
-    expect(mockSignInWithOAuth).toHaveBeenCalledWith(
-      expect.objectContaining({
-        provider: "google",
-        options: expect.objectContaining({
-          redirectTo: expect.stringContaining("/auth/callback"),
-        }),
-      }),
-    );
+    expect(socialLoginAction).toHaveBeenCalledWith("google", "/dashboard");
   });
 
-  it("calls signInWithOAuth with kakao provider on click", async () => {
+  it("starts kakao social login via server action on click", async () => {
     const user = userEvent.setup();
     render(<SocialLoginButtons redirectPath="/dashboard" />);
-    await user.click(screen.getByRole("button", { name: /카카오/i }));
-    expect(mockSignInWithOAuth).toHaveBeenCalledWith(
-      expect.objectContaining({
-        provider: "kakao",
-        options: expect.objectContaining({
-          redirectTo: expect.stringContaining("/auth/callback"),
-        }),
-      }),
-    );
+    await user.click(screen.getByRole("button", { name: /kakao/i }));
+    expect(socialLoginAction).toHaveBeenCalledWith("kakao", "/dashboard");
   });
 
-  it("encodes the redirectPath in the callback URL", async () => {
+  it("passes redirectPath to server action unchanged", async () => {
     const user = userEvent.setup();
     render(<SocialLoginButtons redirectPath="/works/123/editor" />);
     await user.click(screen.getByRole("button", { name: /google/i }));
-    expect(mockSignInWithOAuth).toHaveBeenCalledWith(
-      expect.objectContaining({
-        options: expect.objectContaining({
-          redirectTo: expect.stringContaining(
-            encodeURIComponent("/works/123/editor"),
-          ),
-        }),
-      }),
+    expect(socialLoginAction).toHaveBeenCalledWith(
+      "google",
+      "/works/123/editor",
     );
+  });
+
+  it("shows mapped error when social login action fails", async () => {
+    vi.mocked(socialLoginAction).mockResolvedValue({
+      success: false,
+      error: {
+        code: "OAUTH_START_FAILED",
+        message: "소셜 로그인 시작에 실패했습니다. 다시 시도해주세요.",
+      },
+    });
+    const user = userEvent.setup();
+    render(<SocialLoginButtons redirectPath="/dashboard" />);
+    await user.click(screen.getByRole("button", { name: /google/i }));
+    expect(
+      screen.getByText("소셜 로그인 시작에 실패했습니다. 다시 시도해주세요."),
+    ).toBeInTheDocument();
   });
 });
