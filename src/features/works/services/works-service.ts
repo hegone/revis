@@ -52,6 +52,13 @@ function mapRepositoryErrorToApiError(error: RepositoryError): ApiError {
     };
   }
 
+  if (error.code === "WORK_ARCHIVED") {
+    return {
+      code: "NOT_FOUND",
+      message: "작품을 찾을 수 없습니다.",
+    };
+  }
+
   if (error.dbCode === "23505") {
     return {
       code: "EPISODE_NUMBER_CONFLICT",
@@ -558,6 +565,13 @@ export async function deleteEpisodeForWorkForUser(
       data: { deleted: true },
     };
   } catch (error: unknown) {
+    if (error instanceof RepositoryError) {
+      return {
+        success: false,
+        error: mapRepositoryErrorToApiError(error),
+      };
+    }
+
     logger.error(
       "works_service.delete_episode.failed",
       { userId: context.user.id, workId: input.workId, episodeId: input.episodeId },
@@ -720,6 +734,13 @@ export async function updateEpisodeStatusForUser(
       data: { episode: updatedEpisode },
     };
   } catch (error: unknown) {
+    if (error instanceof RepositoryError) {
+      return {
+        success: false,
+        error: mapRepositoryErrorToApiError(error),
+      };
+    }
+
     logger.error(
       "works_service.update_episode_status.failed",
       { userId: context.user.id, workId: input.workId, episodeId: input.episodeId },

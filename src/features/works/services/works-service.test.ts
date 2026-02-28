@@ -196,6 +196,61 @@ describe("works-service", () => {
     });
   });
 
+  it("returns NOT_FOUND when status update fails because work was archived concurrently", async () => {
+    vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
+      id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+      userId: authenticatedUser.id,
+      title: "작품",
+      genre: "판타지",
+      platform: "kakaopage",
+      status: "active",
+      settings: {},
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
+    vi.mocked(episodesRepository.getEpisodeByIdForWork).mockResolvedValue({
+      id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+      workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+      episodeNumber: 1,
+      episodeType: "main",
+      title: "1화",
+      contentJson: null,
+      contentText: null,
+      charCount: 0,
+      charCountWithSpaces: 0,
+      status: "reviewing",
+      writingTimeSeconds: 0,
+      version: 1,
+      lastSnapshotAt: null,
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
+    vi.mocked(episodesRepository.updateEpisodeStatusForWork).mockRejectedValue(
+      new RepositoryError(
+        "WORK_ARCHIVED",
+        "보관된 작품에는 회차를 변경할 수 없습니다.",
+        "P0001",
+      ),
+    );
+
+    const result = await updateEpisodeStatusForUser(
+      {
+        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+        episodeId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+        status: "ready",
+      },
+      { supabaseClient: {} as never, user: authenticatedUser },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "작품을 찾을 수 없습니다.",
+      },
+    });
+  });
+
   it("rejects reorder when payload does not include all episodes exactly once", async () => {
     vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
       id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",

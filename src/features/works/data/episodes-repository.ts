@@ -38,6 +38,21 @@ function createRepositoryError(
   message: string,
   postgrestError: PostgrestError | null,
 ): RepositoryError {
+  if (
+    postgrestError?.code === "P0001" &&
+    postgrestError.message.includes("work_archived")
+  ) {
+    return new RepositoryError(
+      "WORK_ARCHIVED",
+      "보관된 작품에는 회차를 변경할 수 없습니다.",
+      postgrestError.code,
+      {
+        hint: postgrestError.hint ?? undefined,
+        details: postgrestError.details ?? undefined,
+      },
+    );
+  }
+
   return new RepositoryError(code, message, postgrestError?.code, {
     hint: postgrestError?.hint ?? undefined,
     details: postgrestError?.details ?? undefined,
