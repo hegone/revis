@@ -17,6 +17,23 @@ export const workPlatformSchema = z.enum([
 ]);
 
 /**
+ * Validates a comma-separated string where each token must be a known platform.
+ * Empty string is allowed (used to clear the platform field).
+ */
+const commaSeparatedPlatformsSchema = z
+  .string()
+  .trim()
+  .refine(
+    (val) => {
+      if (val === "") return true;
+      return val
+        .split(",")
+        .every((token) => workPlatformSchema.safeParse(token.trim()).success);
+    },
+    { message: "유효하지 않은 플랫폼이 포함되어 있습니다." },
+  );
+
+/**
  * Represents the allowed work lifecycle states.
  */
 export const workStatusSchema = z.enum([
@@ -55,7 +72,7 @@ export const createWorkInputSchema = z.object({
     .trim()
     .min(1, "장르를 하나 이상 선택해주세요.")
     .max(200, "장르 정보가 너무 깁니다."),
-  platform: z.string().trim().optional(),
+  platform: commaSeparatedPlatformsSchema.optional(),
 });
 
 /**
@@ -76,7 +93,7 @@ export const updateWorkInputSchema = z
       .min(1, "장르를 하나 이상 선택해주세요.")
       .max(200, "장르 정보가 너무 깁니다.")
       .optional(),
-    platform: z.string().trim().optional(),
+    platform: commaSeparatedPlatformsSchema.optional(),
     status: workStatusSchema.optional(),
   })
   .refine(

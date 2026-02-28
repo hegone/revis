@@ -39,7 +39,11 @@ export default async function WorkDetailPage({
     notFound();
   }
 
-  const episodes = episodesResult.success ? episodesResult.data.episodes : [];
+  if (!episodesResult.success) {
+    throw new Error("회차 목록을 불러오지 못했습니다.");
+  }
+
+  const episodes = episodesResult.data.episodes;
 
   return (
     <EpisodesPageContent work={workResult.data.work} initialEpisodes={episodes} />
