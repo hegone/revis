@@ -264,17 +264,22 @@ export function EditorPageContent({
     addToast("텍스트 파일을 다운로드했습니다.");
   }, [episode.episodeNumber, episodeTitle, addToast]);
 
-  // Apply 125% zoom at the document level so viewport units adjust naturally
+  // Apply 125% zoom at the document level; compensate height/width so
+  // the zoomed content fills the viewport exactly without overflow.
   useEffect(() => {
-    const root = document.documentElement;
-    root.style.zoom = "1.25";
+    document.documentElement.style.zoom = "1.25";
+    document.body.style.overflow = "hidden";
     return () => {
-      root.style.zoom = "";
+      document.documentElement.style.zoom = "";
+      document.body.style.overflow = "";
     };
   }, []);
 
   return (
-    <div className="flex h-screen flex-col bg-bg font-sans text-ink">
+    <div
+      className="flex flex-col bg-bg font-sans text-ink"
+      style={{ height: "calc(100vh / 1.25)", width: "calc(100vw / 1.25)" }}
+    >
       {/* Title bar */}
       <EditorTitleBar
         episodeNumber={episode.episodeNumber}
