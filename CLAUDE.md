@@ -62,6 +62,15 @@ If multiple apply, default to: `$security-best-practices` → `$next-best-practi
 
 ---
 
+## Context7 MCP (Required for Next.js 16 + Node.js 22)
+
+For any Next.js 16 or Node.js 22 specific behavior (App Router/RSC boundaries, Route Handlers, Server Actions, caching, runtime APIs), use **Context7 MCP** to fetch the authoritative docs for the exact versions pinned in this repo.
+
+- Prefer versioned official docs over memory or generic blog posts.
+- If docs and existing repo patterns disagree, follow the repo and leave a short note explaining the discrepancy.
+
+---
+
 ## Project Structure
 
 ```
