@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { JetBrains_Mono, Libre_Bodoni, Noto_Sans_KR, Noto_Serif_KR } from "next/font/google";
 import "./globals.css";
 
@@ -39,6 +41,8 @@ export default function RootLayout({
     <html lang="ko" suppressHydrationWarning>
       <body suppressHydrationWarning className={`${notoSansKr.variable} ${notoSerifKr.variable} ${libreBodoni.variable} ${jetBrainsMono.variable} antialiased`}>
         {children}
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );
