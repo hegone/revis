@@ -69,7 +69,7 @@ REV-3의 수락 기준 중 **백엔드 범위**(작품/회차 CRUD Server Action
 - [x] `platform`은 enum(`kakaopage` \| `munpia` \| `novelpia` \| `series` \| `ridi`), `genre`는 string(프리셋은 UI)
 - [x] 작품 삭제는 `status=archived`로 처리(soft delete)
 - [x] 회차 순서 변경은 `reorderEpisodesAction`으로 서버에서 원자적으로 처리(가능하면 단일 RPC)
-- [x] 회차 상태 전이는 정방향만 허용(draft → reviewing → proofread → ready → published)
+- [x] 회차 상태 전이는 양방향(스킵 허용)으로 둔다 (`draft`/`reviewing`/`proofread`/`ready`/`published`)
 - [x] `episode_number = 0`은 허용하고 프롤로그는 `episode_type` 필드로 식별
 - [x] reorder는 사용자가 준 순서를 존중하되 번호는 연속으로 재부여
 

@@ -71,6 +71,20 @@ export interface EpisodesRepository {
     supabaseClient: ServerSupabaseClient,
     input: { workId: string; episodeId: string },
   ) => Promise<Episode | null>;
+  autosaveEpisodeForWork: (
+    supabaseClient: ServerSupabaseClient,
+    input: {
+      workId: string;
+      episodeId: string;
+      contentJson: unknown;
+      contentText: string;
+      charCount: number;
+      charCountWithSpaces: number;
+      writingTimeSeconds: number;
+      version: number;
+      expectedCurrentVersion: number;
+    },
+  ) => Promise<Episode | null>;
   createEpisodeForWork: (
     supabaseClient: ServerSupabaseClient,
     input: CreateEpisodeInput,
@@ -96,6 +110,19 @@ export interface EpisodesRepository {
     supabaseClient: ServerSupabaseClient,
     input: { workId: string; episodeIds: string[] },
   ) => Promise<Episode[]>;
+  restoreEpisodeFromVersionForWork: (
+    supabaseClient: ServerSupabaseClient,
+    input: {
+      workId: string;
+      episodeId: string;
+      contentJson: unknown;
+      contentText: string;
+      charCount: number;
+      charCountWithSpaces: number;
+      version: number;
+      expectedCurrentVersion: number;
+    },
+  ) => Promise<Episode | null>;
 }
 
 /**
@@ -153,6 +180,59 @@ export const episodesRepository: EpisodesRepository = {
       throw new RepositoryError(
         "EPISODE_PARSE_FAILED",
         "회차 응답 파싱에 실패했습니다.",
+      );
+    }
+
+    return mapEpisodeRecord(parsed.data);
+  },
+
+  async autosaveEpisodeForWork(
+    supabaseClient,
+    {
+      workId,
+      episodeId,
+      contentJson,
+      contentText,
+      charCount,
+      charCountWithSpaces,
+      writingTimeSeconds,
+      version,
+      expectedCurrentVersion,
+    },
+  ) {
+    const { data, error } = await supabaseClient
+      .from("episodes")
+      .update({
+        content_json: contentJson,
+        content_text: contentText,
+        char_count: charCount,
+        char_count_with_spaces: charCountWithSpaces,
+        writing_time_seconds: writingTimeSeconds,
+        version,
+      })
+      .eq("id", episodeId)
+      .eq("work_id", workId)
+      .eq("version", expectedCurrentVersion)
+      .select("*")
+      .maybeSingle();
+
+    if (error) {
+      throw createRepositoryError(
+        "EPISODE_AUTOSAVE_FAILED",
+        "회차 자동 저장에 실패했습니다.",
+        error,
+      );
+    }
+
+    if (!data) {
+      return null;
+    }
+
+    const parsed = episodeRecordSchema.safeParse(data);
+    if (!parsed.success) {
+      throw new RepositoryError(
+        "EPISODE_AUTOSAVE_PARSE_FAILED",
+        "자동 저장 회차 응답 파싱에 실패했습니다.",
       );
     }
 
@@ -320,5 +400,56 @@ export const episodesRepository: EpisodesRepository = {
     }
 
     return parsed.data.map(mapEpisodeRecord);
+  },
+
+  async restoreEpisodeFromVersionForWork(
+    supabaseClient,
+    {
+      workId,
+      episodeId,
+      contentJson,
+      contentText,
+      charCount,
+      charCountWithSpaces,
+      version,
+      expectedCurrentVersion,
+    },
+  ) {
+    const { data, error } = await supabaseClient
+      .from("episodes")
+      .update({
+        content_json: contentJson,
+        content_text: contentText,
+        char_count: charCount,
+        char_count_with_spaces: charCountWithSpaces,
+        version,
+      })
+      .eq("id", episodeId)
+      .eq("work_id", workId)
+      .eq("version", expectedCurrentVersion)
+      .select("*")
+      .maybeSingle();
+
+    if (error) {
+      throw createRepositoryError(
+        "EPISODE_ROLLBACK_FAILED",
+        "회차 롤백에 실패했습니다.",
+        error,
+      );
+    }
+
+    if (!data) {
+      return null;
+    }
+
+    const parsed = episodeRecordSchema.safeParse(data);
+    if (!parsed.success) {
+      throw new RepositoryError(
+        "EPISODE_ROLLBACK_PARSE_FAILED",
+        "롤백 회차 응답 파싱에 실패했습니다.",
+      );
+    }
+
+    return mapEpisodeRecord(parsed.data);
   },
 };

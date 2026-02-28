@@ -7,21 +7,15 @@ import type {
 import type { ActionResult, ApiError } from "@/core/types/api-error";
 import type { CreateWorkInput, UpdateWorkInput, Work } from "@/core/types/work";
 import { logger } from "@/core/utils/logger";
+import { computeEditorCharCounts } from "@/core/utils/text-metrics";
 import { episodesRepository as defaultEpisodesRepository } from "@/features/works/data/episodes-repository";
+import { episodeVersionsRepository as defaultEpisodeVersionsRepository } from "@/features/works/data/episode-versions-repository";
 import { RepositoryError } from "@/features/works/data/repository-error";
 import { worksRepository as defaultWorksRepository } from "@/features/works/data/works-repository";
 
 type ServerSupabaseClient = Awaited<
   ReturnType<typeof import("@/core/db/supabase/server").createServerSupabaseClient>
 >;
-
-const EPISODE_STATUS_FLOW: EpisodeStatus[] = [
-  "draft",
-  "reviewing",
-  "proofread",
-  "ready",
-  "published",
-];
 
 /**
  * Represents dependencies required by works service functions.
@@ -31,6 +25,7 @@ export interface WorksServiceContext {
   user: AuthenticatedUser;
   worksRepository?: typeof defaultWorksRepository;
   episodesRepository?: typeof defaultEpisodesRepository;
+  episodeVersionsRepository?: typeof defaultEpisodeVersionsRepository;
 }
 
 function createUnexpectedError(): ApiError {
@@ -666,13 +661,15 @@ export async function reorderEpisodesForWorkForUser(
 }
 
 /**
- * Updates an episode status with forward-only transition validation.
+ * Updates an episode status with optimistic concurrency validation.
  */
 export async function updateEpisodeStatusForUser(
   input: { workId: string; episodeId: string; status: EpisodeStatus },
   context: WorksServiceContext,
 ): Promise<ActionResult<{ episode: Awaited<ReturnType<typeof defaultEpisodesRepository.updateEpisodeStatusForWork>> }>> {
   const episodesRepository = context.episodesRepository ?? defaultEpisodesRepository;
+  const episodeVersionsRepository =
+    context.episodeVersionsRepository ?? defaultEpisodeVersionsRepository;
 
   try {
     const workResult = await loadActiveWorkForUser({ workId: input.workId }, context);
@@ -698,16 +695,10 @@ export async function updateEpisodeStatusForUser(
       };
     }
 
-    const currentStatusIndex = EPISODE_STATUS_FLOW.indexOf(episode.status);
-    const nextStatusIndex = EPISODE_STATUS_FLOW.indexOf(input.status);
-    if (nextStatusIndex < currentStatusIndex) {
+    if (episode.status === input.status) {
       return {
-        success: false,
-        error: {
-          code: "INVALID_STATUS_TRANSITION",
-          message:
-            "회차 상태는 draft → reviewing → proofread → ready → published 순서로만 변경할 수 있습니다.",
-        },
+        success: true,
+        data: { episode },
       };
     }
 
@@ -727,6 +718,29 @@ export async function updateEpisodeStatusForUser(
           message: "회차 상태가 다른 요청에서 먼저 변경되었습니다. 새로고침 후 다시 시도해주세요.",
         },
       };
+    }
+
+    if (updatedEpisode.contentJson && updatedEpisode.contentText !== null) {
+      try {
+        const { charCount } = computeEditorCharCounts(updatedEpisode.contentText);
+        await episodeVersionsRepository.createSnapshotForEpisode(context.supabaseClient, {
+          episodeId: updatedEpisode.id,
+          contentJson: updatedEpisode.contentJson,
+          contentText: updatedEpisode.contentText,
+          charCount,
+          trigger: "status_change",
+        });
+      } catch (error: unknown) {
+        logger.error(
+          "works_service.update_episode_status.snapshot_failed",
+          {
+            userId: context.user.id,
+            workId: input.workId,
+            episodeId: input.episodeId,
+          },
+          error,
+        );
+      }
     }
 
     return {
