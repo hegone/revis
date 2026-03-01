@@ -11,33 +11,12 @@ describe("useWritingTimer", () => {
     vi.useRealTimers();
   });
 
-  it("increments elapsed seconds while running", () => {
+  it("does not expose elapsedSeconds state", () => {
     const { result } = renderHook(() =>
       useWritingTimer({ initialSeconds: 0, autoStart: true }),
     );
 
-    expect(result.current.elapsedSeconds).toBe(0);
-    expect(result.current.isRunning).toBe(true);
-
-    act(() => {
-      vi.advanceTimersByTime(3_000);
-    });
-
-    expect(result.current.elapsedSeconds).toBe(3);
-  });
-
-  it("starts from initialSeconds", () => {
-    const { result } = renderHook(() =>
-      useWritingTimer({ initialSeconds: 120, autoStart: true }),
-    );
-
-    expect(result.current.elapsedSeconds).toBe(120);
-
-    act(() => {
-      vi.advanceTimersByTime(5_000);
-    });
-
-    expect(result.current.elapsedSeconds).toBe(125);
+    expect("elapsedSeconds" in result.current).toBe(false);
   });
 
   it("does not auto-start when autoStart is false", () => {
@@ -51,7 +30,7 @@ describe("useWritingTimer", () => {
       vi.advanceTimersByTime(5_000);
     });
 
-    expect(result.current.elapsedSeconds).toBe(0);
+    expect(result.current.consumeDelta()).toBe(0);
   });
 
   it("toggle() pauses and resumes the timer", () => {
@@ -62,7 +41,7 @@ describe("useWritingTimer", () => {
     act(() => {
       vi.advanceTimersByTime(2_000);
     });
-    expect(result.current.elapsedSeconds).toBe(2);
+    expect(result.current.consumeDelta()).toBe(2);
 
     // Pause
     act(() => {
@@ -73,8 +52,7 @@ describe("useWritingTimer", () => {
     act(() => {
       vi.advanceTimersByTime(3_000);
     });
-    // Should not have advanced while paused
-    expect(result.current.elapsedSeconds).toBe(2);
+    expect(result.current.consumeDelta()).toBe(0);
 
     // Resume
     act(() => {
@@ -85,7 +63,7 @@ describe("useWritingTimer", () => {
     act(() => {
       vi.advanceTimersByTime(2_000);
     });
-    expect(result.current.elapsedSeconds).toBe(4);
+    expect(result.current.consumeDelta()).toBe(2);
   });
 
   it("consumeDelta() returns accumulated seconds and resets", () => {
@@ -127,7 +105,7 @@ describe("useWritingTimer", () => {
     act(() => {
       vi.advanceTimersByTime(2_000);
     });
-    expect(result.current.elapsedSeconds).toBe(2);
+    expect(result.current.consumeDelta()).toBe(2);
 
     // Simulate page hidden
     act(() => {
@@ -144,8 +122,7 @@ describe("useWritingTimer", () => {
     act(() => {
       vi.advanceTimersByTime(5_000);
     });
-    // Should not increment while hidden
-    expect(result.current.elapsedSeconds).toBe(2);
+    expect(result.current.consumeDelta()).toBe(0);
   });
 
   it("resumes on document visible if it was running before hide", () => {
@@ -182,7 +159,7 @@ describe("useWritingTimer", () => {
     act(() => {
       vi.advanceTimersByTime(3_000);
     });
-    expect(result.current.elapsedSeconds).toBe(5);
+    expect(result.current.consumeDelta()).toBe(5);
   });
 
   it("does not resume on visible if timer was manually paused before hide", () => {

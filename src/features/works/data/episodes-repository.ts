@@ -3,10 +3,11 @@ import { z } from "zod";
 import type {
   CreateEpisodeInput,
   Episode,
+  EpisodeSummary,
   EpisodeStatus,
   UpdateEpisodeInput,
 } from "@/core/types/episode";
-import { episodeRecordSchema } from "@/core/types/episode";
+import { episodeRecordSchema, episodeSummaryRecordSchema } from "@/core/types/episode";
 import { RepositoryError } from "@/features/works/data/repository-error";
 
 type ServerSupabaseClient = Awaited<
@@ -22,6 +23,26 @@ function mapEpisodeRecord(record: z.infer<typeof episodeRecordSchema>): Episode 
     title: record.title,
     contentJson: record.content_json,
     contentText: record.content_text,
+    charCount: record.char_count,
+    charCountWithSpaces: record.char_count_with_spaces,
+    status: record.status,
+    writingTimeSeconds: record.writing_time_seconds,
+    version: record.version,
+    lastSnapshotAt: record.last_snapshot_at,
+    createdAt: record.created_at,
+    updatedAt: record.updated_at,
+  };
+}
+
+function mapEpisodeSummaryRecord(
+  record: z.infer<typeof episodeSummaryRecordSchema>,
+): EpisodeSummary {
+  return {
+    id: record.id,
+    workId: record.work_id,
+    episodeNumber: record.episode_number,
+    episodeType: record.episode_type,
+    title: record.title,
     charCount: record.char_count,
     charCountWithSpaces: record.char_count_with_spaces,
     status: record.status,
@@ -77,6 +98,10 @@ export interface EpisodesRepository {
     supabaseClient: ServerSupabaseClient,
     input: { workId: string },
   ) => Promise<Episode[]>;
+  listEpisodeSummariesByWorkForUser: (
+    supabaseClient: ServerSupabaseClient,
+    input: { workId: string },
+  ) => Promise<EpisodeSummary[]>;
   getEpisodeByIdForWork: (
     supabaseClient: ServerSupabaseClient,
     input: { workId: string; episodeId: string },
@@ -203,6 +228,34 @@ export const episodesRepository: EpisodesRepository = {
     }
 
     return parsed.data.map(mapEpisodeRecord);
+  },
+
+  async listEpisodeSummariesByWorkForUser(supabaseClient, { workId }) {
+    const { data, error } = await supabaseClient
+      .from("episodes")
+      .select(
+        "id, work_id, episode_number, episode_type, title, char_count, char_count_with_spaces, status, writing_time_seconds, version, last_snapshot_at, created_at, updated_at",
+      )
+      .eq("work_id", workId)
+      .order("episode_number", { ascending: true });
+
+    if (error) {
+      throw createRepositoryError(
+        "EPISODES_LIST_QUERY_FAILED",
+        "회차 목록을 조회하지 못했습니다.",
+        error,
+      );
+    }
+
+    const parsed = episodeSummaryRecordSchema.array().safeParse(data ?? []);
+    if (!parsed.success) {
+      throw new RepositoryError(
+        "EPISODES_LIST_PARSE_FAILED",
+        "회차 목록 응답 파싱에 실패했습니다.",
+      );
+    }
+
+    return parsed.data.map(mapEpisodeSummaryRecord);
   },
 
   async getEpisodeByIdForWork(supabaseClient, { workId, episodeId }) {

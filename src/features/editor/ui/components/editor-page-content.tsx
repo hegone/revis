@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type { Editor } from "@tiptap/react";
 import type { JSONContent } from "@tiptap/react";
-import type { Episode, EpisodeStatus } from "@/core/types/episode";
+import type { Episode, EpisodeStatus, EpisodeSummary } from "@/core/types/episode";
 import type { Work } from "@/core/types/work";
 import type { EditorDocumentSettings } from "@/features/editor/types";
 import {
@@ -34,13 +34,12 @@ import { ResizeHandle } from "./resize-handle";
 import { useEditorApi } from "../hooks/use-editor-api";
 import { useAutosave } from "../hooks/use-autosave";
 import { useWritingTimer } from "../hooks/use-writing-timer";
-import { usePomodoro } from "../hooks/use-pomodoro";
 import { useLocalBackup } from "../hooks/use-local-backup";
 
 interface EditorPageContentProps {
   work: Work;
   episode: Episode;
-  episodes: Episode[];
+  episodes: EpisodeSummary[];
 }
 
 function updateCharCounts(editor: Editor) {
@@ -193,61 +192,6 @@ export function EditorPageContent({
   const writingTimer = useWritingTimer({
     initialSeconds: episode.writingTimeSeconds,
   });
-
-  // Pomodoro timer
-  const pomodoro = usePomodoro();
-
-  // Phase transition notification tooltip
-  const [phaseNotification, setPhaseNotification] = useState<{
-    phase: typeof pomodoro.phase;
-    minutes: number;
-  } | null>(null);
-
-  const prevPhaseRef = useRef(pomodoro.phase);
-  const prevRunningRef = useRef(pomodoro.isRunning);
-  // Tracks whether a notification was already shown for the current phase
-  const notifiedPhaseRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    const phaseChanged = prevPhaseRef.current !== pomodoro.phase;
-    const justStarted = pomodoro.isRunning && !prevRunningRef.current;
-
-    const minutesMap = {
-      work: pomodoro.settings.workMinutes,
-      short_break: pomodoro.settings.shortBreakMinutes,
-      long_break: pomodoro.settings.longBreakMinutes,
-    } as const;
-
-    if (phaseChanged) {
-      // Phase auto-transition or skip → always notify
-      setPhaseNotification({
-        phase: pomodoro.phase,
-        minutes: minutesMap[pomodoro.phase],
-      });
-      notifiedPhaseRef.current = pomodoro.phase;
-      prevPhaseRef.current = pomodoro.phase;
-    } else if (justStarted && notifiedPhaseRef.current !== pomodoro.phase) {
-      // First start of a phase (e.g., initial play after page load)
-      setPhaseNotification({
-        phase: pomodoro.phase,
-        minutes: minutesMap[pomodoro.phase],
-      });
-      notifiedPhaseRef.current = pomodoro.phase;
-    }
-
-    prevRunningRef.current = pomodoro.isRunning;
-  }, [pomodoro.phase, pomodoro.isRunning, pomodoro.settings]);
-
-  // Auto-dismiss notification after 3 seconds
-  useEffect(() => {
-    if (!phaseNotification) return;
-    const timer = setTimeout(() => setPhaseNotification(null), 3000);
-    return () => clearTimeout(timer);
-  }, [phaseNotification]);
-
-  const handleDismissNotification = useCallback(() => {
-    setPhaseNotification(null);
-  }, []);
 
   // Refs for callbacks to avoid temporal dead zone and stale closure issues
   const clearBackupRef = useRef<() => void>(() => {});
@@ -646,7 +590,7 @@ export function EditorPageContent({
             if (!ep) return null;
             return { ...ep, episodeNumber: idx + 1 };
           })
-          .filter((ep): ep is Episode => ep !== null);
+          .filter((ep): ep is EpisodeSummary => ep !== null);
       });
 
       try {
@@ -852,16 +796,6 @@ export function EditorPageContent({
         targetChars={targetChars}
         focusMode={focusMode}
         onTargetChange={handleTargetChange}
-        pomodoroSeconds={pomodoro.remainingSeconds}
-        pomodoroPhase={pomodoro.phase}
-        pomodoroRunning={pomodoro.isRunning}
-        pomodoroSessions={pomodoro.completedSessions}
-        pomodoroSettings={pomodoro.settings}
-        onTogglePomodoro={pomodoro.toggle}
-        onSkipPomodoro={pomodoro.skip}
-        onPomodoroSettingsChange={pomodoro.updateSettings}
-        phaseNotification={phaseNotification}
-        onDismissNotification={handleDismissNotification}
       />
     </div>
   );

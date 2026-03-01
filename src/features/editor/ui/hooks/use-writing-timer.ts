@@ -8,7 +8,6 @@ interface UseWritingTimerOptions {
 }
 
 interface UseWritingTimerReturn {
-  elapsedSeconds: number;
   isRunning: boolean;
   toggle: () => void;
   consumeDelta: () => number;
@@ -25,8 +24,8 @@ export function useWritingTimer({
   initialSeconds,
   autoStart = true,
 }: UseWritingTimerOptions): UseWritingTimerReturn {
-  const [elapsedSeconds, setElapsedSeconds] = useState(initialSeconds);
   const [isRunning, setIsRunning] = useState(autoStart);
+  const elapsedRef = useRef(initialSeconds);
 
   // Tracks whether the timer was running before a visibility hide
   const wasRunningBeforeHide = useRef(false);
@@ -49,7 +48,7 @@ export function useWritingTimer({
     if (!isRunning) return;
 
     const intervalId = setInterval(() => {
-      setElapsedSeconds((prev) => prev + 1);
+      elapsedRef.current += 1;
       deltaRef.current += 1;
     }, 1_000);
 
@@ -76,5 +75,5 @@ export function useWritingTimer({
       document.removeEventListener("visibilitychange", onVisibilityChange);
   }, [isRunning]);
 
-  return { elapsedSeconds, isRunning, toggle, consumeDelta };
+  return { isRunning, toggle, consumeDelta };
 }

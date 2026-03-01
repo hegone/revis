@@ -18,7 +18,7 @@ import {
   sortableKeyboardCoordinates,
 } from "@dnd-kit/sortable";
 import { ArrowUpDown, Check, AlertTriangle, Plus } from "lucide-react";
-import type { Episode } from "@/core/types/episode";
+import type { EpisodeSummary } from "@/core/types/episode";
 import { useClickOutside } from "@/core/hooks/use-click-outside";
 import {
   sortEpisodesByKey,
@@ -49,7 +49,7 @@ const KOREAN_ANNOUNCEMENTS = {
 };
 
 interface EpisodeListProps {
-  episodes: Episode[];
+  episodes: EpisodeSummary[];
   onDelete: (episodeId: string) => void;
   onEpisodeClick: (episodeId: string) => void;
   onRenameEpisode: (episodeId: string, title: string) => void;

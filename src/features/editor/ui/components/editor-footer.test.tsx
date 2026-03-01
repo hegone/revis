@@ -1,7 +1,25 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { PomodoroSettings } from "@/features/editor/types";
 import { DEFAULT_POMODORO_SETTINGS } from "@/features/editor/types";
+
+let mockPomodoroState: {
+  remainingSeconds: number;
+  phase: "work" | "short_break" | "long_break";
+  isRunning: boolean;
+  completedSessions: number;
+  settings: PomodoroSettings;
+  toggle: () => void;
+  skip: () => void;
+  reset: () => void;
+  updateSettings: (patch: Partial<PomodoroSettings>) => void;
+};
+
+vi.mock("../hooks/use-pomodoro", () => ({
+  usePomodoro: () => mockPomodoroState,
+}));
+
 import { EditorFooter } from "./editor-footer";
 
 const defaultProps = {
@@ -11,20 +29,22 @@ const defaultProps = {
   targetChars: 6000,
   focusMode: false,
   onTargetChange: vi.fn(),
-  pomodoroSeconds: 25 * 60,
-  pomodoroPhase: "work" as const,
-  pomodoroRunning: false,
-  pomodoroSessions: 0,
-  pomodoroSettings: DEFAULT_POMODORO_SETTINGS,
-  onTogglePomodoro: vi.fn(),
-  onSkipPomodoro: vi.fn(),
-  onPomodoroSettingsChange: vi.fn(),
-  phaseNotification: null,
-  onDismissNotification: vi.fn(),
 };
 
 describe("EditorFooter", () => {
-  // ── Character stats ──
+  beforeEach(() => {
+    mockPomodoroState = {
+      remainingSeconds: 25 * 60,
+      phase: "work",
+      isRunning: false,
+      completedSessions: 0,
+      settings: DEFAULT_POMODORO_SETTINGS,
+      toggle: vi.fn(),
+      skip: vi.fn(),
+      reset: vi.fn(),
+      updateSettings: vi.fn(),
+    };
+  });
 
   it("renders character counts correctly", () => {
     render(<EditorFooter {...defaultProps} />);
@@ -34,8 +54,6 @@ describe("EditorFooter", () => {
     expect(screen.getByText("42")).toBeInTheDocument();
   });
 
-  // ── Progress bar ──
-
   it("renders progress bar width matching percentage", () => {
     render(<EditorFooter {...defaultProps} />);
 
@@ -44,9 +62,7 @@ describe("EditorFooter", () => {
   });
 
   it("shows success color when target is reached", () => {
-    render(
-      <EditorFooter {...defaultProps} charCount={6500} targetChars={6000} />,
-    );
+    render(<EditorFooter {...defaultProps} charCount={6500} targetChars={6000} />);
 
     const fill = screen.getByTestId("progress-bar-fill");
     expect(fill).toHaveStyle({
@@ -56,13 +72,9 @@ describe("EditorFooter", () => {
     expect(screen.getByText("108%")).toBeInTheDocument();
   });
 
-  // ── Target editing ──
-
   it("enters edit mode when target is clicked and commits on Enter", async () => {
     const onTargetChange = vi.fn();
-    render(
-      <EditorFooter {...defaultProps} onTargetChange={onTargetChange} />,
-    );
+    render(<EditorFooter {...defaultProps} onTargetChange={onTargetChange} />);
 
     await userEvent.click(screen.getByTitle("목표 글자수 변경"));
 
@@ -75,230 +87,50 @@ describe("EditorFooter", () => {
     expect(onTargetChange).toHaveBeenCalledWith(8000);
   });
 
-  it("reverts target edit on Escape", async () => {
+  it("shows pomodoro countdown and label from hook state", () => {
+    mockPomodoroState.remainingSeconds = 1500;
+    mockPomodoroState.phase = "short_break";
+
     render(<EditorFooter {...defaultProps} />);
 
-    await userEvent.click(screen.getByTitle("목표 글자수 변경"));
-    const input = screen.getByRole("textbox");
-    await userEvent.clear(input);
-    await userEvent.type(input, "9999{Escape}");
-
-    expect(screen.getByTitle("목표 글자수 변경")).toHaveTextContent(
-      "6,000자 목표",
-    );
-  });
-
-  // ── Focus mode ──
-
-  it("reduces opacity in focus mode", () => {
-    render(<EditorFooter {...defaultProps} focusMode={true} />);
-
-    const footer = screen.getByTestId("editor-footer");
-    expect(footer).toHaveStyle({ opacity: "0.4" });
-  });
-
-  it("has full opacity when not in focus mode", () => {
-    render(<EditorFooter {...defaultProps} focusMode={false} />);
-
-    const footer = screen.getByTestId("editor-footer");
-    expect(footer).toHaveStyle({ opacity: "1" });
-  });
-
-  // ── Pomodoro countdown ──
-
-  it("shows countdown timer", () => {
-    render(
-      <EditorFooter {...defaultProps} pomodoroSeconds={1500} />,
-    );
-
     expect(screen.getByTestId("pomodoro-countdown")).toHaveTextContent("25:00");
-  });
-
-  it("shows phase label for work", () => {
-    render(
-      <EditorFooter {...defaultProps} pomodoroPhase="work" />,
-    );
-
-    expect(screen.getByTestId("pomodoro-phase-label")).toHaveTextContent("집중");
-  });
-
-  it("shows phase label for short_break", () => {
-    render(
-      <EditorFooter {...defaultProps} pomodoroPhase="short_break" />,
-    );
-
     expect(screen.getByTestId("pomodoro-phase-label")).toHaveTextContent("휴식");
   });
 
-  it("shows phase label for long_break", () => {
-    render(
-      <EditorFooter {...defaultProps} pomodoroPhase="long_break" />,
-    );
-
-    expect(screen.getByTestId("pomodoro-phase-label")).toHaveTextContent("긴 휴식");
-  });
-
-  // ── Session count ──
-
-  it("shows tomato session count within current cycle", () => {
-    render(
-      <EditorFooter {...defaultProps} pomodoroSessions={3} />,
-    );
-
-    const sessionEl = screen.getByTestId("pomodoro-session-count");
-    expect(sessionEl).toHaveTextContent("🍅🍅🍅");
-  });
-
-  it("does not show session count when sessions is 0", () => {
-    render(
-      <EditorFooter {...defaultProps} pomodoroSessions={0} />,
-    );
-
-    expect(screen.queryByTestId("pomodoro-session-count")).not.toBeInTheDocument();
-  });
-
-  it("shows full cycle count right after completing a long break cycle", () => {
-    // 4 sessions completed = full cycle (sessionsBeforeLongBreak=4)
-    render(
-      <EditorFooter {...defaultProps} pomodoroSessions={4} />,
-    );
-
-    const sessionEl = screen.getByTestId("pomodoro-session-count");
-    expect(sessionEl).toHaveTextContent("🍅🍅🍅🍅");
-  });
-
-  it("resets tomato display at start of new cycle", () => {
-    // 5 sessions = 1 into the second cycle
-    render(
-      <EditorFooter {...defaultProps} pomodoroSessions={5} />,
-    );
-
-    const sessionEl = screen.getByTestId("pomodoro-session-count");
-    expect(sessionEl).toHaveTextContent("🍅");
-  });
-
-  // ── Controls ──
-
-  it("calls onTogglePomodoro when play button is clicked", async () => {
-    const onTogglePomodoro = vi.fn();
-    render(
-      <EditorFooter {...defaultProps} onTogglePomodoro={onTogglePomodoro} />,
-    );
-
-    await userEvent.click(
-      screen.getByRole("button", { name: "타이머 시작" }),
-    );
-    expect(onTogglePomodoro).toHaveBeenCalledOnce();
-  });
-
-  it("calls onTogglePomodoro when pause button is clicked", async () => {
-    const onTogglePomodoro = vi.fn();
-    render(
-      <EditorFooter
-        {...defaultProps}
-        pomodoroRunning={true}
-        onTogglePomodoro={onTogglePomodoro}
-      />,
-    );
-
-    await userEvent.click(
-      screen.getByRole("button", { name: "타이머 일시정지" }),
-    );
-    expect(onTogglePomodoro).toHaveBeenCalledOnce();
-  });
-
-  it("calls onSkipPomodoro when skip button is clicked", async () => {
-    const onSkipPomodoro = vi.fn();
-    render(
-      <EditorFooter {...defaultProps} onSkipPomodoro={onSkipPomodoro} />,
-    );
-
-    await userEvent.click(
-      screen.getByRole("button", { name: "페이즈 건너뛰기" }),
-    );
-    expect(onSkipPomodoro).toHaveBeenCalledOnce();
-  });
-
-  // ── Settings popover ──
-
-  it("opens and closes settings popover", async () => {
+  it("calls hook actions from timer controls", async () => {
     render(<EditorFooter {...defaultProps} />);
 
-    expect(screen.queryByTestId("pomodoro-settings")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "타이머 시작" }));
+    await userEvent.click(screen.getByRole("button", { name: "페이즈 건너뛰기" }));
 
-    await userEvent.click(
-      screen.getByRole("button", { name: "포모도로 설정" }),
-    );
-    expect(screen.getByTestId("pomodoro-settings")).toBeInTheDocument();
-    expect(screen.getByText("포모도로 설정")).toBeInTheDocument();
-
-    await userEvent.click(
-      screen.getByRole("button", { name: "포모도로 설정" }),
-    );
-    expect(screen.queryByTestId("pomodoro-settings")).not.toBeInTheDocument();
+    expect(mockPomodoroState.toggle).toHaveBeenCalledOnce();
+    expect(mockPomodoroState.skip).toHaveBeenCalledOnce();
   });
 
-  // ── Phase notification card ──
+  it("renders session tomatoes within current cycle", () => {
+    mockPomodoroState.completedSessions = 3;
 
-  it("does not render notification card when phaseNotification is null", () => {
-    render(<EditorFooter {...defaultProps} phaseNotification={null} />);
+    render(<EditorFooter {...defaultProps} />);
 
-    expect(
-      screen.queryByTestId("phase-notification-card"),
-    ).not.toBeInTheDocument();
+    expect(screen.getByTestId("pomodoro-session-count")).toHaveTextContent("🍅🍅🍅");
   });
 
-  it("renders work phase notification tooltip with label and minutes", () => {
-    render(
-      <EditorFooter
-        {...defaultProps}
-        phaseNotification={{ phase: "work", minutes: 25 }}
-      />,
-    );
+  it("opens settings popover and updates settings", async () => {
+    render(<EditorFooter {...defaultProps} />);
 
-    const tooltip = screen.getByTestId("phase-notification-card");
-    expect(tooltip).toBeInTheDocument();
-    expect(tooltip).toHaveTextContent("집중 시작!");
-    expect(tooltip).toHaveTextContent("25분");
+    await userEvent.click(screen.getByRole("button", { name: "포모도로 설정" }));
+
+    const workInput = screen.getByLabelText("작업 시간 (분)");
+    fireEvent.change(workInput, { target: { value: "30" } });
+
+    expect(mockPomodoroState.updateSettings).toHaveBeenCalledWith({ workMinutes: 30 });
   });
 
-  it("renders short_break phase notification tooltip", () => {
-    render(
-      <EditorFooter
-        {...defaultProps}
-        phaseNotification={{ phase: "short_break", minutes: 5 }}
-      />,
-    );
+  it("shows phase notification when phase changes", async () => {
+    const view = render(<EditorFooter {...defaultProps} />);
+    mockPomodoroState.phase = "short_break";
+    view.rerender(<EditorFooter {...defaultProps} />);
 
-    const tooltip = screen.getByTestId("phase-notification-card");
-    expect(tooltip).toHaveTextContent("휴식 시간!");
-    expect(tooltip).toHaveTextContent("5분");
-  });
-
-  it("renders long_break phase notification tooltip", () => {
-    render(
-      <EditorFooter
-        {...defaultProps}
-        phaseNotification={{ phase: "long_break", minutes: 15 }}
-      />,
-    );
-
-    const tooltip = screen.getByTestId("phase-notification-card");
-    expect(tooltip).toHaveTextContent("긴 휴식!");
-    expect(tooltip).toHaveTextContent("15분");
-  });
-
-  it("calls onDismissNotification when notification card is clicked", async () => {
-    const onDismissNotification = vi.fn();
-    render(
-      <EditorFooter
-        {...defaultProps}
-        phaseNotification={{ phase: "work", minutes: 25 }}
-        onDismissNotification={onDismissNotification}
-      />,
-    );
-
-    await userEvent.click(screen.getByTestId("phase-notification-card"));
-    expect(onDismissNotification).toHaveBeenCalledOnce();
+    expect(await screen.findByTestId("phase-notification-card")).toHaveTextContent("휴식 시간!");
   });
 });

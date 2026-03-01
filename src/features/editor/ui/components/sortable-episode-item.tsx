@@ -4,11 +4,11 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useRouter } from "next/navigation";
 import { GripVertical, Pencil, Trash2, AlertTriangle } from "lucide-react";
-import type { Episode } from "@/core/types/episode";
+import type { EpisodeSummary } from "@/core/types/episode";
 import { EDITOR_STATUS_DISPLAY } from "@/features/editor/types";
 
 interface SortableEpisodeItemProps {
-  episode: Episode;
+  episode: EpisodeSummary;
   isActive: boolean;
   workId: string;
   isDragEnabled: boolean;
@@ -20,7 +20,7 @@ interface SortableEpisodeItemProps {
   onRenameDraftChange: (value: string) => void;
   onRenameCommit: () => void;
   onRenameCancel: () => void;
-  onDeleteRequest: (episode: Episode) => void;
+  onDeleteRequest: (episode: EpisodeSummary) => void;
   onRenameEpisode?: (episodeId: string, title: string) => void;
   onDeleteEpisode?: (episodeId: string) => void;
   onEpisodeClick?: (episodeId: string) => void;

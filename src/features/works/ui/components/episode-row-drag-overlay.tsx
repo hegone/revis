@@ -1,11 +1,11 @@
 "use client";
 
-import type { Episode } from "@/core/types/episode";
+import type { EpisodeSummary } from "@/core/types/episode";
 import { Badge } from "@/core/ui/badge";
 import { EPISODE_STATUS_DISPLAY } from "@/features/works/ui/constants";
 
 interface EpisodeRowDragOverlayProps {
-  episode: Episode;
+  episode: EpisodeSummary;
 }
 
 export function EpisodeRowDragOverlay({

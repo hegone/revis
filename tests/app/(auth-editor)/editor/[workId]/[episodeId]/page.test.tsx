@@ -20,11 +20,12 @@ vi.mock("@/core/db/supabase/server", () => ({
 
 const mockGetWorkForUser = vi.fn();
 const mockGetEpisodeForWorkForUser = vi.fn();
-const mockListEpisodesForWorkForUser = vi.fn();
+const mockListEpisodeSummariesForWorkForUser = vi.fn();
 vi.mock("@/features/works/services/works-service", () => ({
   getWorkForUser: (...args: unknown[]) => mockGetWorkForUser(...args),
   getEpisodeForWorkForUser: (...args: unknown[]) => mockGetEpisodeForWorkForUser(...args),
-  listEpisodesForWorkForUser: (...args: unknown[]) => mockListEpisodesForWorkForUser(...args),
+  listEpisodeSummariesForWorkForUser: (...args: unknown[]) =>
+    mockListEpisodeSummariesForWorkForUser(...args),
 }));
 
 vi.mock("@/features/editor/ui/components/editor-page-content", () => ({
@@ -102,7 +103,10 @@ describe("EditorPage", () => {
   it("calls notFound when work is not found", async () => {
     mockGetWorkForUser.mockResolvedValue({ success: false, error: { code: "NOT_FOUND" } });
     mockGetEpisodeForWorkForUser.mockResolvedValue({ success: true, data: { episode: MOCK_EPISODE } });
-    mockListEpisodesForWorkForUser.mockResolvedValue({ success: true, data: { episodes: [MOCK_EPISODE] } });
+    mockListEpisodeSummariesForWorkForUser.mockResolvedValue({
+      success: true,
+      data: { episodes: [MOCK_EPISODE] },
+    });
 
     await expect(
       EditorPage({ params: Promise.resolve({ workId: VALID_WORK_ID, episodeId: VALID_EPISODE_ID }) }),
@@ -113,7 +117,10 @@ describe("EditorPage", () => {
   it("renders EditorPageContent on success", async () => {
     mockGetWorkForUser.mockResolvedValue({ success: true, data: { work: MOCK_WORK } });
     mockGetEpisodeForWorkForUser.mockResolvedValue({ success: true, data: { episode: MOCK_EPISODE } });
-    mockListEpisodesForWorkForUser.mockResolvedValue({ success: true, data: { episodes: [MOCK_EPISODE] } });
+    mockListEpisodeSummariesForWorkForUser.mockResolvedValue({
+      success: true,
+      data: { episodes: [MOCK_EPISODE] },
+    });
 
     const pageElement = await EditorPage({
       params: Promise.resolve({ workId: VALID_WORK_ID, episodeId: VALID_EPISODE_ID }),

@@ -157,7 +157,7 @@ export interface VersionsListResponse {
 /**
  * Autosave debounce interval in milliseconds.
  */
-export const AUTOSAVE_DEBOUNCE_MS = 10_000;
+export const AUTOSAVE_DEBOUNCE_MS = 30_000;
 
 /**
  * localStorage backup interval in milliseconds.

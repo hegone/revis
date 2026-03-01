@@ -1,4 +1,4 @@
-import type { Episode } from "@/core/types/episode";
+import type { EpisodeSummary } from "@/core/types/episode";
 
 export type EpisodeSortKey =
   | "number-asc"
@@ -24,9 +24,9 @@ const STATUS_ORDER: Record<string, number> = {
 };
 
 export function sortEpisodesByKey(
-  episodes: Episode[],
+  episodes: EpisodeSummary[],
   sortKey: EpisodeSortKey,
-): Episode[] {
+): EpisodeSummary[] {
   const copy = [...episodes];
   switch (sortKey) {
     case "number-asc":

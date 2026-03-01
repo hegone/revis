@@ -130,7 +130,7 @@ export function useAutosave({
     clearDebounce();
     debounceTimerRef.current = setTimeout(() => {
       debounceTimerRef.current = null;
-      void executeSave("autosave");
+      void executeSave(null);
     }, AUTOSAVE_DEBOUNCE_MS);
   }, [clearDebounce, executeSave]);
 

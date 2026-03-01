@@ -6,7 +6,7 @@ import { createServerSupabaseClient } from "@/core/db/supabase/server";
 import {
   getEpisodeForWorkForUser,
   getWorkForUser,
-  listEpisodesForWorkForUser,
+  listEpisodeSummariesForWorkForUser,
 } from "@/features/works/services/works-service";
 import { EditorPageContent } from "@/features/editor/ui/components/editor-page-content";
 
@@ -35,7 +35,10 @@ export default async function EditorPage({
   const [workResult, episodeResult, episodesResult] = await Promise.all([
     getWorkForUser(getWorkInputSchema.parse({ workId }), context),
     getEpisodeForWorkForUser(parsedEpisodeParams.data, context),
-    listEpisodesForWorkForUser(listEpisodesInputSchema.parse({ workId }), context),
+    listEpisodeSummariesForWorkForUser(
+      listEpisodesInputSchema.parse({ workId }),
+      context,
+    ),
   ]);
 
   if (!workResult.success || !episodeResult.success || !episodesResult.success) {

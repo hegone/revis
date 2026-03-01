@@ -1,6 +1,8 @@
+import { cache } from "react";
 import type { AuthenticatedUser } from "@/core/auth/auth-session";
 import type {
   CreateEpisodeInput,
+  EpisodeSummary,
   EpisodeStatus,
   UpdateEpisodeInput,
 } from "@/core/types/episode";
@@ -72,11 +74,12 @@ async function loadActiveWorkForUser(
   context: WorksServiceContext,
 ): Promise<ActionResult<{ work: Work }>> {
   const worksRepository = context.worksRepository ?? defaultWorksRepository;
-  const work = await worksRepository.getWorkByIdForUser(context.supabaseClient, {
-    userId: context.user.id,
-    workId: input.workId,
-    includeArchived: false,
-  });
+  const work = await cachedLoadActiveWorkForUser(
+    context.supabaseClient,
+    worksRepository,
+    context.user.id,
+    input.workId,
+  );
 
   if (!work) {
     return {
@@ -103,6 +106,19 @@ async function loadActiveWorkForUser(
     data: { work },
   };
 }
+
+const cachedLoadActiveWorkForUser = cache(async (
+  supabaseClient: ServerSupabaseClient,
+  worksRepository: typeof defaultWorksRepository,
+  userId: string,
+  workId: string,
+) => {
+  return worksRepository.getWorkByIdForUser(supabaseClient, {
+    userId,
+    workId,
+    includeArchived: false,
+  });
+});
 
 /**
  * Lists works for the authenticated user.
@@ -354,6 +370,46 @@ export async function listEpisodesForWorkForUser(
   } catch (error: unknown) {
     logger.error(
       "works_service.list_episodes.failed",
+      { userId: context.user.id, workId: input.workId },
+      error,
+    );
+    return {
+      success: false,
+      error: createUnexpectedError(),
+    };
+  }
+}
+
+/**
+ * Lists lightweight episode summaries for a work owned by the authenticated user.
+ */
+export async function listEpisodeSummariesForWorkForUser(
+  input: { workId: string },
+  context: WorksServiceContext,
+): Promise<ActionResult<{ episodes: EpisodeSummary[] }>> {
+  const episodesRepository = context.episodesRepository ?? defaultEpisodesRepository;
+
+  try {
+    const workResult = await loadActiveWorkForUser({ workId: input.workId }, context);
+    if (!workResult.success) {
+      return {
+        success: false,
+        error: workResult.error,
+      };
+    }
+
+    const episodes = await episodesRepository.listEpisodeSummariesByWorkForUser(
+      context.supabaseClient,
+      { workId: input.workId },
+    );
+
+    return {
+      success: true,
+      data: { episodes },
+    };
+  } catch (error: unknown) {
+    logger.error(
+      "works_service.list_episode_summaries.failed",
       { userId: context.user.id, workId: input.workId },
       error,
     );

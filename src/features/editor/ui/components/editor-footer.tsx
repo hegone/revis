@@ -1,5 +1,6 @@
 "use client";
 
+import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { Pause, Play, SkipForward, Settings } from "lucide-react";
 import type {
@@ -7,11 +8,7 @@ import type {
   PomodoroSettings,
 } from "@/features/editor/types";
 import { POMODORO_PHASE_DISPLAY } from "@/features/editor/types";
-
-interface PhaseNotification {
-  phase: PomodoroPhase;
-  minutes: number;
-}
+import { usePomodoro } from "../hooks/use-pomodoro";
 
 interface EditorFooterProps {
   charCount: number;
@@ -20,16 +17,6 @@ interface EditorFooterProps {
   targetChars: number;
   focusMode: boolean;
   onTargetChange: (target: number) => void;
-  pomodoroSeconds: number;
-  pomodoroPhase: PomodoroPhase;
-  pomodoroRunning: boolean;
-  pomodoroSessions: number;
-  pomodoroSettings: PomodoroSettings;
-  onTogglePomodoro: () => void;
-  onSkipPomodoro: () => void;
-  onPomodoroSettingsChange: (patch: Partial<PomodoroSettings>) => void;
-  phaseNotification: PhaseNotification | null;
-  onDismissNotification: () => void;
 }
 
 /**
@@ -178,6 +165,175 @@ function phasePlayBackground(phase: PomodoroPhase): string {
   }
 }
 
+function updatePhaseNotificationState(
+  phaseChanged: boolean,
+  justStarted: boolean,
+  phase: PomodoroPhase,
+  minutesMap: Record<PomodoroPhase, number>,
+  notifiedPhaseRef: MutableRefObject<string | null>,
+  prevPhaseRef: MutableRefObject<PomodoroPhase>,
+  setPhaseNotification: Dispatch<SetStateAction<{
+    phase: PomodoroPhase;
+    minutes: number;
+  } | null>>,
+) {
+  if (phaseChanged) {
+    // Phase auto-transition or skip -> always notify
+    setPhaseNotification({
+      phase,
+      minutes: minutesMap[phase],
+    });
+    notifiedPhaseRef.current = phase;
+    prevPhaseRef.current = phase;
+    return;
+  }
+
+  if (justStarted && notifiedPhaseRef.current !== phase) {
+    // First start of a phase (e.g., initial play after page load)
+    setPhaseNotification({
+      phase,
+      minutes: minutesMap[phase],
+    });
+    notifiedPhaseRef.current = phase;
+  }
+}
+
+function PomodoroTimerDisplay() {
+  const pomodoro = usePomodoro();
+  const [phaseNotification, setPhaseNotification] = useState<{
+    phase: PomodoroPhase;
+    minutes: number;
+  } | null>(null);
+
+  const prevPhaseRef = useRef(pomodoro.phase);
+  const prevRunningRef = useRef(pomodoro.isRunning);
+  // Tracks whether a notification was already shown for the current phase
+  const notifiedPhaseRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const phaseChanged = prevPhaseRef.current !== pomodoro.phase;
+    const justStarted = pomodoro.isRunning && !prevRunningRef.current;
+
+    const minutesMap = {
+      work: pomodoro.settings.workMinutes,
+      short_break: pomodoro.settings.shortBreakMinutes,
+      long_break: pomodoro.settings.longBreakMinutes,
+    } as const;
+
+    updatePhaseNotificationState(
+      phaseChanged,
+      justStarted,
+      pomodoro.phase,
+      minutesMap,
+      notifiedPhaseRef,
+      prevPhaseRef,
+      setPhaseNotification,
+    );
+
+    prevRunningRef.current = pomodoro.isRunning;
+  }, [pomodoro.phase, pomodoro.isRunning, pomodoro.settings]);
+
+  useEffect(() => {
+    if (!phaseNotification) return;
+    const timer = setTimeout(() => setPhaseNotification(null), 3000);
+    return () => clearTimeout(timer);
+  }, [phaseNotification]);
+
+  const phaseDisplay = POMODORO_PHASE_DISPLAY[pomodoro.phase];
+
+  // Session dots: show position within current cycle
+  const cycleLength = pomodoro.settings.sessionsBeforeLongBreak;
+  const cyclePosition = pomodoro.completedSessions % cycleLength;
+  const tomatoCount = cyclePosition === 0 && pomodoro.completedSessions > 0
+    ? cycleLength
+    : cyclePosition;
+
+  return (
+    <span className="relative inline-flex items-center gap-2 text-[13px]">
+      {/* Phase transition tooltip */}
+      {phaseNotification && (
+        <button
+          type="button"
+          className="animate-slide-up absolute bottom-full right-0 mb-1.5 cursor-pointer whitespace-nowrap rounded-[6px] px-2.5 py-1 text-[11px] font-semibold"
+          style={{
+            background: "var(--bg-alt)",
+            border: "1px solid var(--border)",
+            color: POMODORO_PHASE_DISPLAY[phaseNotification.phase].color,
+          }}
+          onClick={() => setPhaseNotification(null)}
+          data-testid="phase-notification-card"
+        >
+          {PHASE_NOTIFICATION_LABEL[phaseNotification.phase].icon}{" "}
+          {PHASE_NOTIFICATION_LABEL[phaseNotification.phase].text}{" "}
+          <span style={{ color: "var(--ink-muted)" }}>
+            {phaseNotification.minutes}분
+          </span>
+        </button>
+      )}
+
+      {/* Play/Pause -> uses phase color */}
+      <button
+        type="button"
+        className="inline-flex h-7 w-7 items-center justify-center rounded-[6px]"
+        style={{
+          background: pomodoro.isRunning ? "none" : phasePlayBackground(pomodoro.phase),
+          color: pomodoro.isRunning ? "var(--ink-muted)" : phaseDisplay.color,
+        }}
+        onClick={pomodoro.toggle}
+        aria-label={pomodoro.isRunning ? "타이머 일시정지" : "타이머 시작"}
+      >
+        {pomodoro.isRunning ? <Pause size={14} /> : <Play size={14} />}
+      </button>
+
+      {/* Countdown -> mono font sits ~1px higher than Korean glyphs */}
+      <span
+        className="font-mono text-[14px] leading-none font-semibold translate-y-px"
+        style={{ color: phaseDisplay.color }}
+        data-testid="pomodoro-countdown"
+      >
+        {formatCountdown(pomodoro.remainingSeconds)}
+      </span>
+
+      {/* Phase label -> pure text, no badge background */}
+      <span
+        className="text-[11px] leading-none font-semibold"
+        style={{ color: phaseDisplay.color }}
+        data-testid="pomodoro-phase-label"
+      >
+        {phaseDisplay.label}
+      </span>
+
+      {/* Session tomatoes -> cycle-based */}
+      {tomatoCount > 0 && (
+        <span
+          className="text-[12px] leading-none -translate-y-px"
+          data-testid="pomodoro-session-count"
+        >
+          {"🍅".repeat(tomatoCount)}
+        </span>
+      )}
+
+      {/* Skip */}
+      <button
+        type="button"
+        className="inline-flex h-6 w-6 items-center justify-center rounded-[5px] transition-colors hover:bg-black/5"
+        style={{ color: "var(--ink-muted)" }}
+        onClick={pomodoro.skip}
+        aria-label="페이즈 건너뛰기"
+        title="페이즈 건너뛰기"
+      >
+        <SkipForward size={13} />
+      </button>
+
+      {/* Settings */}
+      <PomodoroSettingsButton
+        settings={pomodoro.settings}
+        onChange={pomodoro.updateSettings}
+      />
+    </span>
+  );
+}
+
 export function EditorFooter({
   charCount,
   charCountWithSpaces,
@@ -185,16 +341,6 @@ export function EditorFooter({
   targetChars,
   focusMode,
   onTargetChange,
-  pomodoroSeconds,
-  pomodoroPhase,
-  pomodoroRunning,
-  pomodoroSessions,
-  pomodoroSettings,
-  onTogglePomodoro,
-  onSkipPomodoro,
-  onPomodoroSettingsChange,
-  phaseNotification,
-  onDismissNotification,
 }: EditorFooterProps) {
   const percentage =
     targetChars > 0 ? Math.round((charCount / targetChars) * 100) : 0;
@@ -231,15 +377,6 @@ export function EditorFooter({
       setEditingTarget(false);
     }
   }
-
-  const phaseDisplay = POMODORO_PHASE_DISPLAY[pomodoroPhase];
-
-  // Session dots: show position within current cycle
-  const cycleLength = pomodoroSettings.sessionsBeforeLongBreak;
-  const cyclePosition = pomodoroSessions % cycleLength;
-  const tomatoCount = cyclePosition === 0 && pomodoroSessions > 0
-    ? cycleLength
-    : cyclePosition;
 
   return (
     <footer
@@ -346,88 +483,7 @@ export function EditorFooter({
       <div className="flex-1" />
 
       {/* ── Pomodoro Timer ── */}
-      <span className="relative inline-flex items-center gap-2 text-[13px]">
-        {/* Phase transition tooltip */}
-        {phaseNotification && (
-          <button
-            type="button"
-            className="animate-slide-up absolute bottom-full right-0 mb-1.5 cursor-pointer whitespace-nowrap rounded-[6px] px-2.5 py-1 text-[11px] font-semibold"
-            style={{
-              background: "var(--bg-alt)",
-              border: "1px solid var(--border)",
-              color: POMODORO_PHASE_DISPLAY[phaseNotification.phase].color,
-            }}
-            onClick={onDismissNotification}
-            data-testid="phase-notification-card"
-          >
-            {PHASE_NOTIFICATION_LABEL[phaseNotification.phase].icon}{" "}
-            {PHASE_NOTIFICATION_LABEL[phaseNotification.phase].text}{" "}
-            <span style={{ color: "var(--ink-muted)" }}>
-              {phaseNotification.minutes}분
-            </span>
-          </button>
-        )}
-
-        {/* Play/Pause — uses phase color */}
-        <button
-          type="button"
-          className="inline-flex h-7 w-7 items-center justify-center rounded-[6px]"
-          style={{
-            background: pomodoroRunning ? "none" : phasePlayBackground(pomodoroPhase),
-            color: pomodoroRunning ? "var(--ink-muted)" : phaseDisplay.color,
-          }}
-          onClick={onTogglePomodoro}
-          aria-label={pomodoroRunning ? "타이머 일시정지" : "타이머 시작"}
-        >
-          {pomodoroRunning ? <Pause size={14} /> : <Play size={14} />}
-        </button>
-
-        {/* Countdown — mono font sits ~1px higher than Korean glyphs */}
-        <span
-          className="font-mono text-[14px] leading-none font-semibold translate-y-px"
-          style={{ color: phaseDisplay.color }}
-          data-testid="pomodoro-countdown"
-        >
-          {formatCountdown(pomodoroSeconds)}
-        </span>
-
-        {/* Phase label — pure text, no badge background */}
-        <span
-          className="text-[11px] leading-none font-semibold"
-          style={{ color: phaseDisplay.color }}
-          data-testid="pomodoro-phase-label"
-        >
-          {phaseDisplay.label}
-        </span>
-
-        {/* Session tomatoes — cycle-based */}
-        {tomatoCount > 0 && (
-          <span
-            className="text-[12px] leading-none -translate-y-px"
-            data-testid="pomodoro-session-count"
-          >
-            {"🍅".repeat(tomatoCount)}
-          </span>
-        )}
-
-        {/* Skip */}
-        <button
-          type="button"
-          className="inline-flex h-6 w-6 items-center justify-center rounded-[5px] transition-colors hover:bg-black/5"
-          style={{ color: "var(--ink-muted)" }}
-          onClick={onSkipPomodoro}
-          aria-label="페이즈 건너뛰기"
-          title="페이즈 건너뛰기"
-        >
-          <SkipForward size={13} />
-        </button>
-
-        {/* Settings */}
-        <PomodoroSettingsButton
-          settings={pomodoroSettings}
-          onChange={onPomodoroSettingsChange}
-        />
-      </span>
+      <PomodoroTimerDisplay />
     </footer>
   );
 }

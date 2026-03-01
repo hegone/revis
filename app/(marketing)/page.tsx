@@ -1,49 +1,6 @@
-'use client';
-
-import { useState, useEffect, useRef } from "react";
-import type { CSSProperties, ReactNode } from "react";
-
-/* ── Intersection Observer ── */
-function useInView() {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      ([e]) => { if (e.isIntersecting) setVisible(true); },
-      { threshold: 0.12 }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-  return [ref, visible] as const;
-}
-
-interface RevealProps {
-  children: ReactNode;
-  className?: string;
-  delay?: number;
-  style?: CSSProperties;
-}
-
-function Reveal({ children, className = "", delay = 0, style = {} }: RevealProps) {
-  const [ref, vis] = useInView();
-  return (
-    <div
-      ref={ref}
-      className={className}
-      style={{
-        opacity: vis ? 1 : 0,
-        transform: vis ? "translateY(0)" : "translateY(28px)",
-        transition: `opacity 0.75s cubic-bezier(0.16,1,0.3,1) ${delay}s, transform 0.75s cubic-bezier(0.16,1,0.3,1) ${delay}s`,
-        ...style,
-      }}
-    >
-      {children}
-    </div>
-  );
-}
+import { MarketingNav } from "./_components/marketing-nav";
+import { MarketingPricing } from "./_components/marketing-pricing";
+import { InViewReveal as Reveal } from "./_components/in-view-reveal";
 
 /* ── Icons (Lucide-style inline SVGs) ── */
 const I = {
@@ -56,8 +13,6 @@ const I = {
   chart: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><line x1="12" x2="12" y1="20" y2="10"/><line x1="18" x2="18" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="16"/></svg>,
   check: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>,
   arrow: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>,
-  menu: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>,
-  x: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>,
 };
 
 /* ── Color Tokens ── */
@@ -129,25 +84,11 @@ const plans = [
 
 /* ────────────── MAIN ────────────── */
 export default function RevisLight() {
-  const [mobNav, setMobNav] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const [annual, setAnnual] = useState(false);
-
-  useEffect(() => {
-    const fn = () => {
-      const nextScrolled = window.scrollY > 48;
-      setScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
-    };
-    window.addEventListener("scroll", fn, { passive: true });
-    return () => window.removeEventListener("scroll", fn);
-  }, []);
-
   return (
     <div style={{ fontFamily: "'Noto Sans KR', sans-serif", background: C.bg, color: C.ink, minHeight: "100vh", overflowX: "hidden" }}>
 
       {/* ── Styles ── */}
       <style dangerouslySetInnerHTML={{ __html: `
-        @import url('https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Noto+Sans+KR:wght@300;400;500;600;700&family=Noto+Serif+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
         *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
         html{scroll-behavior:smooth}
         ::selection{background:rgba(240,98,94,0.15);color:${C.ink}}
@@ -174,6 +115,10 @@ export default function RevisLight() {
 
         .card-hover{transition:all .3s cubic-bezier(.16,1,.3,1);cursor:pointer}
         .card-hover:hover{transform:translateY(-3px);box-shadow:0 12px 40px rgba(30,41,59,.06)}
+        .contradiction-row{cursor:pointer;transition:background .2s}
+        .contradiction-row:hover{background:${C.bgAlt}}
+        .footer-link{font-size:13px;color:${C.inkLight};cursor:pointer;transition:color .2s}
+        .footer-link:hover{color:${C.coral}}
 
         @media(max-width:768px){
           .hide-mobile{display:none!important}
@@ -189,57 +134,15 @@ export default function RevisLight() {
       ` }} />
 
       {/* ══════════ NAV ══════════ */}
-      <nav style={{
-        position:"fixed",top:12,left:12,right:12,zIndex:1000,
-        background: scrolled ? "rgba(250,250,247,0.82)" : "transparent",
-        backdropFilter: scrolled ? "blur(20px) saturate(1.6)" : "none",
-        WebkitBackdropFilter: scrolled ? "blur(20px) saturate(1.6)" : "none",
-        border: scrolled ? `1px solid ${C.border}` : "1px solid transparent",
-        borderRadius:14,padding:"12px 24px",
-        display:"flex",alignItems:"center",justifyContent:"space-between",
-        transition:"all .35s cubic-bezier(.16,1,.3,1)"
-      }}>
-        <div style={{display:"flex",alignItems:"center",gap:9}}>
-          <div style={{
-            width:30,height:30,borderRadius:8,
-            background:C.ink,display:"flex",alignItems:"center",justifyContent:"center",
-            color:"#fff",fontWeight:700,fontSize:15,fontFamily:"'Libre Bodoni',serif"
-          }}>R</div>
-          <span className="font-en" style={{fontSize:20,fontWeight:600,color:C.ink,letterSpacing:.5}}>Revis</span>
-        </div>
-
-        <div className="hide-mobile" style={{display:"flex",alignItems:"center",gap:32,fontSize:14,fontWeight:400}}>
-          <a href="#features" className="nav-link">기능</a>
-          <a href="#codex" className="nav-link">코덱스</a>
-          <a href="#pricing" className="nav-link">요금제</a>
-          <a href="/login" className="btn-coral" style={{padding:"8px 20px",borderRadius:9,fontSize:13,fontWeight:600,letterSpacing:.3}}>
-            무료로 시작
-          </a>
-        </div>
-
-        <div className="show-mobile" style={{display:"none",cursor:"pointer",color:C.ink}} onClick={()=>setMobNav(!mobNav)}>
-          {mobNav ? I.x : I.menu}
-        </div>
-      </nav>
-
-      {/* Mobile overlay */}
-      {mobNav && (
-        <div style={{
-          position:"fixed",inset:0,background:"rgba(250,250,247,0.97)",backdropFilter:"blur(20px)",
-          zIndex:999,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:28
-        }}>
-          {["기능","코덱스","요금제"].map((t,i)=>(
-            <a key={t} href={`#${["features","codex","pricing"][i]}`} onClick={()=>setMobNav(false)}
-              style={{fontSize:24,fontWeight:500,color:C.ink,textDecoration:"none",animation:`fadeUp .4s ease ${.1*(i+1)}s both`}}>
-              {t}
-            </a>
-          ))}
-          <a href="/login" className="btn-coral" onClick={()=>setMobNav(false)}
-            style={{padding:"14px 36px",borderRadius:12,fontSize:15,fontWeight:600,marginTop:12,animation:"fadeUp .4s ease .4s both"}}>
-            무료로 시작
-          </a>
-        </div>
-      )}
+      <MarketingNav
+        colors={{
+          bg: C.bg,
+          border: C.border,
+          ink: C.ink,
+          inkLight: C.inkLight,
+          coral: C.coral,
+        }}
+      />
 
       {/* ══════════ HERO ══════════ */}
       <section style={{
@@ -624,10 +527,9 @@ export default function RevisLight() {
                 padding:"18px 22px",
                 borderBottom:i<contras.length-1?`1px solid ${C.borderLight}`:"none",
                 display:"flex",gap:14,alignItems:"flex-start",
-                cursor:"pointer",transition:"background .2s"
+                cursor:"pointer"
               }}
-                onMouseEnter={e=>e.currentTarget.style.background=C.bgAlt}
-                onMouseLeave={e=>e.currentTarget.style.background="transparent"}
+                className="contradiction-row"
               >
                 <div style={{
                   width:8,height:8,borderRadius:"50%",marginTop:6,flexShrink:0,
@@ -691,69 +593,24 @@ export default function RevisLight() {
         <Reveal>
           <div style={{textAlign:"center",marginBottom:52}}>
             <div className="font-mono" style={{fontSize:12,color:C.coral,letterSpacing:3,textTransform:"uppercase",fontWeight:500,marginBottom:16}}>Pricing</div>
-            <h2 className="font-display section-t" style={{fontSize:"clamp(1.8rem,3.5vw,2.8rem)",fontWeight:700,color:C.ink,lineHeight:1.25,marginBottom:24}}>
+            <h2 className="font-display section-t" style={{fontSize:"clamp(1.8rem,3.5vw,2.8rem)",fontWeight:700,color:C.ink,lineHeight:1.25}}>
               심플한 요금제
             </h2>
-
-            {/* Toggle */}
-            <div style={{
-              display:"inline-flex",alignItems:"center",gap:4,background:C.bgAlt,
-              borderRadius:100,padding:4,border:`1px solid ${C.borderLight}`
-            }}>
-              {[false,true].map(v=>(
-                <span key={String(v)} onClick={()=>setAnnual(v)} style={{
-                  padding:"8px 20px",borderRadius:100,fontSize:13,fontWeight:500,cursor:"pointer",
-                  color:annual===v?C.ink:C.inkMuted,
-                  background:annual===v?C.surface:"transparent",
-                  boxShadow:annual===v?"0 1px 4px rgba(0,0,0,0.06)":"none",
-                  transition:"all .25s",display:"flex",alignItems:"center",gap:6
-                }}>
-                  {v?"연간":"월간"}
-                  {v && <span style={{fontSize:10,color:C.coral,fontWeight:700,background:C.coralLight,padding:"2px 6px",borderRadius:4}}>-20%</span>}
-                </span>
-              ))}
-            </div>
           </div>
         </Reveal>
-
-        <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:16,alignItems:"start"}} className="grid-3">
-          {plans.map((p,i)=>(
-            <Reveal key={i} delay={i*.08}>
-              <div className="card-hover" style={{
-                background:C.surface,
-                border:p.hl?`1.5px solid ${C.coral}`:`1px solid ${C.border}`,
-                borderRadius:18,padding:"32px 26px",position:"relative",overflow:"hidden"
-              }}>
-                {p.hl && <div style={{position:"absolute",top:0,left:0,right:0,height:3,background:C.coral}}/>}
-                {p.hl && (
-                  <div style={{
-                    display:"inline-block",fontSize:10,fontWeight:700,color:C.coral,
-                    background:C.coralLight,padding:"4px 10px",borderRadius:6,letterSpacing:.5,
-                    textTransform:"uppercase",marginBottom:14
-                  }}>가장 인기</div>
-                )}
-                <div style={{fontSize:19,fontWeight:600,color:C.ink,marginBottom:4}}>{p.name}</div>
-                <div style={{fontSize:13,color:C.inkMuted,marginBottom:22,fontWeight:300}}>{p.desc}</div>
-                <div style={{display:"flex",alignItems:"baseline",gap:3,marginBottom:24}}>
-                  <span className="font-display" style={{fontSize:38,fontWeight:700,color:C.ink}}>
-                    {annual?p.priceY:p.price}
-                  </span>
-                  <span style={{fontSize:14,color:C.inkMuted}}>{p.price==="0"?"원":"원/월"}</span>
-                </div>
-                <a href="/login" className={p.hl?"btn-coral":"btn-ghost"} style={{
-                  width:"100%",textAlign:"center",padding:"12px 0",borderRadius:10,fontSize:14,fontWeight:600,marginBottom:24,display:"block",textDecoration:"none"
-                }}>{p.cta}</a>
-                <div style={{display:"flex",flexDirection:"column",gap:11}}>
-                  {p.feats.map((f,j)=>(
-                    <div key={j} style={{display:"flex",alignItems:"center",gap:9,fontSize:13,color:C.inkLight}}>
-                      <span style={{color:p.hl?C.coral:C.accent4,flexShrink:0}}>{I.check}</span>{f}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </Reveal>
-          ))}
-        </div>
+        <MarketingPricing
+          plans={plans}
+          colors={{
+            surface: C.surface,
+            ink: C.ink,
+            inkMuted: C.inkMuted,
+            coral: C.coral,
+            coralLight: C.coralLight,
+            border: C.border,
+            borderLight: C.bgAlt,
+            accent4: C.accent4,
+          }}
+        />
       </section>
 
       {/* ══════════ FINAL CTA ══════════ */}
@@ -813,13 +670,7 @@ export default function RevisLight() {
                 <div style={{fontSize:12,fontWeight:600,color:C.inkMuted,letterSpacing:1,textTransform:"uppercase",marginBottom:14}}>{col.t}</div>
                 <div style={{display:"flex",flexDirection:"column",gap:9}}>
                   {col.ls.map((l,j)=>(
-                    <span key={j} style={{fontSize:13,color:C.inkLight,cursor:"pointer",transition:"color .2s"}}
-                      onMouseEnter={e => {
-                        e.currentTarget.style.color = C.coral;
-                      }}
-                      onMouseLeave={e => {
-                        e.currentTarget.style.color = C.inkLight;
-                      }}>
+                    <span key={j} className="footer-link">
                       {l}
                     </span>
                   ))}

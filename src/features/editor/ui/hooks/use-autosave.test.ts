@@ -265,6 +265,35 @@ describe("useAutosave", () => {
     expect(autosaveFn).toHaveBeenCalledTimes(1);
   });
 
+  it("does not create snapshot for debounced autosave", async () => {
+    const autosaveFn = createSuccessAutosave("2026-02-28T12:00:00Z", 2);
+    const createSnapshotFn = vi.fn().mockResolvedValue(undefined);
+
+    renderHook(() =>
+      useAutosave({
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        editor: mockEditor as any,
+        workId: "w1",
+        episodeId: "e1",
+        initialVersion: 1,
+        autosaveFn,
+        autosaveEndpoint: "/api/works/w1/episodes/e1",
+        createSnapshotFn,
+      }),
+    );
+
+    act(() => {
+      mockEditor._emitUpdate();
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(AUTOSAVE_DEBOUNCE_MS);
+    });
+
+    expect(autosaveFn).toHaveBeenCalledTimes(1);
+    expect(createSnapshotFn).not.toHaveBeenCalled();
+  });
+
   it("retrySave clears error state and retries", async () => {
     let callCount = 0;
     const autosaveFn = vi.fn().mockImplementation(() => {

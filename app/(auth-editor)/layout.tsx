@@ -1,21 +1,69 @@
-import { redirect } from "next/navigation";
-import { requireAuth } from "@/core/auth/auth-session";
-import { logger } from "@/core/utils/logger";
+import {
+  Gothic_A1,
+  Gowun_Batang,
+  Gowun_Dodum,
+  IBM_Plex_Sans_KR,
+  Nanum_Gothic,
+  Nanum_Myeongjo,
+  Song_Myung,
+} from "next/font/google";
 import { ToastProvider } from "@/core/ui/toast";
 
 export const dynamic = "force-dynamic";
+
+const nanumMyeongjo = Nanum_Myeongjo({
+  variable: "--font-nanum-myeongjo",
+  subsets: ["latin"],
+  weight: ["400", "700"],
+});
+
+const nanumGothic = Nanum_Gothic({
+  variable: "--font-nanum-gothic",
+  subsets: ["latin"],
+  weight: ["400", "700"],
+});
+
+const gowunBatang = Gowun_Batang({
+  variable: "--font-gowun-batang",
+  subsets: ["latin"],
+  weight: ["400", "700"],
+});
+
+const gowunDodum = Gowun_Dodum({
+  variable: "--font-gowun-dodum",
+  subsets: ["latin"],
+  weight: ["400"],
+});
+
+const ibmPlexSansKr = IBM_Plex_Sans_KR({
+  variable: "--font-ibm-plex-sans-kr",
+  subsets: ["latin"],
+  weight: ["400", "500", "700"],
+});
+
+const gothicA1 = Gothic_A1({
+  variable: "--font-gothic-a1",
+  subsets: ["latin"],
+  weight: ["400", "500", "700"],
+});
+
+const songMyung = Song_Myung({
+  variable: "--font-song-myung",
+  weight: ["400"],
+});
 
 export default async function AuthEditorLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  try {
-    await requireAuth();
-  } catch (error: unknown) {
-    logger.warn("auth_editor_layout.auth_check_failed", undefined, error);
-    redirect("/login");
-  }
-
-  return <ToastProvider>{children}</ToastProvider>;
+  return (
+    <ToastProvider>
+      <div
+        className={`${nanumMyeongjo.variable} ${nanumGothic.variable} ${gowunBatang.variable} ${gowunDodum.variable} ${ibmPlexSansKr.variable} ${gothicA1.variable} ${songMyung.variable}`}
+      >
+        {children}
+      </div>
+    </ToastProvider>
+  );
 }

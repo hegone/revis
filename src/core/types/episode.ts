@@ -38,6 +38,14 @@ export const episodeRecordSchema = z.object({
 });
 
 /**
+ * Parses a lightweight `episodes` table record without content payloads.
+ */
+export const episodeSummaryRecordSchema = episodeRecordSchema.omit({
+  content_json: true,
+  content_text: true,
+});
+
+/**
  * Parses create-episode action input payloads.
  */
 export const createEpisodeInputSchema = z.object({
@@ -162,16 +170,14 @@ export type EpisodeStatus = z.infer<typeof episodeStatusSchema>;
 export type EpisodeType = z.infer<typeof episodeTypeSchema>;
 
 /**
- * Represents a domain episode model.
+ * Represents a lightweight episode model for listing views.
  */
-export interface Episode {
+export interface EpisodeSummary {
   id: string;
   workId: string;
   episodeNumber: number;
   episodeType: EpisodeType;
   title: string | null;
-  contentJson: unknown | null;
-  contentText: string | null;
   charCount: number;
   charCountWithSpaces: number;
   status: EpisodeStatus;
@@ -180,6 +186,14 @@ export interface Episode {
   lastSnapshotAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * Represents a full domain episode model including content payloads.
+ */
+export interface Episode extends EpisodeSummary {
+  contentJson: unknown | null;
+  contentText: string | null;
 }
 
 /**

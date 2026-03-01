@@ -4,7 +4,7 @@ import { createServerSupabaseClient } from "@/core/db/supabase/server";
 import { getWorkInputSchema } from "@/core/types/work";
 import {
   getWorkForUser,
-  listEpisodesForWorkForUser,
+  listEpisodeSummariesForWorkForUser,
 } from "@/features/works/services/works-service";
 import { EpisodesPageContent } from "@/features/works/ui/components/episodes-page-content";
 
@@ -37,7 +37,7 @@ export default async function WorkDetailPage({
 
   const [workResult, episodesResult] = await Promise.all([
     getWorkForUser({ workId: parsedWorkId.data.workId, includeArchived: false }, context),
-    listEpisodesForWorkForUser({ workId: parsedWorkId.data.workId }, context),
+    listEpisodeSummariesForWorkForUser({ workId: parsedWorkId.data.workId }, context),
   ]);
 
   if (!workResult.success) {

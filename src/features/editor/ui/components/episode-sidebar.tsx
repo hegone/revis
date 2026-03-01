@@ -26,7 +26,7 @@ import {
   Loader2,
   AlertTriangle,
 } from "lucide-react";
-import type { Episode } from "@/core/types/episode";
+import type { EpisodeSummary } from "@/core/types/episode";
 import { useClickOutside } from "@/core/hooks/use-click-outside";
 import { SortableEpisodeItem } from "./sortable-episode-item";
 import { EpisodeDragOverlay } from "./episode-drag-overlay";
@@ -48,7 +48,7 @@ const STATUS_ORDER: Record<string, number> = {
   published: 4,
 };
 
-function sortEpisodes(episodes: Episode[], sortKey: SortKey): Episode[] {
+function sortEpisodes(episodes: EpisodeSummary[], sortKey: SortKey): EpisodeSummary[] {
   const copy = [...episodes];
   switch (sortKey) {
     case "number-desc":
@@ -94,7 +94,7 @@ const KOREAN_ANNOUNCEMENTS = {
 };
 
 interface EpisodeSidebarProps {
-  episodes: Episode[];
+  episodes: EpisodeSummary[];
   activeEpisodeId: string;
   workId: string;
   isOpen: boolean;
@@ -135,7 +135,7 @@ export function EpisodeSidebar({
   const renameInputRef = useRef<HTMLInputElement>(null);
 
   // Delete confirmation state
-  const [deleteTarget, setDeleteTarget] = useState<Episode | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<EpisodeSummary | null>(null);
 
   // DnD state
   const [activeDragId, setActiveDragId] = useState<string | null>(null);

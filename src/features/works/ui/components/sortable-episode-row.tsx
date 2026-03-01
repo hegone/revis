@@ -3,12 +3,12 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Pencil, Trash2 } from "lucide-react";
-import type { Episode } from "@/core/types/episode";
+import type { EpisodeSummary } from "@/core/types/episode";
 import { Badge } from "@/core/ui/badge";
 import { EPISODE_STATUS_DISPLAY } from "@/features/works/ui/constants";
 
 interface SortableEpisodeRowProps {
-  episode: Episode;
+  episode: EpisodeSummary;
   isDragEnabled: boolean;
   isRenaming: boolean;
   renameDraft: string;

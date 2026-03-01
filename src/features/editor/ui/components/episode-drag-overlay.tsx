@@ -1,10 +1,10 @@
 "use client";
 
-import type { Episode } from "@/core/types/episode";
+import type { EpisodeSummary } from "@/core/types/episode";
 import { EDITOR_STATUS_DISPLAY } from "@/features/editor/types";
 
 interface EpisodeDragOverlayProps {
-  episode: Episode;
+  episode: EpisodeSummary;
 }
 
 export function EpisodeDragOverlay({ episode }: EpisodeDragOverlayProps) {

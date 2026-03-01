@@ -4,7 +4,7 @@ import { useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Plus } from "lucide-react";
 import type { Work } from "@/core/types/work";
-import type { Episode, EpisodeStatus } from "@/core/types/episode";
+import type { EpisodeStatus, EpisodeSummary } from "@/core/types/episode";
 import { Badge } from "@/core/ui/badge";
 import { Button } from "@/core/ui/button";
 import { logger } from "@/core/utils/logger";
@@ -27,7 +27,7 @@ import {
 
 interface EpisodesPageContentProps {
   work: Work;
-  initialEpisodes: Episode[];
+  initialEpisodes: EpisodeSummary[];
 }
 
 const EPISODE_STATUS_KEYS: EpisodeStatus[] = [
@@ -162,7 +162,7 @@ export function EpisodesPageContent({
           const ep = episodeMap.get(epId);
           return ep ? { ...ep, episodeNumber: idx + 1 } : null;
         })
-        .filter((ep): ep is Episode => ep !== null);
+        .filter((ep): ep is EpisodeSummary => ep !== null);
 
       setEpisodes(optimisticEpisodes);
 
