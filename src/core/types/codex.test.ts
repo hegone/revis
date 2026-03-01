@@ -6,6 +6,7 @@ import {
   getCodexChangelogInputSchema,
   getRecentCodexChangesInputSchema,
   listCharacterRelationsInputSchema,
+  semanticSearchParamsSchema,
   searchCodexEntriesInputSchema,
   updateCharacterRelationInputSchema,
   updateCodexEntryInputSchema,
@@ -203,5 +204,25 @@ describe("codex schemas", () => {
     expect(changelogParsed.success).toBe(true);
     expect(recentParsed.success).toBe(true);
     expect(relationListParsed.success).toBe(true);
+  });
+
+  it("applies default limit and threshold for semanticSearchParamsSchema", () => {
+    const parsed = semanticSearchParamsSchema.parse({
+      workId: WORK_ID,
+      query: "주인공의 말버릇",
+    });
+
+    expect(parsed.limit).toBe(20);
+    expect(parsed.threshold).toBe(0.3);
+  });
+
+  it("rejects invalid threshold for semanticSearchParamsSchema", () => {
+    const parsed = semanticSearchParamsSchema.safeParse({
+      workId: WORK_ID,
+      query: "주인공",
+      threshold: 1.2,
+    });
+
+    expect(parsed.success).toBe(false);
   });
 });

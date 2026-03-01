@@ -7,6 +7,7 @@ import type { UserPlan } from "@/core/types/work";
 import { PLAN_LIMITS } from "@/core/config/plan-limits";
 import { RepositoryError } from "@/core/db/repository-error";
 import { logger } from "@/core/utils/logger";
+import { triggerEmbeddingRefreshForEntryInBackground } from "@/features/codex/services/codex-search-service";
 
 type ServerSupabaseClient = Awaited<
   ReturnType<typeof import("@/core/db/supabase/server").createServerSupabaseClient>
@@ -153,6 +154,20 @@ type RelationsRepository = {
   ) => Promise<boolean>;
 };
 
+type CodexEmbeddingsRepository = {
+  upsertEmbeddingForEntry: (
+    supabaseClient: ServerSupabaseClient,
+    workId: string,
+    entryId: string,
+    textChunk: string,
+    embedding: number[],
+  ) => Promise<unknown>;
+};
+
+type EmbeddingClient = {
+  generateEmbedding: (text: string) => Promise<number[]>;
+};
+
 /**
  * Represents dependencies required by codex service functions.
  */
@@ -163,6 +178,8 @@ export interface CodexServiceContext {
   codexRepository: CodexRepository;
   changelogRepository: ChangelogRepository;
   relationsRepository?: RelationsRepository;
+  embeddingsRepository?: CodexEmbeddingsRepository;
+  embeddingClient?: EmbeddingClient;
 }
 
 function createUnexpectedError(): ApiError {
@@ -174,6 +191,32 @@ function createUnexpectedError(): ApiError {
 
 function isJsonEquivalent(a: unknown, b: unknown): boolean {
   return isDeepStrictEqual(a, b);
+}
+
+function triggerCodexEmbeddingRefreshSafely(
+  input: {
+    workId: string;
+    entryId: string;
+  },
+  context: {
+    supabaseClient: ServerSupabaseClient;
+    user: AuthenticatedUser;
+    codexRepository: Pick<CodexRepository, "getCodexEntryByIdForWork">;
+    embeddingsRepository?: CodexEmbeddingsRepository;
+    embeddingClient?: EmbeddingClient;
+  },
+): void {
+  if (!context.embeddingsRepository || !context.embeddingClient) {
+    return;
+  }
+
+  triggerEmbeddingRefreshForEntryInBackground(input, {
+    supabaseClient: context.supabaseClient,
+    user: context.user,
+    codexRepository: context.codexRepository,
+    embeddingsRepository: context.embeddingsRepository,
+    embeddingClient: context.embeddingClient,
+  });
 }
 
 /**
@@ -273,17 +316,31 @@ export async function createCodexEntryForWorkForUser(
 
     await recordChangelogEntrySafely(
       {
-      codexEntryId: entry.id,
-      changeType: "created",
-      fieldName: null,
-      oldValue: null,
-      newValue: entry,
+        codexEntryId: entry.id,
+        changeType: "created",
+        fieldName: null,
+        oldValue: null,
+        newValue: entry,
       },
       {
         supabaseClient: context.supabaseClient,
         userId: context.user.id,
         workId: input.workId,
         changelogRepository: context.changelogRepository,
+      },
+    );
+
+    triggerCodexEmbeddingRefreshSafely(
+      {
+        workId: input.workId,
+        entryId: entry.id,
+      },
+      {
+        supabaseClient: context.supabaseClient,
+        user: context.user,
+        codexRepository: context.codexRepository,
+        embeddingsRepository: context.embeddingsRepository,
+        embeddingClient: context.embeddingClient,
       },
     );
 
@@ -484,7 +541,7 @@ export async function updateCodexEntryForWorkForUser(
     lastEpisode?: number | null;
   },
   context: Omit<CodexServiceContext, "usersRepository">,
-  ): Promise<ActionResult<{ entry: CodexEntry }>> {
+): Promise<ActionResult<{ entry: CodexEntry }>> {
   try {
     const current = await context.codexRepository.getCodexEntryByIdForWork(
       context.supabaseClient,
@@ -623,6 +680,20 @@ export async function updateCodexEntryForWorkForUser(
         },
       );
     }
+
+    triggerCodexEmbeddingRefreshSafely(
+      {
+        workId: input.workId,
+        entryId: updated.id,
+      },
+      {
+        supabaseClient: context.supabaseClient,
+        user: context.user,
+        codexRepository: context.codexRepository,
+        embeddingsRepository: context.embeddingsRepository,
+        embeddingClient: context.embeddingClient,
+      },
+    );
 
     return {
       success: true,

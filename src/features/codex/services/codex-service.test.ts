@@ -55,6 +55,14 @@ describe("codex service", () => {
     listRecentChangelogForWork: vi.fn(),
   };
 
+  const embeddingsRepository = {
+    upsertEmbeddingForEntry: vi.fn(),
+  };
+
+  const embeddingClient = {
+    generateEmbedding: vi.fn(),
+  };
+
   const relationsRepository = {
     getRelationByIdForWork: vi.fn(),
     createRelationForWork: vi.fn(),
@@ -304,6 +312,43 @@ describe("codex service", () => {
     });
   });
 
+  it("triggers embedding refresh in background after create", async () => {
+    vi.mocked(usersRepository.getUserPlanById).mockResolvedValue("master");
+    vi.mocked(codexRepository.createCodexEntryForWork).mockResolvedValue(baseEntry);
+    vi.mocked(codexRepository.getCodexEntryByIdForWork).mockResolvedValue(baseEntry);
+    vi.mocked(changelogRepository.createChangelogEntry).mockResolvedValue({
+      id: "log-embedding-create",
+    } as never);
+    vi.mocked(embeddingClient.generateEmbedding).mockResolvedValue(
+      Array.from({ length: 1536 }, () => 0.1),
+    );
+    vi.mocked(embeddingsRepository.upsertEmbeddingForEntry).mockResolvedValue({
+      id: "c2472f4a-56bc-4126-8b45-20f5f2caa7ee",
+    } as never);
+
+    const result = await createCodexEntryForWorkForUser(
+      {
+        workId: baseEntry.workId,
+        category: "character",
+        name: "주인공",
+      },
+      {
+        supabaseClient,
+        user,
+        usersRepository,
+        codexRepository,
+        changelogRepository,
+        embeddingsRepository,
+        embeddingClient,
+      },
+    );
+
+    expect(result.success).toBe(true);
+    await Promise.resolve();
+    expect(embeddingClient.generateEmbedding).toHaveBeenCalledTimes(1);
+    expect(embeddingsRepository.upsertEmbeddingForEntry).toHaveBeenCalledTimes(1);
+  });
+
   it("records one changelog entry per changed field on update", async () => {
     vi.mocked(codexRepository.getCodexEntryByIdForWork).mockResolvedValue(baseEntry);
     vi.mocked(codexRepository.updateCodexEntryForWork).mockResolvedValue({
@@ -533,6 +578,48 @@ describe("codex service", () => {
       baseEntry.id,
       expect.objectContaining({ lastEpisode: null }),
     );
+  });
+
+  it("does not fail codex update when embedding refresh background task errors", async () => {
+    vi.mocked(codexRepository.getCodexEntryByIdForWork).mockResolvedValue(baseEntry);
+    vi.mocked(codexRepository.updateCodexEntryForWork).mockResolvedValue({
+      ...baseEntry,
+      description: "새 설명",
+    });
+    vi.mocked(changelogRepository.createChangelogEntry).mockResolvedValue({
+      id: "log-embedding-update",
+    } as never);
+    vi.mocked(embeddingClient.generateEmbedding).mockRejectedValue(
+      new Error("embedding timeout"),
+    );
+
+    const result = await updateCodexEntryForWorkForUser(
+      {
+        workId: baseEntry.workId,
+        entryId: baseEntry.id,
+        description: "새 설명",
+      },
+      {
+        supabaseClient,
+        user,
+        codexRepository,
+        changelogRepository,
+        embeddingsRepository,
+        embeddingClient,
+      },
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: {
+        entry: {
+          ...baseEntry,
+          description: "새 설명",
+        },
+      },
+    });
+    await Promise.resolve();
+    expect(embeddingClient.generateEmbedding).toHaveBeenCalledTimes(1);
   });
 
   it("does not record a changelog entry when deleting a codex entry (hard delete)", async () => {

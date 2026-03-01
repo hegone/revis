@@ -11,6 +11,8 @@ import {
   getRecentCodexChangesAction,
   listCharacterRelationsAction,
   listCodexEntriesAction,
+  refreshCodexEmbeddingsAction,
+  semanticSearchCodexAction,
   searchCodexEntriesAction,
   updateCharacterRelationAction,
   updateCodexEntryAction,
@@ -29,6 +31,10 @@ import {
   updateCharacterRelationForWorkForUser,
   updateCodexEntryForWorkForUser,
 } from "@/features/codex/services/codex-service";
+import {
+  refreshCodexEmbeddingsForWorkForUser as refreshCodexEmbeddingsForWorkForUserFromSearchService,
+  semanticSearchCodexForWorkForUser as semanticSearchCodexForWorkForUserFromSearchService,
+} from "@/features/codex/services/codex-search-service";
 
 vi.mock("@/core/auth/auth-session", () => ({
   requireAuth: vi.fn(),
@@ -61,6 +67,11 @@ vi.mock("@/features/codex/services/codex-service", () => ({
   createCharacterRelationForWorkForUser: vi.fn(),
   updateCharacterRelationForWorkForUser: vi.fn(),
   deleteCharacterRelationForWorkForUser: vi.fn(),
+}));
+
+vi.mock("@/features/codex/services/codex-search-service", () => ({
+  semanticSearchCodexForWorkForUser: vi.fn(),
+  refreshCodexEmbeddingsForWorkForUser: vi.fn(),
 }));
 
 vi.mock("@/core/utils/logger", () => ({
@@ -104,6 +115,8 @@ describe("codex actions", () => {
       { action: createCharacterRelationAction, invalidInput: { workId: WORK_ID, characterAId: ENTRY_ID, relationType: "친구" } },
       { action: updateCharacterRelationAction, invalidInput: { workId: WORK_ID, relationId: RELATION_ID } },
       { action: deleteCharacterRelationAction, invalidInput: { workId: WORK_ID, relationId: "invalid-uuid" } },
+      { action: semanticSearchCodexAction, invalidInput: { workId: WORK_ID, query: "   " } },
+      { action: refreshCodexEmbeddingsAction, invalidInput: { workId: "invalid-uuid" } },
     ];
 
     for (const validationCase of validationCases) {
@@ -155,6 +168,19 @@ describe("codex actions", () => {
         validInput: {
           workId: WORK_ID,
           relationId: RELATION_ID,
+        },
+      },
+      {
+        action: semanticSearchCodexAction,
+        validInput: {
+          workId: WORK_ID,
+          query: "주인공",
+        },
+      },
+      {
+        action: refreshCodexEmbeddingsAction,
+        validInput: {
+          workId: WORK_ID,
         },
       },
     ];
@@ -222,6 +248,18 @@ describe("codex actions", () => {
       success: true,
       data: { deleted: true },
     } as never);
+    vi.mocked(semanticSearchCodexForWorkForUserFromSearchService).mockResolvedValue({
+      success: true,
+      data: {
+        entries: [{ id: ENTRY_ID }],
+      },
+    } as never);
+    vi.mocked(refreshCodexEmbeddingsForWorkForUserFromSearchService).mockResolvedValue({
+      success: true,
+      data: {
+        refreshedCount: 1,
+      },
+    } as never);
 
     await createCodexEntryAction({ workId: WORK_ID, category: "character", name: "주인공" });
     await listCodexEntriesAction({ workId: WORK_ID });
@@ -244,6 +282,8 @@ describe("codex actions", () => {
       relationType: "적",
     });
     await deleteCharacterRelationAction({ workId: WORK_ID, relationId: RELATION_ID });
+    await semanticSearchCodexAction({ workId: WORK_ID, query: "주인" });
+    await refreshCodexEmbeddingsAction({ workId: WORK_ID });
 
     expect(createCodexEntryForWorkForUser).toHaveBeenCalledOnce();
     expect(listCodexEntriesForWorkForUser).toHaveBeenCalledOnce();
@@ -257,5 +297,7 @@ describe("codex actions", () => {
     expect(createCharacterRelationForWorkForUser).toHaveBeenCalledOnce();
     expect(updateCharacterRelationForWorkForUser).toHaveBeenCalledOnce();
     expect(deleteCharacterRelationForWorkForUser).toHaveBeenCalledOnce();
+    expect(semanticSearchCodexForWorkForUserFromSearchService).toHaveBeenCalledOnce();
+    expect(refreshCodexEmbeddingsForWorkForUserFromSearchService).toHaveBeenCalledOnce();
   });
 });

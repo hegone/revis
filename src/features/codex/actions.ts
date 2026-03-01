@@ -1,6 +1,7 @@
 "use server";
 
 import { ZodType } from "zod";
+import { generateEmbedding, generateEmbeddings } from "@/core/ai/embedding-client";
 import { AuthError, requireAuth } from "@/core/auth/auth-session";
 import { createServerSupabaseClient } from "@/core/db/supabase/server";
 import { usersRepository } from "@/core/db/users-repository";
@@ -14,13 +15,16 @@ import {
   getRecentCodexChangesInputSchema,
   listCharacterRelationsInputSchema,
   listCodexEntriesInputSchema,
+  refreshCodexEmbeddingsInputSchema,
+  semanticSearchParamsSchema,
   searchCodexEntriesInputSchema,
   updateCharacterRelationInputSchema,
   updateCodexEntryInputSchema,
 } from "@/core/types/codex";
 import { logger } from "@/core/utils/logger";
-import { createCodexEntryForWorkForUser } from "@/features/codex/services/codex-service";
 import {
+  createCharacterRelationForWorkForUser,
+  createCodexEntryForWorkForUser,
   deleteCharacterRelationForWorkForUser,
   deleteCodexEntryForWorkForUser,
   getCodexChangelogForEntryForWorkForUser,
@@ -31,9 +35,13 @@ import {
   searchCodexEntriesForWorkForUser,
   updateCharacterRelationForWorkForUser,
   updateCodexEntryForWorkForUser,
-  createCharacterRelationForWorkForUser,
 } from "@/features/codex/services/codex-service";
+import {
+  refreshCodexEmbeddingsForWorkForUser,
+  semanticSearchCodexForWorkForUser,
+} from "@/features/codex/services/codex-search-service";
 import { codexRepository } from "@/features/codex/data/codex-repository";
+import { codexEmbeddingsRepository } from "@/features/codex/data/codex-embeddings-repository";
 import { codexChangelogRepository } from "@/features/codex/data/codex-changelog-repository";
 import { characterRelationsRepository } from "@/features/codex/data/character-relations-repository";
 
@@ -137,6 +145,8 @@ export async function createCodexEntryAction(
     usersRepository,
     codexRepository,
     changelogRepository: codexChangelogRepository,
+    embeddingsRepository: codexEmbeddingsRepository,
+    embeddingClient: { generateEmbedding },
   });
 }
 
@@ -216,6 +226,8 @@ export async function updateCodexEntryAction(
     user: contextResult.data.user,
     codexRepository,
     changelogRepository: codexChangelogRepository,
+    embeddingsRepository: codexEmbeddingsRepository,
+    embeddingClient: { generateEmbedding },
   });
 }
 
@@ -269,6 +281,61 @@ export async function searchCodexEntriesAction(
     supabaseClient: contextResult.data.supabaseClient,
     user: contextResult.data.user,
     codexRepository,
+  });
+}
+
+/**
+ * Runs semantic codex search for one work of the current user.
+ */
+export async function semanticSearchCodexAction(
+  input: unknown,
+): Promise<Awaited<ReturnType<typeof semanticSearchCodexForWorkForUser>>> {
+  const parsedInput = await parseInputOrValidationError(
+    semanticSearchParamsSchema,
+    input,
+  );
+  if (!parsedInput.success) {
+    return parsedInput;
+  }
+
+  const contextResult = await createContextOrActionError();
+  if (!contextResult.success) {
+    return contextResult;
+  }
+
+  return semanticSearchCodexForWorkForUser(parsedInput.data, {
+    supabaseClient: contextResult.data.supabaseClient,
+    user: contextResult.data.user,
+    embeddingsRepository: codexEmbeddingsRepository,
+    embeddingClient: { generateEmbedding },
+  });
+}
+
+/**
+ * Rebuilds all codex embeddings for one work of the current user.
+ */
+export async function refreshCodexEmbeddingsAction(
+  input: unknown,
+): Promise<Awaited<ReturnType<typeof refreshCodexEmbeddingsForWorkForUser>>> {
+  const parsedInput = await parseInputOrValidationError(
+    refreshCodexEmbeddingsInputSchema,
+    input,
+  );
+  if (!parsedInput.success) {
+    return parsedInput;
+  }
+
+  const contextResult = await createContextOrActionError();
+  if (!contextResult.success) {
+    return contextResult;
+  }
+
+  return refreshCodexEmbeddingsForWorkForUser(parsedInput.data, {
+    supabaseClient: contextResult.data.supabaseClient,
+    user: contextResult.data.user,
+    codexRepository,
+    embeddingsRepository: codexEmbeddingsRepository,
+    embeddingClient: { generateEmbedding, generateEmbeddings },
   });
 }
 

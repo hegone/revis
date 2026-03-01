@@ -1,0 +1,120 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { generateEmbedding, generateEmbeddings } from "@/core/ai/embedding-client";
+
+const EMBEDDING_DIMENSIONS = 1536;
+
+function createEmbeddingResponse(overrides?: { status?: number; body?: unknown }) {
+  return new Response(
+    JSON.stringify(
+      overrides?.body ?? {
+        data: [
+          {
+            index: 0,
+            embedding: Array.from({ length: EMBEDDING_DIMENSIONS }, () => 0.1),
+          },
+        ],
+        usage: {
+          prompt_tokens: 42,
+          total_tokens: 42,
+        },
+      },
+    ),
+    {
+      status: overrides?.status ?? 200,
+      headers: { "Content-Type": "application/json" },
+    },
+  );
+}
+
+describe("embedding client", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    process.env.OPENAI_API_KEY = "test-openai-key";
+  });
+
+  it("requests text-embedding-3-small and returns one embedding", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        createEmbeddingResponse({
+          body: {
+            data: [
+              {
+                index: 0,
+                embedding: Array.from({ length: EMBEDDING_DIMENSIONS }, () => 0.2),
+              },
+            ],
+            usage: {
+              prompt_tokens: 12,
+              total_tokens: 12,
+            },
+          },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const embedding = await generateEmbedding("주인공 설정");
+
+    expect(embedding).toHaveLength(EMBEDDING_DIMENSIONS);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const requestBody = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(requestBody.model).toBe("text-embedding-3-small");
+    expect(requestBody.dimensions).toBe(1536);
+    expect(requestBody.encoding_format).toBe("float");
+    expect(requestBody.input).toEqual(["주인공 설정"]);
+  });
+
+  it("truncates oversized input before calling OpenAI", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(createEmbeddingResponse());
+    vi.stubGlobal("fetch", fetchMock);
+
+    await generateEmbedding("가".repeat(60_000));
+
+    const requestBody = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
+    expect(requestBody.input[0].length).toBeLessThan(60_000);
+  });
+
+  it("throws when OpenAI returns rate-limit status", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      createEmbeddingResponse({
+        status: 429,
+        body: {
+          error: {
+            message: "Rate limit exceeded",
+          },
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(generateEmbedding("rate-limit test")).rejects.toThrow("OPENAI_RATE_LIMIT");
+  });
+
+  it("throws when OpenAI returns a non-rate-limit server error", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      createEmbeddingResponse({
+        status: 500,
+        body: {
+          error: {
+            message: "Internal server error",
+          },
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(generateEmbedding("server-error test")).rejects.toThrow(
+      "OPENAI_API_ERROR_500",
+    );
+  });
+
+  it("throws when batch size exceeds 100", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      generateEmbeddings(Array.from({ length: 101 }, (_, index) => `entry-${index}`)),
+    ).rejects.toThrow("EMBEDDING_BATCH_LIMIT_EXCEEDED");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
