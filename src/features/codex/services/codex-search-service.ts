@@ -7,7 +7,7 @@ type ServerSupabaseClient = Awaited<
   ReturnType<typeof import("@/core/db/supabase/server").createServerSupabaseClient>
 >;
 
-const MAX_TEXT_CHUNK_CHARACTERS = 10_000;
+const MAX_TEXT_CHUNK_CHARACTERS = 8_000;
 const EMBEDDING_REFRESH_MAX_ENTRIES_PER_REQUEST = 100;
 const EMBEDDING_REFRESH_BATCH_SIZE = 20;
 
@@ -289,6 +289,7 @@ export async function refreshCodexEmbeddingsForWorkForUser(
   },
 ): Promise<ActionResult<{ refreshedCount: number }>> {
   try {
+    let refreshedCount = 0;
     const entryCount = await context.codexRepository.countCodexEntriesForWork(
       context.supabaseClient,
       input.workId,
@@ -328,23 +329,51 @@ export async function refreshCodexEmbeddingsForWorkForUser(
         throw new Error("EMBEDDING_REFRESH_BATCH_SIZE_MISMATCH");
       }
 
-      await Promise.all(
-        batchEntries.map((batchEntry, index) =>
-          context.embeddingsRepository.upsertEmbeddingForEntry(
+      const upsertResults = await Promise.all(
+        batchEntries.map(async (batchEntry, index) => {
+          const latestEntry = await context.codexRepository.getCodexEntryByIdForWork(
+            context.supabaseClient,
+            input.workId,
+            batchEntry.id,
+          );
+
+          if (!latestEntry) {
+            logger.info("codex_search_service.refresh_embeddings.skipped_deleted", {
+              userId: context.user.id,
+              workId: input.workId,
+              codexEntryId: batchEntry.id,
+            });
+            return false;
+          }
+
+          if (latestEntry.updatedAt !== batchEntry.updatedAt) {
+            logger.info("codex_search_service.refresh_embeddings.skipped_stale_snapshot", {
+              userId: context.user.id,
+              workId: input.workId,
+              codexEntryId: batchEntry.id,
+              snapshotUpdatedAt: batchEntry.updatedAt,
+              latestUpdatedAt: latestEntry.updatedAt,
+            });
+            return false;
+          }
+
+          await context.embeddingsRepository.upsertEmbeddingForEntry(
             context.supabaseClient,
             input.workId,
             batchEntry.id,
             batchTextChunks[index],
             batchEmbeddings[index],
-          ),
-        ),
+          );
+          return true;
+        }),
       );
+      refreshedCount += upsertResults.filter(Boolean).length;
     }
 
     return {
       success: true,
       data: {
-        refreshedCount: entries.length,
+        refreshedCount,
       },
     };
   } catch (error: unknown) {

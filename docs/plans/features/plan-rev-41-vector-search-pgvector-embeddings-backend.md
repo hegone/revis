@@ -50,6 +50,8 @@
   - `features/codex/actions.ts` — 시맨틱 검색 Server Action 추가
   - `supabase/migrations/20260301222000_rev41_add_codex_embedding_search_rpc.sql` — 검색 RPC + unique index 추가
   - `supabase/migrations/20260301224500_rev41_escape_hybrid_keyword_wildcards.sql` — ILIKE wildcard escape 보강
+  - `supabase/migrations/20260301233000_rev41_optimize_embedding_search_rpc.sql` — 벡터/하이브리드 검색 RPC 최적화
+  - `supabase/migrations/20260301235500_rev41_hybrid_attribute_key_match.sql` — 하이브리드 검색 attributes key/value 매칭 보강
 
 ## Steps
 
@@ -89,7 +91,7 @@
 - **Scope:**
   - `generateEmbedding(text: string): Promise<number[]>`
     - OpenAI `text-embedding-3-small` 모델 사용 (1536 dimensions)
-    - 입력 텍스트 문자 기준 24,000자 상한 적용 (8,191 token 제한의 보수적 근사)
+    - 입력 텍스트 문자 기준 8,000자 상한 적용 (8,191 token 제한의 보수적 근사)
     - 에러 핸들링: rate limit, timeout, API 에러
     - 로깅: token usage, execution time (content는 로깅 금지)
   - `generateEmbeddings(texts: string[]): Promise<number[][]>`
@@ -131,7 +133,7 @@
 - **Scope:**
   - `prepareTextChunk(entry: CodexEntry): string`:
     - `name + description + attributes + speech_samples`를 줄바꿈으로 직렬화
-    - 문자 기준 24,000자 상한으로 truncate (보수적 token 상한 근사)
+    - 문자 기준 8,000자 상한으로 truncate (보수적 token 상한 근사)
   - `generateAndStoreEmbedding(userId, workId, entryId): Promise<void>`:
     1. `codexRepo.getById(entryId)` → entry
     2. `prepareTextChunk(entry)` → text
