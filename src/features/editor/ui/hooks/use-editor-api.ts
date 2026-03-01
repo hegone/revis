@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { z } from "zod";
+import type { Episode } from "@/core/types/episode";
 import type {
   AutosavePayload,
   AutosaveResponse,
@@ -156,9 +157,22 @@ export function useEditorApi(workId: string, episodeId: string) {
     });
   }, []);
 
+  const fetchFullEpisode = useCallback(
+    async (targetWorkId: string, targetEpisodeId: string): Promise<ApiResult<Episode>> => {
+      return apiFetch<{ episode: Episode }>(
+        episodePath(targetWorkId, targetEpisodeId),
+        { cache: "no-store" },
+      ).then((fetchResult) => {
+        if (!fetchResult.success) return fetchResult;
+        return { success: true, data: fetchResult.data.episode };
+      });
+    },
+    [],
+  );
+
   // Stable object identity to avoid cascading re-renders
   return useMemo(
-    () => ({ autosave, createSnapshot, listVersions, rollback, fetchFreshEpisode }),
-    [autosave, createSnapshot, listVersions, rollback, fetchFreshEpisode],
+    () => ({ autosave, createSnapshot, listVersions, rollback, fetchFreshEpisode, fetchFullEpisode }),
+    [autosave, createSnapshot, listVersions, rollback, fetchFreshEpisode, fetchFullEpisode],
   );
 }

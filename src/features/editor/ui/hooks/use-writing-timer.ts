@@ -11,6 +11,7 @@ interface UseWritingTimerReturn {
   isRunning: boolean;
   toggle: () => void;
   consumeDelta: () => number;
+  reset: (seconds: number) => void;
 }
 
 /**
@@ -75,5 +76,10 @@ export function useWritingTimer({
       document.removeEventListener("visibilitychange", onVisibilityChange);
   }, [isRunning]);
 
-  return { isRunning, toggle, consumeDelta };
+  const reset = useCallback((seconds: number) => {
+    elapsedRef.current = seconds;
+    deltaRef.current = 0;
+  }, []);
+
+  return { isRunning, toggle, consumeDelta, reset };
 }

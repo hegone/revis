@@ -96,13 +96,17 @@ const LazyAssistantSidebar = dynamic(
 
 export function EditorPageContent({
   work,
-  episode,
-  episodes,
+  episode: initialEpisode,
+  episodes: initialEpisodes,
 }: EditorPageContentProps) {
   const router = useRouter();
   const { addToast } = useToast();
   const editorRef = useRef<Editor | null>(null);
   const [editorInstance, setEditorInstance] = useState<Editor | null>(null);
+
+  // Active episode state — enables client-side episode switching without server round-trip
+  const [episode, setEpisode] = useState(initialEpisode);
+  const [isSwitchingEpisode, setIsSwitchingEpisode] = useState(false);
 
   // Panel visibility state
   const [leftOpen, setLeftOpen] = useState(true);
@@ -190,9 +194,9 @@ export function EditorPageContent({
 
   // Episode title (local editable state) + sidebar episodes list
   const [episodeTitle, setEpisodeTitle] = useState(episode.title);
-  const [sidebarEpisodes, setSidebarEpisodes] = useState(episodes);
+  const [sidebarEpisodes, setSidebarEpisodes] = useState(initialEpisodes);
   const reorderInFlightRef = useRef(false);
-  const lastConfirmedEpisodesRef = useRef(episodes);
+  const lastConfirmedEpisodesRef = useRef(initialEpisodes);
   const [currentStatus, setCurrentStatus] = useState<EpisodeStatus>(episode.status);
 
   // Version history
@@ -323,10 +327,10 @@ export function EditorPageContent({
       if (!titleResult.success) {
         addToast("제목 변경에 실패했습니다.", "error");
         setEpisodeTitle(episode.title);
-        setSidebarEpisodes(episodes);
+        setSidebarEpisodes(lastConfirmedEpisodesRef.current);
       }
     },
-    [work.id, episode.id, episode.title, episodes, addToast],
+    [work.id, episode.id, episode.title, addToast],
   );
 
   const handleStatusChange = useCallback(
@@ -346,10 +350,10 @@ export function EditorPageContent({
       if (!statusResult.success) {
         addToast("상태 변경에 실패했습니다.", "error");
         setCurrentStatus(episode.status);
-        setSidebarEpisodes(episodes);
+        setSidebarEpisodes(lastConfirmedEpisodesRef.current);
       }
     },
-    [work.id, episode.id, episode.status, episodes, addToast],
+    [work.id, episode.id, episode.status, addToast],
   );
 
   const [versionsLoading, setVersionsLoading] = useState(false);
@@ -534,14 +538,59 @@ export function EditorPageContent({
     [work.id],
   );
 
+  // --- Client-side episode switch (no server round-trip) ---
+  const switchToEpisode = useCallback(
+    async (targetEpisodeId: string) => {
+      setIsSwitchingEpisode(true);
+      const fetchResult = await editorApi.fetchFullEpisode(work.id, targetEpisodeId);
+      setIsSwitchingEpisode(false);
+
+      if (!fetchResult.success) {
+        addToast("회차를 불러오지 못했습니다.", "error");
+        return;
+      }
+
+      const newEpisode = fetchResult.data;
+
+      // Swap editor content in-place
+      const editor = editorRef.current;
+      if (editor && newEpisode.contentJson) {
+        editor.commands.setContent(newEpisode.contentJson as JSONContent);
+      } else if (editor) {
+        editor.commands.clearContent();
+      }
+
+      // Update all episode-dependent state
+      setEpisode(newEpisode);
+      setEpisodeTitle(newEpisode.title);
+      setCurrentStatus(newEpisode.status);
+      setCharCounts({
+        charCount: newEpisode.charCount,
+        charCountWithSpaces: newEpisode.charCountWithSpaces,
+        paragraphCount: 0,
+      });
+      setVersions([]);
+      writingTimer.reset(newEpisode.writingTimeSeconds);
+
+      // Update URL without server navigation
+      window.history.pushState(null, "", `/editor/${work.id}/${targetEpisodeId}`);
+    },
+    [editorApi, work.id, addToast, writingTimer],
+  );
+
   const handleSaveAndLeave = useCallback(async () => {
     const target = pendingNavTarget;
     setPendingNavTarget(null);
     await awaitSaveBeforeNavigation();
-    if (target) router.push(resolveNavTargetUrl(target));
-  }, [pendingNavTarget, awaitSaveBeforeNavigation, router, resolveNavTargetUrl]);
+    if (!target) return;
+    if (target.type === "back") {
+      router.push(resolveNavTargetUrl(target));
+    } else {
+      await switchToEpisode(target.episodeId);
+    }
+  }, [pendingNavTarget, awaitSaveBeforeNavigation, router, resolveNavTargetUrl, switchToEpisode]);
 
-  // --- Episode switch: show dialog if dirty, navigate if clean ---
+  // --- Episode switch: show dialog if dirty, switch client-side if clean ---
   const handleEpisodeClick = useCallback(
     (episodeId: string) => {
       if (episodeId === episode.id) {
@@ -553,9 +602,9 @@ export function EditorPageContent({
         return;
       }
 
-      router.push(`/editor/${work.id}/${episodeId}`);
+      void switchToEpisode(episodeId);
     },
-    [episode.id, saveState, router, work.id],
+    [episode.id, saveState, switchToEpisode],
   );
 
   // --- Export TXT ---
@@ -616,11 +665,11 @@ export function EditorPageContent({
       });
       if (!renameResult.success) {
         addToast("제목 변경에 실패했습니다.", "error");
-        setSidebarEpisodes(episodes);
+        setSidebarEpisodes(lastConfirmedEpisodesRef.current);
         if (episodeId === episode.id) setEpisodeTitle(episode.title);
       }
     },
-    [work.id, episode.id, episode.title, episodes, addToast],
+    [work.id, episode.id, episode.title, addToast],
   );
 
   // --- Delete episode from sidebar ---
@@ -787,7 +836,7 @@ export function EditorPageContent({
         )}
 
         {/* Editor area */}
-        <div className={`flex flex-1 justify-center overflow-y-auto${documentSettings.smoothScroll ? " smooth-scroll" : ""}`}>
+        <div className={`flex flex-1 justify-center overflow-y-auto transition-opacity duration-150${documentSettings.smoothScroll ? " smooth-scroll" : ""}${isSwitchingEpisode ? " pointer-events-none opacity-40" : ""}`}>
           <div className="w-full max-w-[875px] px-10 py-8">
             <TiptapEditor
               initialContent={episode.contentJson as JSONContent | null}
