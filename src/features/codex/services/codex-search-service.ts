@@ -120,7 +120,17 @@ export function prepareTextChunkForEmbedding(entry: CodexEntry): string {
     let normalizedLine = "";
     if (Array.isArray(value)) {
       const normalizedItems = value
-        .map((item) => String(item).trim())
+        .map((item) => {
+          if (item === null || item === undefined) {
+            return "";
+          }
+
+          if (typeof item === "object") {
+            return JSON.stringify(item);
+          }
+
+          return String(item).trim();
+        })
         .filter((item) => item.length > 0)
         .join(", ");
       if (normalizedItems.length > 0) {

@@ -58,6 +58,18 @@ describe("codex search service", () => {
     expect(chunk).toContain("그건 내가 처리하지.");
   });
 
+  it("serializes object items inside attribute arrays in embedding chunk", () => {
+    const chunk = prepareTextChunkForEmbedding({
+      ...baseEntry,
+      attributes: {
+        traits: [{ key: "충성", level: 3 }, { key: "의심", level: 1 }],
+      },
+    });
+
+    expect(chunk).toContain('traits: {"key":"충성","level":3}, {"key":"의심","level":1}');
+    expect(chunk).not.toContain("[object Object]");
+  });
+
   it("loads one entry, generates embedding, and upserts it", async () => {
     vi.mocked(codexRepository.getCodexEntryByIdForWork).mockResolvedValue(baseEntry);
     vi.mocked(embeddingClient.generateEmbedding).mockResolvedValue(
