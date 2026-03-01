@@ -1,0 +1,234 @@
+# REV-41 벡터 검색 — pgvector 임베딩 + 시맨틱 검색 (Backend)
+
+**Status:** Draft
+**Author:** Agent
+**Created:** 2026-03-01
+**Last Updated:** 2026-03-01
+**Linear:** REV-41
+**Parent:** REV-5
+**Assigned Agent:** Codex CLI
+**Depends on:** REV-40 (코덱스 CRUD 완료 후 진행)
+**Related Spec:** `docs/revis-backend-plan.md`, `docs/ARCHITECTURE.md`, `docs/SECURITY.md`
+
+## Goal
+
+코덱스 설정을 시맨틱 벡터 검색할 수 있는 **임베딩 생성/갱신 파이프라인 + 하이브리드 검색 API**를 구현한다.
+
+- OpenAI Embedding API로 `codex_embeddings` 생성/갱신
+- 시맨틱(벡터 코사인 유사도) + 키워드(ILIKE) 결합 검색
+- 코덱스 수정 시 임베딩 자동 갱신 (비동기)
+- IVFFlat 인덱스 활용
+
+## Context
+
+- `codex_embeddings` 테이블은 REV-1 마이그레이션에서 생성 완료:
+  ```sql
+  codex_embeddings (id, codex_entry_id FK, work_id FK, text_chunk TEXT, embedding VECTOR(1536), created_at)
+  -- IVFFlat cosine index (lists=100)
+  ```
+- pgvector 확장은 이미 활성화됨.
+- REV-40에서 codex CRUD + changelog가 구현되어 있어야 임베딩 연동 가능.
+- `docs/revis-backend-plan.md`에 정의된 임베딩 모델: OpenAI `text-embedding-3-small` (1536 dimensions).
+- 비용: ~$0.02 / 1M tokens. 설정 50개 기준 무시 가능 수준.
+
+## Non-Goals
+
+- 전체 원고(episode content) 임베딩 — 이것은 모순 검출 파이프라인에서 다룸
+- 실시간 스트리밍 검색 (자동완성) — MVP에서는 debounced 요청
+- 임베딩 모델 선택 UI — 하드코딩
+- OpenAI API 외 대체 모델 지원 — Phase 2
+
+## Approach
+
+- **Embedding 생성:** 코덱스 항목의 `name + description + attributes 주요 필드 + speech_samples`를 하나의 텍스트 청크로 조합 → OpenAI `text-embedding-3-small`로 임베딩 벡터 생성 → `codex_embeddings` upsert
+- **검색:** 쿼리 텍스트 → 임베딩 벡터 생성 → `cosine_distance` 기반 벡터 검색 + 키워드 ILIKE 병합 → 점수 합산 정렬
+- **자동 갱신:** REV-40의 codex-service에서 create/update 후 임베딩 갱신을 비동기 호출 (fire-and-forget, 에러 시 로깅만)
+- **레이어 구조:**
+  - `core/ai/embedding-client.ts` — OpenAI 임베딩 API 래퍼 (core에 위치: 다른 feature에서도 재사용)
+  - `features/codex/data/codex-embeddings-repository.ts` — 임베딩 CRUD + 벡터 검색 쿼리
+  - `features/codex/services/codex-search-service.ts` — 텍스트 청크 준비, 하이브리드 검색 오케스트레이션
+  - `features/codex/actions.ts` — 시맨틱 검색 Server Action 추가
+
+## Steps
+
+### 1. [ ] 임베딩 관련 타입 + Zod 스키마 추가
+
+- **Affected files:**
+  - Edit: `src/core/types/codex.ts` (REV-40에서 생성된 파일에 추가)
+- **Scope:**
+  - `CodexEmbedding` 타입 (DB row 매핑)
+  - `CodexSearchResult` 타입:
+    ```typescript
+    type CodexSearchResult = CodexEntry & {
+      relevanceScore: number;   // 0.0 ~ 1.0
+      matchSource: 'semantic' | 'keyword' | 'both';
+    };
+    ```
+  - `semanticSearchParamsSchema`:
+    ```typescript
+    const semanticSearchParamsSchema = z.object({
+      workId: z.string().uuid(),
+      query: z.string().min(1).max(200),
+      category: codexCategorySchema.optional(),
+      status: codexStatusSchema.optional(),
+      limit: z.number().int().min(1).max(50).default(20),
+      threshold: z.number().min(0).max(1).default(0.3),
+    });
+    ```
+- **Acceptance:**
+  - 타입이 DB 스키마와 정합
+  - `pnpm typecheck` 통과
+
+### 2. [ ] OpenAI 임베딩 클라이언트 구현
+
+- **Affected files:**
+  - Create: `src/core/ai/embedding-client.ts`
+  - Edit: `src/core/config/env.ts` (OPENAI_API_KEY 환경 변수 검증 추가, 이미 있으면 스킵)
+- **Scope:**
+  - `generateEmbedding(text: string): Promise<number[]>`
+    - OpenAI `text-embedding-3-small` 모델 사용 (1536 dimensions)
+    - 입력 텍스트 8,191 token 제한 (초과 시 truncate)
+    - 에러 핸들링: rate limit, timeout, API 에러
+    - 로깅: token usage, execution time (content는 로깅 금지)
+  - `generateEmbeddings(texts: string[]): Promise<number[][]>`
+    - 배치 처리 (최대 100개)
+  - 환경 변수: `OPENAI_API_KEY` (서버 전용, `NEXT_PUBLIC_` 접두사 없음)
+- **Acceptance:**
+  - API 호출 실패 시 에러를 throw (silent swallow 없음)
+  - 원고/설정 콘텐츠 로깅 금지
+  - `pnpm typecheck` 통과
+
+### 3. [ ] 임베딩 데이터 레이어 (Repository) 구현
+
+- **Affected files:**
+  - Create: `src/features/codex/data/codex-embeddings-repository.ts`
+- **Scope:**
+  - `upsertEmbeddingForEntry(client, workId, entryId, textChunk, embedding)`:
+    - 기존 임베딩 존재 시 UPDATE, 없으면 INSERT
+    - 한 entry당 하나의 임베딩 (1:1)
+  - `deleteEmbeddingsForEntry(client, entryId)`:
+    - codex_entries CASCADE로 자동 삭제되지만, 명시적 삭제도 지원
+  - `vectorSearchForWork(client, workId, queryEmbedding, limit, threshold)`:
+    ```sql
+    SELECT ce.*, 1 - (emb.embedding <=> $queryEmbedding::vector) AS similarity
+    FROM codex_embeddings emb
+    JOIN codex_entries ce ON ce.id = emb.codex_entry_id
+    WHERE emb.work_id = $workId
+      AND 1 - (emb.embedding <=> $queryEmbedding::vector) > $threshold
+    ORDER BY similarity DESC
+    LIMIT $limit;
+    ```
+  - `hybridSearchForWork(client, workId, queryEmbedding, keywordQuery, limit)`:
+    - 벡터 유사도 + 키워드 ILIKE 점수를 가중 합산
+    - 벡터 0.7 + 키워드 0.3 가중치 (MVP)
+    - UNION + DISTINCT로 중복 제거
+- **Acceptance:**
+  - pgvector 연산자 `<=>` (cosine distance) 사용
+  - 세션 기반 server client 전용 (RLS 활성)
+  - `pnpm typecheck` 통과
+
+### 4. [ ] 검색 서비스 구현
+
+- **Affected files:**
+  - Create: `src/features/codex/services/codex-search-service.ts`
+- **Scope:**
+  - `prepareTextChunk(entry: CodexEntry): string`:
+    - `name + "\n" + description + "\n" + flattenAttributes(attributes) + "\n" + speech_samples.join("\n")`
+    - 8,000 token 이하로 truncate
+    - 카테고리별 속성 평탄화 함수
+  - `generateAndStoreEmbedding(userId, workId, entryId): Promise<void>`:
+    1. `codexRepo.getById(entryId)` → entry
+    2. `prepareTextChunk(entry)` → text
+    3. `embeddingClient.generateEmbedding(text)` → vector
+    4. `embeddingsRepo.upsert(workId, entryId, text, vector)`
+  - `refreshAllEmbeddingsForWork(userId, workId): Promise<void>`:
+    - 모든 entry 조회 → 일괄 임베딩 생성/갱신
+    - Free 플랜 50개 제한이므로 최대 50회 API 호출 (~$0.001)
+  - `semanticSearch(userId, workId, query, filters?): Promise<CodexSearchResult[]>`:
+    1. `requireAuth` 검증
+    2. `embeddingClient.generateEmbedding(query)` → queryVector
+    3. `embeddingsRepo.hybridSearch(workId, queryVector, query, limit)` → results
+    4. 결과에 `relevanceScore`, `matchSource` 추가
+  - **REV-40 연동 (codex-service hook):**
+    - codex-service의 create/update 이후 `generateAndStoreEmbedding`를 fire-and-forget으로 호출
+    - 구현 방식: codex-service에서 search-service 함수를 직접 호출 (같은 feature 내 import 허용)
+    - 에러 시 로깅만 — 임베딩 실패가 CRUD 트랜잭션을 방해해서는 안 됨
+- **Acceptance:**
+  - 임베딩 실패가 CRUD를 롤백하지 않음 (fire-and-forget)
+  - 검색 결과에 relevanceScore 포함
+  - `pnpm typecheck` 통과
+
+### 5. [ ] Server Action + 검색 API 추가
+
+- **Affected files:**
+  - Edit: `src/features/codex/actions.ts` (REV-40에서 생성된 파일에 추가)
+- **Scope:**
+  - `semanticSearchCodexAction(params)` → `ActionResult<CodexSearchResult[]>`
+    - Zod `safeParse` → `requireAuth` → searchService.semanticSearch
+  - `refreshCodexEmbeddingsAction(workId)` → `ActionResult<void>`
+    - 전체 work 임베딩 재생성 (수동 트리거)
+    - 관리/디버깅 용도
+- **Acceptance:**
+  - 시맨틱 검색이 일반 키워드와 다른 결과를 반환함 (의미 유사도)
+  - `pnpm typecheck` 통과
+
+### 6. [ ] 테스트 추가
+
+- **Affected files:**
+  - Create: `src/features/codex/services/codex-search-service.test.ts`
+  - Create: `src/core/ai/embedding-client.test.ts`
+- **Scope:**
+  - **embedding-client 테스트:**
+    - OpenAI API mock → 정상 벡터 반환 검증
+    - 텍스트 truncate 동작 검증
+    - API 에러 시 throw 검증
+  - **search-service 테스트:**
+    - `prepareTextChunk` 조합 결과 검증
+    - `semanticSearch` 흐름: embedding 생성 → 벡터 검색 → 결과 포매팅
+    - 임베딩 갱신 fire-and-forget: 에러 시 CRUD 영향 없음
+    - 빈 결과 처리
+  - **Integration (선택적):**
+    - 실제 pgvector 검색 쿼리가 올바른 결과를 반환하는지 (로컬 Supabase)
+- **Acceptance:**
+  - 외부 API (OpenAI) 호출은 mock 처리
+  - `pnpm test` 통과
+
+### 7. [ ] 검증 및 Linear 업데이트
+
+- **Scope:**
+  - `pnpm typecheck && pnpm lint && pnpm test` 통과 확인
+  - Linear REV-41에 Verification 코멘트 기록
+- **Acceptance:**
+  - CI 게이트 통과
+  - REV-40과의 연동 검증 완료
+
+## Acceptance Criteria (Overall)
+
+- [ ] 코덱스 항목 생성/수정 시 임베딩이 자동 생성/갱신된다 (비동기, fire-and-forget).
+- [ ] 시맨틱 검색이 의미적으로 유사한 설정을 반환한다 (벡터 코사인 유사도 기반).
+- [ ] 하이브리드 검색이 벡터 + 키워드 결과를 합산하여 정렬한다.
+- [ ] 임베딩 생성 실패가 CRUD 트랜잭션에 영향을 주지 않는다.
+- [ ] OpenAI API 키가 서버 환경 변수로만 사용된다 (`NEXT_PUBLIC_` 접두사 없음).
+- [ ] `pnpm typecheck`, `pnpm lint`, `pnpm test` 모두 통과한다.
+
+## Decision Log
+
+| Date | Decision | Rationale |
+|------|----------|-----------|
+| 2026-03-01 | 모델: OpenAI `text-embedding-3-small` (1536d) | 비용 효율적 ($0.02/1M tokens), 1536d는 기존 IVFFlat 인덱스와 호환, 한국어 지원 양호 |
+| 2026-03-01 | 하이브리드 검색 가중치: 벡터 0.7 + 키워드 0.3 | 시맨틱 검색이 주 목적이므로 벡터 가중치 높게. 추후 A/B 테스트로 조정 가능 |
+| 2026-03-01 | 임베딩 갱신: fire-and-forget (비동기) | CRUD 응답 속도에 영향 없어야 함. 임베딩 실패는 검색 품질만 저하시킬 뿐 핵심 기능을 방해하지 않음 |
+| 2026-03-01 | Entry당 1개 임베딩 (1:1) | MVP에서는 설정 전체를 하나의 청크로. 대형 설정이 나오면 청크 분할 (Phase 2) |
+
+## Risks & Open Questions
+
+- [ ] IVFFlat `lists=100` 파라미터가 소규모 데이터셋(50개)에서 최적인지 — 50개면 flat scan이 더 빠를 수 있음. `lists` 값 조정 또는 HNSW 전환 고려
+- [ ] 한국어 텍스트의 OpenAI embedding 품질 — 테스트 후 판단 필요
+- [ ] OpenAI rate limit (3,500 RPM for text-embedding-3-small) — Free 플랜 50개이므로 문제 없지만 Pro/Master에서 대량 갱신 시 throttle 필요
+- [ ] 환경 변수 `OPENAI_API_KEY` 설정 — Vercel + 로컬 .env.local 모두 필요
+
+## Rollback Plan
+
+- 코드 revert로 즉시 복구
+- `codex_embeddings` 데이터는 재생성 가능하므로 데이터 복구 불필요
+- REV-40 codex-service의 fire-and-forget hook만 제거하면 이전 상태 복원
