@@ -108,6 +108,8 @@ async function trimEpisodeVersionsToLimit(
 
       if (trigger !== null) {
         query = query.eq("trigger", trigger);
+      } else {
+        query = query.is("trigger", null);
       }
 
       const { data, error: listError } = await query;
@@ -142,7 +144,7 @@ async function trimEpisodeVersionsToLimit(
     }
   };
 
-  await deleteOldestByTrigger("auto");
+  await deleteOldestByTrigger("autosave");
   await deleteOldestByTrigger(null);
 }
 

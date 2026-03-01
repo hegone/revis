@@ -5,15 +5,11 @@ import { AuthError, requireAuth } from "@/core/auth/auth-session";
 import {
   archiveWorkInputSchema,
   createWorkInputSchema,
-  getWorkInputSchema,
-  listWorksInputSchema,
   updateWorkInputSchema,
 } from "@/core/types/work";
 import {
   createEpisodeInputSchema,
   deleteEpisodeInputSchema,
-  getEpisodeInputSchema,
-  listEpisodesInputSchema,
   reorderEpisodesInputSchema,
   updateEpisodeInputSchema,
   updateEpisodeStatusInputSchema,
@@ -25,10 +21,6 @@ import {
   createEpisodeForWorkForUser,
   createWorkForUser,
   deleteEpisodeForWorkForUser,
-  getEpisodeForWorkForUser,
-  getWorkForUser,
-  listEpisodesForWorkForUser,
-  listWorksForUser,
   reorderEpisodesForWorkForUser,
   updateEpisodeForWorkForUser,
   updateEpisodeStatusForUser,
@@ -111,45 +103,6 @@ async function createContextOrActionError(): Promise<
 }
 
 /**
- * Lists works accessible to the current user.
- */
-export async function listWorksAction(
-  input: unknown = {},
-): Promise<Awaited<ReturnType<typeof listWorksForUser>>> {
-  const parsedInput = await parseInputOrValidationError(
-    listWorksInputSchema,
-    input,
-  );
-  if (!parsedInput.success) {
-    return parsedInput;
-  }
-
-  const contextResult = await createContextOrActionError();
-  if (!contextResult.success) {
-    return contextResult;
-  }
-
-  return listWorksForUser(parsedInput.data, contextResult.data);
-}
-
-/**
- * Gets one work accessible to the current user.
- */
-export async function getWorkAction(input: unknown): Promise<Awaited<ReturnType<typeof getWorkForUser>>> {
-  const parsedInput = await parseInputOrValidationError(getWorkInputSchema, input);
-  if (!parsedInput.success) {
-    return parsedInput;
-  }
-
-  const contextResult = await createContextOrActionError();
-  if (!contextResult.success) {
-    return contextResult;
-  }
-
-  return getWorkForUser(parsedInput.data, contextResult.data);
-}
-
-/**
  * Creates a work for the current user.
  */
 export async function createWorkAction(
@@ -213,50 +166,6 @@ export async function archiveWorkAction(
   }
 
   return archiveWorkForUser(parsedInput.data, contextResult.data);
-}
-
-/**
- * Lists episodes of one work for the current user.
- */
-export async function listEpisodesAction(
-  input: unknown,
-): Promise<Awaited<ReturnType<typeof listEpisodesForWorkForUser>>> {
-  const parsedInput = await parseInputOrValidationError(
-    listEpisodesInputSchema,
-    input,
-  );
-  if (!parsedInput.success) {
-    return parsedInput;
-  }
-
-  const contextResult = await createContextOrActionError();
-  if (!contextResult.success) {
-    return contextResult;
-  }
-
-  return listEpisodesForWorkForUser(parsedInput.data, contextResult.data);
-}
-
-/**
- * Gets one episode of one work for the current user.
- */
-export async function getEpisodeAction(
-  input: unknown,
-): Promise<Awaited<ReturnType<typeof getEpisodeForWorkForUser>>> {
-  const parsedInput = await parseInputOrValidationError(
-    getEpisodeInputSchema,
-    input,
-  );
-  if (!parsedInput.success) {
-    return parsedInput;
-  }
-
-  const contextResult = await createContextOrActionError();
-  if (!contextResult.success) {
-    return contextResult;
-  }
-
-  return getEpisodeForWorkForUser(parsedInput.data, contextResult.data);
 }
 
 /**

@@ -2,16 +2,22 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSONContent } from "@tiptap/react";
+import { z } from "zod";
 import { LOCAL_BACKUP_INTERVAL_MS } from "@/features/editor/types";
+import { logger } from "@/core/utils/logger";
 
 const BACKUP_TTL_MS = 24 * 60 * 60 * 1000;
 
-interface BackupEntry {
+const backupEntrySchema = z.object({
+  contentJson: z.unknown(),
+  contentText: z.string(),
+  savedAt: z.string(),
+  version: z.number(),
+});
+
+type BackupEntry = Omit<z.infer<typeof backupEntrySchema>, "contentJson"> & {
   contentJson: JSONContent;
-  contentText: string;
-  savedAt: string;
-  version: number;
-}
+};
 
 interface UseLocalBackupOptions {
   episodeId: string;
@@ -38,7 +44,13 @@ function readBackupFromStorage(key: string): BackupEntry | null {
     const stored = localStorage.getItem(key);
     if (!stored) return null;
 
-    const parsed = JSON.parse(stored) as BackupEntry;
+    const raw: unknown = JSON.parse(stored);
+    const result = backupEntrySchema.safeParse(raw);
+    if (!result.success) {
+      localStorage.removeItem(key);
+      return null;
+    }
+    const parsed = result.data as BackupEntry;
     if (!parsed.savedAt) {
       localStorage.removeItem(key);
       return null;
@@ -56,8 +68,8 @@ function readBackupFromStorage(key: string): BackupEntry | null {
     }
 
     return parsed;
-  } catch {
-    // Corrupted entry — clean up
+  } catch (error: unknown) {
+    logger.warn("local_backup.read_failed", { key }, error);
     localStorage.removeItem(key);
     return null;
   }
@@ -129,8 +141,8 @@ export function useLocalBackup({
 
       try {
         localStorage.setItem(storageKey, JSON.stringify(entry));
-      } catch {
-        // localStorage full or unavailable — silently skip
+      } catch (error: unknown) {
+        logger.warn("local_backup.write_failed", { storageKey }, error);
       }
     }, LOCAL_BACKUP_INTERVAL_MS);
 

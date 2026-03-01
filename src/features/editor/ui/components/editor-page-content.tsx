@@ -23,7 +23,7 @@ import {
   reorderEpisodesAction,
   updateEpisodeAction,
   updateEpisodeStatusAction,
-} from "@/features/works/actions";
+} from "@/features/editor/actions";
 import { useResizable } from "@/core/hooks/use-resizable";
 import { TiptapEditor } from "./tiptap-editor";
 import { EditorTitleBar } from "./editor-title-bar";
@@ -142,8 +142,8 @@ export function EditorPageContent({
     try {
       const prefs = JSON.parse(raw) as Record<string, unknown>;
       applyStoredPrefs(prefs, setFontId, setFontSize, setDocumentSettings);
-    } catch {
-      // Corrupted data — ignore
+    } catch (error: unknown) {
+      logger.warn("editor.load_prefs_failed", undefined, error);
     }
   }, []);
 
@@ -353,9 +353,15 @@ export function EditorPageContent({
     const versionsResult = await editorApi.listVersions();
     if (versionsResult.success) {
       setVersions(versionsResult.data.versions);
+    } else {
+      logger.warn("editor.load_versions_failed", {
+        workId: work.id,
+        episodeId: episode.id,
+        errorCode: versionsResult.error.code,
+      });
     }
     setVersionsLoading(false);
-  }, [editorApi, versions.length]);
+  }, [editorApi, versions.length, work.id, episode.id]);
 
   const handleRollback = useCallback(
     async (targetVersionNo: number) => {

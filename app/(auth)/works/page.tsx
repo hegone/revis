@@ -1,32 +1,38 @@
+import type { Metadata } from "next";
 import { requireAuthWithClient } from "@/core/auth/auth-session";
-import { listWorksForUser } from "@/features/works/services/works-service";
-import { worksRepository } from "@/features/works/data/works-repository";
-import { episodesRepository } from "@/features/works/data/episodes-repository";
+import type { UserPlan } from "@/core/types/work";
+import {
+  listWorksForUser,
+  getUserPlanForUser,
+  getEpisodeStatsForWorks,
+} from "@/features/works/services/works-service";
 import { WorksPageContent } from "@/features/works/ui/components/works-page-content";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "내 작품 — Revis",
 };
 
 export default async function WorksPage() {
   const { user, supabaseClient } = await requireAuthWithClient();
+  const serviceContext = { supabaseClient, user };
 
-  const [worksResult, userPlan] = await Promise.all([
-    listWorksForUser({ includeArchived: false }, { supabaseClient, user }),
-    worksRepository.getUserPlanById(supabaseClient, user.id),
+  const [worksResult, planResult] = await Promise.all([
+    listWorksForUser({ includeArchived: false }, serviceContext),
+    getUserPlanForUser(serviceContext),
   ]);
 
   if (!worksResult.success) {
     throw new Error("작품 목록을 불러오지 못했습니다.");
   }
 
-  const workIds = worksResult.data.works.map((w) => w.id);
-  const episodeStats = await episodesRepository.getEpisodeStatsByWorkIds(
-    supabaseClient,
-    workIds,
-  );
+  const userPlan: UserPlan = planResult.success ? (planResult.data.plan as UserPlan) : "free";
 
-  const statsMap = new Map(episodeStats.map((s) => [s.workId, s]));
+  const workIds = worksResult.data.works.map((w) => w.id);
+  const statsResult = await getEpisodeStatsForWorks(workIds, serviceContext);
+
+  const statsMap = statsResult.success
+    ? new Map(statsResult.data.stats.map((s) => [s.workId, s]))
+    : new Map();
 
   return (
     <WorksPageContent

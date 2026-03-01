@@ -15,23 +15,23 @@ const I = {
   arrow: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>,
 };
 
-/* ── Color Tokens ── */
+/* ── Color Tokens (mapped to CSS custom properties from globals.css) ── */
 const C = {
-  bg: "#FAFAF7",
-  bgAlt: "#F3F2EE",
-  surface: "#FFFFFF",
-  ink: "#1E293B",
-  inkLight: "#475569",
-  inkMuted: "#94A3B8",
-  coral: "#F0625E",
-  coralLight: "#FEF1F0",
-  coralDark: "#D94A47",
-  border: "#E8E6E1",
-  borderLight: "#F0EEEA",
-  accent2: "#3B82F6",
-  accent3: "#8B5CF6",
-  accent4: "#10B981",
-  warn: "#F59E0B",
+  bg: "var(--bg)",
+  bgAlt: "var(--bg-alt)",
+  surface: "var(--surface)",
+  ink: "var(--ink)",
+  inkLight: "var(--ink-light)",
+  inkMuted: "var(--ink-muted)",
+  coral: "var(--coral)",
+  coralLight: "var(--coral-light)",
+  coralDark: "var(--coral-dark)",
+  border: "var(--border)",
+  borderLight: "var(--border-light)",
+  accent2: "var(--info)",
+  accent3: "var(--purple)",
+  accent4: "var(--success)",
+  warn: "var(--warning)",
 };
 
 /* ── Codex Demo ── */

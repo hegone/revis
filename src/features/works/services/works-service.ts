@@ -8,6 +8,7 @@ import type {
 } from "@/core/types/episode";
 import type { ActionResult, ApiError } from "@/core/types/api-error";
 import type { CreateWorkInput, UpdateWorkInput, Work } from "@/core/types/work";
+import { PLAN_LIMITS } from "@/core/config/plan-limits";
 import { logger } from "@/core/utils/logger";
 import { computeEditorCharCounts } from "@/core/utils/text-metrics";
 import { episodesRepository as defaultEpisodesRepository } from "@/features/works/data/episodes-repository";
@@ -203,22 +204,24 @@ export async function createWorkForUser(
       context.user.id,
     );
 
-    if (userPlan === "free") {
+    const planKey = userPlan ?? "free";
+    const limits = PLAN_LIMITS[planKey];
+    if (limits.maxWorks !== Infinity) {
       const currentWorkCount = await worksRepository.countNonArchivedWorksForUser(
         context.supabaseClient,
         context.user.id,
       );
 
-      if (currentWorkCount >= 1) {
+      if (currentWorkCount >= limits.maxWorks) {
         return {
           success: false,
           error: {
             code: "PLAN_LIMIT_EXCEEDED",
-            message: "무료 플랜은 작품을 1개까지만 생성할 수 있습니다.",
+            message: `${limits.label} 플랜은 작품을 ${limits.maxWorks}개까지만 생성할 수 있습니다.`,
             details: {
               current: currentWorkCount,
-              limit: 1,
-              plan: "free",
+              limit: limits.maxWorks,
+              plan: planKey,
             },
           },
         };
@@ -709,6 +712,61 @@ export async function reorderEpisodesForWorkForUser(
       { userId: context.user.id, workId: input.workId },
       error,
     );
+    return {
+      success: false,
+      error: createUnexpectedError(),
+    };
+  }
+}
+
+/**
+ * Gets the plan tier for the authenticated user.
+ */
+export async function getUserPlanForUser(
+  context: WorksServiceContext,
+): Promise<ActionResult<{ plan: string }>> {
+  const worksRepository = context.worksRepository ?? defaultWorksRepository;
+
+  try {
+    const plan = await worksRepository.getUserPlanById(
+      context.supabaseClient,
+      context.user.id,
+    );
+
+    return {
+      success: true,
+      data: { plan: plan ?? "free" },
+    };
+  } catch (error: unknown) {
+    logger.error("works_service.get_user_plan.failed", { userId: context.user.id }, error);
+    return {
+      success: false,
+      error: createUnexpectedError(),
+    };
+  }
+}
+
+/**
+ * Gets aggregated episode statistics for a list of work IDs.
+ */
+export async function getEpisodeStatsForWorks(
+  workIds: string[],
+  context: WorksServiceContext,
+): Promise<ActionResult<{ stats: Awaited<ReturnType<typeof defaultEpisodesRepository.getEpisodeStatsByWorkIds>> }>> {
+  const episodesRepository = context.episodesRepository ?? defaultEpisodesRepository;
+
+  try {
+    const stats = await episodesRepository.getEpisodeStatsByWorkIds(
+      context.supabaseClient,
+      workIds,
+    );
+
+    return {
+      success: true,
+      data: { stats },
+    };
+  } catch (error: unknown) {
+    logger.error("works_service.get_episode_stats.failed", { workIds }, error);
     return {
       success: false,
       error: createUnexpectedError(),

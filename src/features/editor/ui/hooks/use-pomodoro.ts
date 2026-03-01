@@ -2,16 +2,27 @@
 
 import type { Dispatch, MutableRefObject, SetStateAction } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { z } from "zod";
 import type { PomodoroPhase, PomodoroSettings } from "@/features/editor/types";
 import { DEFAULT_POMODORO_SETTINGS } from "@/features/editor/types";
+import { logger } from "@/core/utils/logger";
 
 const SETTINGS_KEY = "revis:pomodoroSettings";
 const SESSIONS_KEY = "revis:pomodoroSessions";
 
-interface StoredSessions {
-  date: string;
-  count: number;
-}
+const pomodoroSettingsSchema = z.object({
+  workMinutes: z.number().optional(),
+  shortBreakMinutes: z.number().optional(),
+  longBreakMinutes: z.number().optional(),
+  sessionsBeforeLongBreak: z.number().optional(),
+});
+
+const storedSessionsSchema = z.object({
+  date: z.string(),
+  count: z.number(),
+});
+
+type StoredSessions = z.infer<typeof storedSessionsSchema>;
 
 function todayDateString(): string {
   return new Date().toISOString().slice(0, 10);
@@ -22,14 +33,17 @@ function loadSettings(): PomodoroSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return DEFAULT_POMODORO_SETTINGS;
-    const parsed = JSON.parse(raw) as Partial<PomodoroSettings>;
+    const result = pomodoroSettingsSchema.safeParse(JSON.parse(raw));
+    if (!result.success) return DEFAULT_POMODORO_SETTINGS;
+    const parsed = result.data;
     return {
       workMinutes: parsed.workMinutes ?? DEFAULT_POMODORO_SETTINGS.workMinutes,
       shortBreakMinutes: parsed.shortBreakMinutes ?? DEFAULT_POMODORO_SETTINGS.shortBreakMinutes,
       longBreakMinutes: parsed.longBreakMinutes ?? DEFAULT_POMODORO_SETTINGS.longBreakMinutes,
       sessionsBeforeLongBreak: parsed.sessionsBeforeLongBreak ?? DEFAULT_POMODORO_SETTINGS.sessionsBeforeLongBreak,
     };
-  } catch {
+  } catch (error: unknown) {
+    logger.warn("pomodoro.load_settings_failed", undefined, error);
     return DEFAULT_POMODORO_SETTINGS;
   }
 }
@@ -39,10 +53,12 @@ function loadSessions(): number {
   try {
     const raw = localStorage.getItem(SESSIONS_KEY);
     if (!raw) return 0;
-    const stored = JSON.parse(raw) as StoredSessions;
-    if (stored.date !== todayDateString()) return 0;
-    return stored.count;
-  } catch {
+    const result = storedSessionsSchema.safeParse(JSON.parse(raw));
+    if (!result.success) return 0;
+    if (result.data.date !== todayDateString()) return 0;
+    return result.data.count;
+  } catch (error: unknown) {
+    logger.warn("pomodoro.load_sessions_failed", undefined, error);
     return 0;
   }
 }

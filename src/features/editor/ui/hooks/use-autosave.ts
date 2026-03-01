@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import type { EditorSaveState, AutosavePayload } from "@/features/editor/types";
 import { AUTOSAVE_DEBOUNCE_MS } from "@/features/editor/types";
+import { logger } from "@/core/utils/logger";
 import type { ApiResult } from "./use-editor-api";
 import type { AutosaveResponse } from "@/features/editor/types";
 
@@ -113,8 +114,8 @@ export function useAutosave({
         if (snapshotTrigger) {
           try {
             await createSnapshotFnRef.current?.(snapshotTrigger);
-          } catch {
-            // Snapshot is best-effort; save already succeeded
+          } catch (snapshotError: unknown) {
+            logger.warn("autosave.snapshot_failed", { snapshotTrigger }, snapshotError);
           }
         }
         return true;
@@ -181,8 +182,8 @@ export function useAutosave({
       headers: { "Content-Type": "application/json" },
       body,
       keepalive: true,
-    }).catch(() => {
-      // Best-effort — nothing to do if it fails during unload
+    }).catch((error: unknown) => {
+      logger.warn("autosave.flush_on_exit_failed", undefined, error);
     });
   }, []);
 

@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef } from "react";
+import { z } from "zod";
 import type {
   AutosavePayload,
   AutosaveResponse,
   VersionsListResponse,
 } from "@/features/editor/types";
+import { logger } from "@/core/utils/logger";
 
 const BASE = "/api/works";
 
@@ -23,6 +25,15 @@ export type ApiResult<T> =
   | { success: false; error: ApiError };
 
 const FETCH_TIMEOUT_MS = 15_000;
+
+const freshEpisodeSchema = z.object({
+  version: z.number().int(),
+  contentJson: z.unknown(),
+  contentText: z.string().nullable(),
+  title: z.string().nullable(),
+});
+
+type FreshEpisodeData = z.infer<typeof freshEpisodeSchema>;
 
 async function apiFetch<T>(
   url: string,
@@ -50,6 +61,13 @@ async function apiFetch<T>(
       };
     }
 
+    if (body.data === undefined) {
+      return {
+        success: false,
+        error: { code: "INVALID_RESPONSE", message: "서버 응답에 data 필드가 없습니다." },
+      };
+    }
+    // Internal API is trusted — generic T cannot be Zod-parsed per-callsite
     return { success: true, data: body.data as T };
   } catch (error: unknown) {
     if (error instanceof DOMException && error.name === "AbortError") {
@@ -58,6 +76,7 @@ async function apiFetch<T>(
         error: { code: "TIMEOUT", message: "서버 응답 시간이 초과했습니다." },
       };
     }
+    logger.warn("editor_api.fetch_failed", { url }, error);
     return {
       success: false,
       error: { code: "NETWORK_ERROR", message: "네트워크 연결을 확인해주세요." },
@@ -120,29 +139,20 @@ export function useEditorApi(workId: string, episodeId: string) {
     );
   }, []);
 
-  interface FreshEpisodeData {
-    version: number;
-    contentJson: unknown;
-    contentText: string | null;
-    title: string | null;
-  }
-
   const fetchFreshEpisode = useCallback(async (): Promise<ApiResult<FreshEpisodeData>> => {
     return apiFetch<{ episode: Record<string, unknown> }>(
       episodePath(workIdRef.current, episodeIdRef.current),
       { cache: "no-store" },
     ).then((fetchResult) => {
       if (!fetchResult.success) return fetchResult;
-      const ep = fetchResult.data.episode;
-      return {
-        success: true,
-        data: {
-          version: ep.version as number,
-          contentJson: ep.contentJson,
-          contentText: (ep.contentText as string) ?? null,
-          title: (ep.title as string) ?? null,
-        },
-      };
+      const parsed = freshEpisodeSchema.safeParse(fetchResult.data.episode);
+      if (!parsed.success) {
+        return {
+          success: false,
+          error: { code: "PARSE_ERROR", message: "에피소드 응답 파싱에 실패했습니다." },
+        };
+      }
+      return { success: true, data: parsed.data };
     });
   }, []);
 
