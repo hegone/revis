@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import type { Editor } from "@tiptap/react";
 import type { JSONContent } from "@tiptap/react";
@@ -28,8 +29,6 @@ import { TiptapEditor } from "./tiptap-editor";
 import { EditorTitleBar } from "./editor-title-bar";
 import { EditorToolbar } from "./editor-toolbar";
 import { EditorFooter } from "./editor-footer";
-import { EpisodeSidebar } from "./episode-sidebar";
-import { AssistantSidebar } from "./assistant-sidebar";
 import { ResizeHandle } from "./resize-handle";
 import { useEditorApi } from "../hooks/use-editor-api";
 import { useAutosave } from "../hooks/use-autosave";
@@ -60,6 +59,40 @@ function applyStoredPrefs(
     setSettings((prev) => ({ ...prev, ...(prefs.documentSettings as Partial<EditorDocumentSettings>) }));
   }
 }
+
+const LazyEpisodeSidebar = dynamic(
+  () =>
+    import("./episode-sidebar").then((module) => ({
+      default: module.EpisodeSidebar,
+    })),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        className="h-full shrink-0 border-r border-border-light bg-surface/70"
+        style={{ width: 262 }}
+        aria-hidden="true"
+      />
+    ),
+  },
+);
+
+const LazyAssistantSidebar = dynamic(
+  () =>
+    import("./assistant-sidebar").then((module) => ({
+      default: module.AssistantSidebar,
+    })),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        className="h-full shrink-0 border-l border-border-light bg-surface/70"
+        style={{ width: 362 }}
+        aria-hidden="true"
+      />
+    ),
+  },
+);
 
 export function EditorPageContent({
   work,
@@ -370,19 +403,23 @@ export function EditorPageContent({
 
   // --- Keyboard shortcuts ---
   const { triggerManualSave, saveState } = autosave;
+  const handleManualSave = useCallback(() => {
+    void triggerManualSave();
+  }, [triggerManualSave]);
+
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
       const isMod = event.metaKey || event.ctrlKey;
 
       if (isMod && event.key === "s") {
         event.preventDefault();
-        triggerManualSave();
+        handleManualSave();
       }
     }
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [triggerManualSave]);
+  }, [handleManualSave]);
 
   // --- Stale data guard: in-place update if version drifted (browser back/forward cache) ---
   useEffect(() => {
@@ -435,14 +472,48 @@ export function EditorPageContent({
     }
   }, [saveState, router, work.id]);
 
+  const awaitSaveBeforeNavigation = useCallback(async () => {
+    let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+
+    try {
+      const saveOutcome = await Promise.race([
+        triggerManualSave(),
+        new Promise<"timed_out">((resolve) => {
+          timeoutHandle = setTimeout(() => resolve("timed_out"), 2_000);
+        }),
+      ]);
+
+      if (timeoutHandle !== null) {
+        clearTimeout(timeoutHandle);
+      }
+
+      if (saveOutcome === "timed_out") {
+        addToast("저장이 지연되어 우선 이동합니다. 저장 상태를 확인해주세요.", "error");
+        return;
+      }
+
+      if (!saveOutcome) {
+        addToast("저장에 실패했지만 페이지를 이동합니다.", "error");
+      }
+    } catch (error: unknown) {
+      if (timeoutHandle !== null) {
+        clearTimeout(timeoutHandle);
+      }
+
+      logger.error(
+        "editor.manual_save_before_navigation.failed",
+        { workId: work.id, episodeId: episode.id },
+        error,
+      );
+      addToast("저장 중 오류가 발생했지만 페이지를 이동합니다.", "error");
+    }
+  }, [triggerManualSave, addToast, work.id, episode.id]);
+
   const handleSaveAndLeave = useCallback(async () => {
-    triggerManualSave();
     setShowLeaveDialog(false);
-    // Give the save a moment to complete, then navigate
-    setTimeout(() => {
-      router.push(`/works/${work.id}`);
-    }, 300);
-  }, [triggerManualSave, router, work.id]);
+    await awaitSaveBeforeNavigation();
+    router.push(`/works/${work.id}`);
+  }, [awaitSaveBeforeNavigation, router, work.id]);
 
   const handleLeaveWithoutSaving = useCallback(() => {
     setShowLeaveDialog(false);
@@ -451,20 +522,18 @@ export function EditorPageContent({
 
   // --- Episode switch: save + navigate ---
   const handleEpisodeClick = useCallback(
-    (episodeId: string) => {
-      if (episodeId === episode.id) return;
+    async (episodeId: string) => {
+      if (episodeId === episode.id) {
+        return;
+      }
 
       if (saveState === "dirty" || saveState === "saving") {
-        triggerManualSave();
-        // Navigate after brief save window
-        setTimeout(() => {
-          router.push(`/editor/${work.id}/${episodeId}`);
-        }, 300);
-      } else {
-        router.push(`/editor/${work.id}/${episodeId}`);
+        await awaitSaveBeforeNavigation();
       }
+
+      router.push(`/editor/${work.id}/${episodeId}`);
     },
-    [episode.id, saveState, triggerManualSave, router, work.id],
+    [episode.id, saveState, awaitSaveBeforeNavigation, router, work.id],
   );
 
   // --- Export TXT ---
@@ -646,7 +715,7 @@ export function EditorPageContent({
         versionsLoading={versionsLoading}
         onTitleChange={handleTitleChange}
         onStatusChange={handleStatusChange}
-        onManualSave={triggerManualSave}
+        onManualSave={handleManualSave}
         onRetrySave={autosave.retrySave}
         onRollback={handleRollback}
         onLoadVersions={handleLoadVersions}
@@ -673,7 +742,7 @@ export function EditorPageContent({
       {/* Main content area: left sidebar + editor + right sidebar */}
       <div className="flex flex-1 overflow-hidden">
         {/* Episode sidebar (left) */}
-        <EpisodeSidebar
+        <LazyEpisodeSidebar
           episodes={sidebarEpisodes}
           activeEpisodeId={episode.id}
           workId={work.id}
@@ -723,7 +792,7 @@ export function EditorPageContent({
             side="right"
           />
         )}
-        <AssistantSidebar
+        <LazyAssistantSidebar
           isOpen={!focusMode && rightOpen}
           activeTab={rightTab}
           onTabChange={setRightTab}

@@ -225,7 +225,7 @@ describe("useAutosave", () => {
     expect(onSaveSuccess).toHaveBeenCalledWith("2026-02-28T14:30:00Z", 5);
   });
 
-  it("manual save cancels debounce and fires immediately", async () => {
+  it("manual save cancels debounce, fires immediately, and returns success", async () => {
     const autosaveFn = createSuccessAutosave("2026-02-28T12:00:00Z", 2);
     const createSnapshotFn = vi.fn().mockResolvedValue(undefined);
 
@@ -250,10 +250,12 @@ describe("useAutosave", () => {
     expect(result.current.saveState).toBe("dirty");
 
     // Manual save before debounce fires
+    let saveSucceeded = false;
     await act(async () => {
-      result.current.triggerManualSave();
+      saveSucceeded = await result.current.triggerManualSave();
     });
 
+    expect(saveSucceeded).toBe(true);
     expect(autosaveFn).toHaveBeenCalledTimes(1);
     expect(createSnapshotFn).toHaveBeenCalledWith("manual");
 
@@ -263,6 +265,30 @@ describe("useAutosave", () => {
     });
 
     expect(autosaveFn).toHaveBeenCalledTimes(1);
+  });
+
+  it("manual save returns false when save fails", async () => {
+    const autosaveFn = createErrorAutosave("NETWORK_ERROR", "저장 실패");
+
+    const { result } = renderHook(() =>
+      useAutosave({
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        editor: mockEditor as any,
+        workId: "w1",
+        episodeId: "e1",
+        initialVersion: 1,
+        autosaveFn,
+        autosaveEndpoint: "/api/works/w1/episodes/e1",
+      }),
+    );
+
+    let saveSucceeded = true;
+    await act(async () => {
+      saveSucceeded = await result.current.triggerManualSave();
+    });
+
+    expect(saveSucceeded).toBe(false);
+    expect(result.current.saveState).toBe("error");
   });
 
   it("does not create snapshot for debounced autosave", async () => {

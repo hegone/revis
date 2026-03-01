@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { FolderOpen, Lock } from "lucide-react";
 import type { Work, UserPlan } from "@/core/types/work";
@@ -33,6 +33,12 @@ export function WorksPageContent({ works: initialWorks, userPlan, episodeStatsMa
   const [loadingWorkId, setLoadingWorkId] = useState<string | null>(null);
 
   const canCreate = userPlan === "free" ? works.length < 1 : true;
+
+  useEffect(() => {
+    works.forEach((work) => {
+      void router.prefetch(`/works/${work.id}`);
+    });
+  }, [router, works]);
 
   const handleWorkCreated = useCallback((newWork: Work) => {
     setWorks((prev) => [newWork, ...prev]);

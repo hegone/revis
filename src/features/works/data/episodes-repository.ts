@@ -14,6 +14,12 @@ type ServerSupabaseClient = Awaited<
   ReturnType<typeof import("@/core/db/supabase/server").createServerSupabaseClient>
 >;
 
+const episodeStatsRecordSchema = z.object({
+  work_id: z.string().uuid(),
+  episode_count: z.number().int().nonnegative(),
+  char_count: z.number().int().nonnegative(),
+});
+
 function mapEpisodeRecord(record: z.infer<typeof episodeRecordSchema>): Episode {
   return {
     id: record.id,
@@ -167,10 +173,12 @@ export const episodesRepository: EpisodesRepository = {
   async getEpisodeStatsByWorkIds(supabaseClient, workIds) {
     if (workIds.length === 0) return [];
 
-    const { data, error } = await supabaseClient
-      .from("episodes")
-      .select("work_id, char_count")
-      .in("work_id", workIds);
+    const { data, error } = await supabaseClient.rpc(
+      "get_episode_stats_by_work_ids",
+      {
+        input_work_ids: workIds,
+      },
+    );
 
     if (error) {
       throw createRepositoryError(
@@ -180,19 +188,20 @@ export const episodesRepository: EpisodesRepository = {
       );
     }
 
-    const statsMap = new Map<string, { episodeCount: number; charCount: number }>();
-    for (const row of data ?? []) {
-      const existing = statsMap.get(row.work_id);
-      if (existing) {
-        existing.episodeCount += 1;
-        existing.charCount += row.char_count ?? 0;
-      } else {
-        statsMap.set(row.work_id, {
-          episodeCount: 1,
-          charCount: row.char_count ?? 0,
-        });
-      }
+    const parsed = episodeStatsRecordSchema.array().safeParse(data ?? []);
+    if (!parsed.success) {
+      throw new RepositoryError(
+        "EPISODES_STATS_PARSE_FAILED",
+        "회차 통계 응답 파싱에 실패했습니다.",
+      );
     }
+
+    const statsMap = new Map(
+      parsed.data.map((row) => [
+        row.work_id,
+        { episodeCount: row.episode_count, charCount: row.char_count },
+      ]),
+    );
 
     return workIds.map((workId) => {
       const stats = statsMap.get(workId);

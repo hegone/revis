@@ -1,5 +1,4 @@
-import { requireAuth } from "@/core/auth/auth-session";
-import { createServerSupabaseClient } from "@/core/db/supabase/server";
+import { requireAuthWithClient } from "@/core/auth/auth-session";
 import { listWorksForUser } from "@/features/works/services/works-service";
 import { worksRepository } from "@/features/works/data/works-repository";
 import { episodesRepository } from "@/features/works/data/episodes-repository";
@@ -10,10 +9,7 @@ export const metadata = {
 };
 
 export default async function WorksPage() {
-  const [user, supabaseClient] = await Promise.all([
-    requireAuth(),
-    createServerSupabaseClient(),
-  ]);
+  const { user, supabaseClient } = await requireAuthWithClient();
 
   const [worksResult, userPlan] = await Promise.all([
     listWorksForUser({ includeArchived: false }, { supabaseClient, user }),

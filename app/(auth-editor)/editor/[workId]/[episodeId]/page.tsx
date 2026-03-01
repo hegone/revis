@@ -1,8 +1,7 @@
 import { notFound } from "next/navigation";
 import { getEpisodeInputSchema, listEpisodesInputSchema } from "@/core/types/episode";
 import { getWorkInputSchema } from "@/core/types/work";
-import { requireAuth } from "@/core/auth/auth-session";
-import { createServerSupabaseClient } from "@/core/db/supabase/server";
+import { requireAuthWithClient } from "@/core/auth/auth-session";
 import {
   getEpisodeForWorkForUser,
   getWorkForUser,
@@ -26,10 +25,7 @@ export default async function EditorPage({
     notFound();
   }
 
-  const [supabaseClient, user] = await Promise.all([
-    createServerSupabaseClient(),
-    requireAuth(),
-  ]);
+  const { user, supabaseClient } = await requireAuthWithClient();
   const context = { supabaseClient, user };
 
   const [workResult, episodeResult, episodesResult] = await Promise.all([

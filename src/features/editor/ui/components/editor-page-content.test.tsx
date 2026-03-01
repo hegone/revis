@@ -31,7 +31,7 @@ vi.mock("@/features/editor/ui/hooks/use-autosave", () => ({
     saveState: "idle" as const,
     lastSavedAt: null,
     currentVersion: 1,
-    triggerManualSave: vi.fn(),
+    triggerManualSave: vi.fn().mockResolvedValue(true),
     retrySave: vi.fn(),
     resetVersion: vi.fn(),
   }),
@@ -158,7 +158,7 @@ describe("EditorPageContent", () => {
     expect(screen.getByLabelText("이탤릭")).toBeInTheDocument();
   });
 
-  it("renders sidebar tabs", () => {
+  it("renders sidebar tabs", async () => {
     render(
       <EditorPageContent
         work={MOCK_WORK}
@@ -166,7 +166,7 @@ describe("EditorPageContent", () => {
         episodes={[MOCK_EPISODE]}
       />,
     );
-    expect(screen.getByText("코덱스")).toBeInTheDocument();
+    expect(await screen.findByText("코덱스")).toBeInTheDocument();
   });
 
   it("renders resize handles for sidebars", () => {

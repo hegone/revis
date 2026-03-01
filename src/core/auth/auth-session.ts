@@ -24,6 +24,13 @@ type ServerAuthClient = {
 };
 
 /**
+ * Represents the full request-scoped Supabase server client.
+ */
+export type ServerSupabaseClient = Awaited<
+  ReturnType<typeof createServerSupabaseClient>
+>;
+
+/**
  * Represents the authenticated user information used by server-side boundaries.
  */
 export interface AuthenticatedUser {
@@ -34,8 +41,16 @@ export interface AuthenticatedUser {
 /**
  * Provides injectable dependencies for authentication utility functions.
  */
-export interface AuthDependencies {
-  createServerClient?: () => Promise<ServerAuthClient>;
+export interface AuthDependencies<TClient extends ServerAuthClient = ServerSupabaseClient> {
+  createServerClient?: () => Promise<TClient>;
+}
+
+/**
+ * Represents the authenticated session payload with the request-scoped client.
+ */
+export interface AuthSessionWithClient<TClient extends ServerAuthClient = ServerSupabaseClient> {
+  user: AuthenticatedUser;
+  supabaseClient: TClient;
 }
 
 /**
@@ -60,17 +75,23 @@ export class AuthError extends Error {
   }
 }
 
-/**
- * Loads the current authenticated user from the request session.
- *
- * Returns `null` when no valid session user can be resolved.
- */
-export async function getAuthUserOrNull(
-  dependencies: AuthDependencies = {},
-): Promise<AuthenticatedUser | null> {
+function resolveCreateServerClient<TClient extends ServerAuthClient>(
+  dependencies: AuthDependencies<TClient>,
+): () => Promise<TClient> {
+  if (dependencies.createServerClient) {
+    return dependencies.createServerClient;
+  }
+
+  return createServerSupabaseClient as unknown as () => Promise<TClient>;
+}
+
+async function getAuthSessionWithClientOrNull<
+  TClient extends ServerAuthClient = ServerSupabaseClient,
+>(
+  dependencies: AuthDependencies<TClient> = {},
+): Promise<AuthSessionWithClient<TClient> | null> {
   try {
-    const createServerClient =
-      dependencies.createServerClient ?? createServerSupabaseClient;
+    const createServerClient = resolveCreateServerClient(dependencies);
     const supabaseClient = await createServerClient();
     const { data, error } = await supabaseClient.auth.getUser();
 
@@ -79,8 +100,11 @@ export async function getAuthUserOrNull(
     }
 
     return {
-      id: data.user.id,
-      email: data.user.email ?? null,
+      user: {
+        id: data.user.id,
+        email: data.user.email ?? null,
+      },
+      supabaseClient,
     };
   } catch (error) {
     logger.warn("auth_session.get_user_failed", undefined, error);
@@ -89,10 +113,26 @@ export async function getAuthUserOrNull(
 }
 
 /**
+ * Loads the current authenticated user from the request session.
+ *
+ * Returns `null` when no valid session user can be resolved.
+ */
+export async function getAuthUserOrNull<
+  TClient extends ServerAuthClient = ServerSupabaseClient,
+>(
+  dependencies: AuthDependencies<TClient> = {},
+): Promise<AuthenticatedUser | null> {
+  const authSession = await getAuthSessionWithClientOrNull(dependencies);
+  return authSession?.user ?? null;
+}
+
+/**
  * Resolves the authenticated user or throws a typed unauthorized error.
  */
-export async function requireAuth(
-  dependencies: AuthDependencies = {},
+export async function requireAuth<
+  TClient extends ServerAuthClient = ServerSupabaseClient,
+>(
+  dependencies: AuthDependencies<TClient> = {},
 ): Promise<AuthenticatedUser> {
   const authenticatedUser = await getAuthUserOrNull(dependencies);
 
@@ -101,6 +141,23 @@ export async function requireAuth(
   }
 
   return authenticatedUser;
+}
+
+/**
+ * Resolves the authenticated user and reuses the same request-scoped Supabase client.
+ */
+export async function requireAuthWithClient<
+  TClient extends ServerAuthClient = ServerSupabaseClient,
+>(
+  dependencies: AuthDependencies<TClient> = {},
+): Promise<AuthSessionWithClient<TClient>> {
+  const authSession = await getAuthSessionWithClientOrNull(dependencies);
+
+  if (!authSession) {
+    throw new AuthError("UNAUTHORIZED", 401, "인증이 필요합니다");
+  }
+
+  return authSession;
 }
 
 /**

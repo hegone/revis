@@ -27,7 +27,7 @@ interface UseAutosaveReturn {
   saveState: EditorSaveState;
   lastSavedAt: Date | null;
   currentVersion: number;
-  triggerManualSave: () => void;
+  triggerManualSave: () => Promise<boolean>;
   retrySave: () => void;
   resetVersion: (newVersion: number) => void;
 }
@@ -83,7 +83,7 @@ export function useAutosave({
 
   const executeSave = useCallback(async (snapshotTrigger: "manual" | "autosave" | null = null) => {
     const currentEditor = editorRef.current;
-    if (!currentEditor || isSavingRef.current) return;
+    if (!currentEditor || isSavingRef.current) return false;
 
     isSavingRef.current = true;
     setSaveState("saving");
@@ -117,9 +117,11 @@ export function useAutosave({
             // Snapshot is best-effort; save already succeeded
           }
         }
+        return true;
       } else {
         setSaveState("error");
         onSaveErrorRef.current?.(saveResult.error.code, saveResult.error.message);
+        return false;
       }
     } finally {
       isSavingRef.current = false;
@@ -136,7 +138,7 @@ export function useAutosave({
 
   const triggerManualSave = useCallback(() => {
     clearDebounce();
-    void executeSave("manual");
+    return executeSave("manual");
   }, [clearDebounce, executeSave]);
 
   const retrySave = useCallback(() => {

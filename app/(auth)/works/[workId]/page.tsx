@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
-import { requireAuth } from "@/core/auth/auth-session";
-import { createServerSupabaseClient } from "@/core/db/supabase/server";
+import { requireAuthWithClient } from "@/core/auth/auth-session";
 import { getWorkInputSchema } from "@/core/types/work";
 import {
   getWorkForUser,
@@ -28,11 +27,7 @@ export default async function WorkDetailPage({
     notFound();
   }
 
-  const [user, supabaseClient] = await Promise.all([
-    requireAuth(),
-    createServerSupabaseClient(),
-  ]);
-
+  const { user, supabaseClient } = await requireAuthWithClient();
   const context = { supabaseClient, user };
 
   const [workResult, episodesResult] = await Promise.all([

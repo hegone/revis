@@ -2,11 +2,10 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LogoutButton } from "./logout-button";
 
-const mockPush = vi.fn();
-const mockRefresh = vi.fn();
+const mockReplace = vi.fn();
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mockPush, refresh: mockRefresh }),
+  useRouter: () => ({ replace: mockReplace }),
 }));
 
 describe("LogoutButton", () => {
@@ -35,8 +34,7 @@ describe("LogoutButton", () => {
       expect(global.fetch).toHaveBeenCalledWith("/api/auth/logout", {
         method: "POST",
       });
-      expect(mockPush).toHaveBeenCalledWith("/login");
-      expect(mockRefresh).toHaveBeenCalled();
+      expect(mockReplace).toHaveBeenCalledWith("/login");
     });
   });
 
@@ -48,7 +46,7 @@ describe("LogoutButton", () => {
     render(<LogoutButton />);
     await user.click(screen.getByRole("button", { name: "로그아웃" }));
     await waitFor(() => {
-      expect(mockPush).toHaveBeenCalledWith("/login");
+      expect(mockReplace).toHaveBeenCalledWith("/login");
     });
   });
 
@@ -58,7 +56,7 @@ describe("LogoutButton", () => {
     render(<LogoutButton />);
     await user.click(screen.getByRole("button", { name: "로그아웃" }));
     await waitFor(() => {
-      expect(mockPush).toHaveBeenCalledWith("/login");
+      expect(mockReplace).toHaveBeenCalledWith("/login");
     });
   });
 
@@ -76,7 +74,7 @@ describe("LogoutButton", () => {
     expect(screen.getByRole("button")).toHaveTextContent("로그아웃 중...");
     resolveLogout!({ ok: true });
     await waitFor(() => {
-      expect(mockPush).toHaveBeenCalledWith("/login");
+      expect(mockReplace).toHaveBeenCalledWith("/login");
     });
   });
 });

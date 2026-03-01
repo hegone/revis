@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 
-const mockRequireAuth = vi.fn();
+const mockRequireAuthWithClient = vi.fn();
 vi.mock("@/core/auth/auth-session", () => ({
-  requireAuth: (...args: unknown[]) => mockRequireAuth(...args),
+  requireAuthWithClient: (...args: unknown[]) => mockRequireAuthWithClient(...args),
 }));
 
 const mockNotFound = vi.fn();
@@ -11,11 +11,6 @@ vi.mock("next/navigation", () => ({
     mockNotFound(...args);
     throw new Error("NEXT_NOT_FOUND");
   },
-}));
-
-const mockCreateServerSupabaseClient = vi.fn();
-vi.mock("@/core/db/supabase/server", () => ({
-  createServerSupabaseClient: (...args: unknown[]) => mockCreateServerSupabaseClient(...args),
 }));
 
 const mockGetWorkForUser = vi.fn();
@@ -82,8 +77,10 @@ const MOCK_EPISODE = {
 describe("EditorPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockRequireAuth.mockResolvedValue(MOCK_USER);
-    mockCreateServerSupabaseClient.mockResolvedValue(MOCK_SUPABASE);
+    mockRequireAuthWithClient.mockResolvedValue({
+      user: MOCK_USER,
+      supabaseClient: MOCK_SUPABASE,
+    });
   });
 
   it("calls notFound for invalid workId", async () => {

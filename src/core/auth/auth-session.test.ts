@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   AuthError,
   assertUserOwnsResource,
   getAuthUserOrNull,
   requireAuth,
+  requireAuthWithClient,
 } from "@/core/auth/auth-session";
 
 type FakeSupabaseUser = {
@@ -93,6 +94,37 @@ describe("requireAuth", () => {
       code: "UNAUTHORIZED",
       status: 401,
     });
+  });
+});
+
+describe("requireAuthWithClient", () => {
+  it("returns authenticated user and reuses the created server client", async () => {
+    const getUser = vi.fn(async (): Promise<FakeGetUserResult> => ({
+      data: {
+        user: {
+          id: "user-2",
+          email: "writer@example.com",
+        },
+      },
+      error: null,
+    }));
+
+    const fakeSupabaseClient = {
+      auth: {
+        getUser,
+      },
+    };
+
+    const authSession = await requireAuthWithClient({
+      createServerClient: async () => fakeSupabaseClient,
+    });
+
+    expect(authSession.user).toEqual({
+      id: "user-2",
+      email: "writer@example.com",
+    });
+    expect(authSession.supabaseClient).toBe(fakeSupabaseClient);
+    expect(getUser).toHaveBeenCalledTimes(1);
   });
 });
 
