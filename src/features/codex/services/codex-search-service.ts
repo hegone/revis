@@ -175,18 +175,46 @@ export async function generateAndStoreEmbeddingForEntry(
     embeddingClient: SingleEmbeddingClient;
   },
 ): Promise<void> {
-  const entry = await context.codexRepository.getCodexEntryByIdForWork(
+  const entrySnapshot = await context.codexRepository.getCodexEntryByIdForWork(
     context.supabaseClient,
     input.workId,
     input.entryId,
   );
 
-  if (!entry) {
+  if (!entrySnapshot) {
     throw new Error("CODEX_ENTRY_NOT_FOUND_FOR_EMBEDDING");
   }
 
-  const textChunk = prepareTextChunkForEmbedding(entry);
+  const textChunk = prepareTextChunkForEmbedding(entrySnapshot);
   const embedding = await context.embeddingClient.generateEmbedding(textChunk);
+
+  // Guard against out-of-order background refreshes overwriting newer entry revisions.
+  const latestEntry = await context.codexRepository.getCodexEntryByIdForWork(
+    context.supabaseClient,
+    input.workId,
+    input.entryId,
+  );
+
+  if (!latestEntry) {
+    logger.info("codex_search_service.embedding_refresh.skipped_deleted", {
+      userId: context.user.id,
+      workId: input.workId,
+      codexEntryId: input.entryId,
+    });
+    return;
+  }
+
+  if (latestEntry.updatedAt !== entrySnapshot.updatedAt) {
+    logger.info("codex_search_service.embedding_refresh.skipped_stale_snapshot", {
+      userId: context.user.id,
+      workId: input.workId,
+      codexEntryId: input.entryId,
+      snapshotUpdatedAt: entrySnapshot.updatedAt,
+      latestUpdatedAt: latestEntry.updatedAt,
+    });
+    return;
+  }
+
   await context.embeddingsRepository.upsertEmbeddingForEntry(
     context.supabaseClient,
     input.workId,

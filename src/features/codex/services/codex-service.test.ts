@@ -345,6 +345,8 @@ describe("codex service", () => {
 
     expect(result.success).toBe(true);
     await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
     expect(embeddingClient.generateEmbedding).toHaveBeenCalledTimes(1);
     expect(embeddingsRepository.upsertEmbeddingForEntry).toHaveBeenCalledTimes(1);
   });

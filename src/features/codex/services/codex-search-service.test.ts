@@ -103,6 +103,38 @@ describe("codex search service", () => {
     );
   });
 
+  it("skips embedding upsert when entry snapshot becomes stale during generation", async () => {
+    const refreshedEntry: CodexEntry = {
+      ...baseEntry,
+      updatedAt: "2026-03-02T00:00:00.000Z",
+      description: "변경된 설명",
+    };
+    vi.mocked(codexRepository.getCodexEntryByIdForWork)
+      .mockResolvedValueOnce(baseEntry)
+      .mockResolvedValueOnce(refreshedEntry);
+    vi.mocked(embeddingClient.generateEmbedding).mockResolvedValue(
+      Array.from({ length: 1536 }, () => 0.1),
+    );
+
+    await generateAndStoreEmbeddingForEntry(
+      {
+        workId: baseEntry.workId,
+        entryId: baseEntry.id,
+      },
+      {
+        supabaseClient,
+        user,
+        codexRepository,
+        embeddingsRepository,
+        embeddingClient,
+      },
+    );
+
+    expect(codexRepository.getCodexEntryByIdForWork).toHaveBeenCalledTimes(2);
+    expect(embeddingClient.generateEmbedding).toHaveBeenCalledTimes(1);
+    expect(embeddingsRepository.upsertEmbeddingForEntry).not.toHaveBeenCalled();
+  });
+
   it("returns semantic search results from hybrid repository response", async () => {
     const searchResult: CodexSearchResult = {
       ...baseEntry,
