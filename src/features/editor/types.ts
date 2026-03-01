@@ -15,6 +15,7 @@ export interface EditorDocumentSettings {
   smartQuotes: boolean;
   autoIndent: boolean;
   showParagraphMarks: boolean;
+  smoothScroll: boolean;
 }
 
 /**
@@ -30,9 +31,17 @@ export interface EditorFont {
  * Editor font presets matching docs/design/revis-editor.jsx.
  */
 export const EDITOR_FONTS: EditorFont[] = [
-  { id: "noto-sans", label: "본고딕 (기본)", css: "'Noto Sans KR', sans-serif" },
-  { id: "noto-serif", label: "본명조", css: "'Noto Serif KR', serif" },
-  { id: "nanummyeongjo", label: "나눔명조", css: "'Nanum Myeongjo', serif" },
+  // 고딕 (sans-serif)
+  { id: "noto-sans", label: "본고딕 (기본)", css: "var(--font-noto-sans-kr), sans-serif" },
+  { id: "nanum-gothic", label: "나눔고딕", css: "var(--font-nanum-gothic), sans-serif" },
+  { id: "gowun-dodum", label: "고운돋움", css: "var(--font-gowun-dodum), sans-serif" },
+  { id: "ibm-plex-sans", label: "IBM Plex Sans", css: "var(--font-ibm-plex-sans-kr), sans-serif" },
+  { id: "gothic-a1", label: "Gothic A1", css: "var(--font-gothic-a1), sans-serif" },
+  // 명조 (serif)
+  { id: "noto-serif", label: "본명조", css: "var(--font-noto-serif-kr), serif" },
+  { id: "nanum-myeongjo", label: "나눔명조", css: "var(--font-nanum-myeongjo), serif" },
+  { id: "gowun-batang", label: "고운바탕", css: "var(--font-gowun-batang), serif" },
+  { id: "song-myung", label: "송명", css: "var(--font-song-myung), serif" },
 ];
 
 /**
@@ -50,7 +59,26 @@ export const DEFAULT_DOCUMENT_SETTINGS: EditorDocumentSettings = {
   smartQuotes: true,
   autoIndent: false,
   showParagraphMarks: false,
+  smoothScroll: true,
 };
+
+/**
+ * Document layout presets for quick configuration.
+ * Only affects the three numeric sliders (lineHeight, paragraphSpacing, textIndent).
+ */
+export interface DocumentPreset {
+  id: string;
+  label: string;
+  lineHeight: number;
+  paragraphSpacing: number;
+  textIndent: number;
+}
+
+export const DOCUMENT_PRESETS: DocumentPreset[] = [
+  { id: "compact", label: "좁게", lineHeight: 1.7, paragraphSpacing: 0.2, textIndent: 0 },
+  { id: "default", label: "기본", lineHeight: 2.15, paragraphSpacing: 0.5, textIndent: 0 },
+  { id: "spacious", label: "넓게", lineHeight: 2.6, paragraphSpacing: 1.0, textIndent: 0 },
+];
 
 /**
  * Episode status display metadata for the editor title bar dropdown.
@@ -95,6 +123,7 @@ export const VERSION_TRIGGER_DISPLAY: Record<
   { label: string; color: string }
 > = {
   manual: { label: "수동", color: "var(--info)" },
+  autosave: { label: "자동저장", color: "var(--warning)" },
   auto: { label: "자동", color: "var(--warning)" },
   status_change: { label: "상태변경", color: "var(--success)" },
   analysis: { label: "분석", color: "var(--purple)" },
@@ -128,7 +157,7 @@ export interface VersionsListResponse {
 /**
  * Autosave debounce interval in milliseconds.
  */
-export const AUTOSAVE_DEBOUNCE_MS = 30_000;
+export const AUTOSAVE_DEBOUNCE_MS = 10_000;
 
 /**
  * localStorage backup interval in milliseconds.
@@ -139,3 +168,39 @@ export const LOCAL_BACKUP_INTERVAL_MS = 60_000;
  * Default character target for the progress bar.
  */
 export const DEFAULT_CHAR_TARGET = 6_000;
+
+// ── Pomodoro Timer ──
+
+/**
+ * The current phase in a pomodoro cycle.
+ */
+export type PomodoroPhase = "work" | "short_break" | "long_break";
+
+/**
+ * User-configurable pomodoro durations and cycle length.
+ */
+export interface PomodoroSettings {
+  workMinutes: number;
+  shortBreakMinutes: number;
+  longBreakMinutes: number;
+  sessionsBeforeLongBreak: number;
+}
+
+export const DEFAULT_POMODORO_SETTINGS: PomodoroSettings = {
+  workMinutes: 25,
+  shortBreakMinutes: 5,
+  longBreakMinutes: 15,
+  sessionsBeforeLongBreak: 4,
+};
+
+/**
+ * Display metadata for each pomodoro phase.
+ */
+export const POMODORO_PHASE_DISPLAY: Record<
+  PomodoroPhase,
+  { label: string; color: string }
+> = {
+  work: { label: "집중", color: "var(--coral)" },
+  short_break: { label: "휴식", color: "var(--success)" },
+  long_break: { label: "긴 휴식", color: "var(--info)" },
+};
