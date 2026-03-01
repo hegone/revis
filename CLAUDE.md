@@ -69,7 +69,7 @@ Invoke these skills proactively based on what you are changing (do this **before
 
 - `next-best-practices` — edits under `app/`, `route.ts`, Server Actions, RSC boundaries, async `params/searchParams`, metadata, and edge entrypoints (`proxy.ts` in Next.js 16).
 - `vercel-react-best-practices` — any React/Next changes that can impact waterfalls, bundle size, hydration, global event listeners, re-renders, or rendering performance.
-- `supabase-postgres-best-practices` — Supabase SQL/migrations, RLS policies, indexes, query performance, connection management, and schema design.
+- `supabase-postgres-best-practices` — use this whenever writing, reviewing, or optimizing Postgres queries, schema design, RLS policies, indexes, or connection management.
 
 Security rules are covered in the **Security — Non-Negotiable** section below and `docs/SECURITY.md`.
 
@@ -320,7 +320,7 @@ Full token reference: `docs/DESIGN.md` and `docs/design/`
 type Plan = "free" | "pro" | "master";
 type WorkStatus = "active" | "completed" | "hiatus" | "archived";
 type EpisodeStatus = "draft" | "reviewing" | "proofread" | "ready" | "published";
-type CodexCategory = "character" | "place" | "item" | "skill" | "faction" | "event" | "custom";
+type CodexCategory = "character" | "place" | "item" | "skill" | "organization" | "event" | "custom";
 type Severity = "high" | "medium" | "low";
 type JobStatus = "pending" | "running" | "completed" | "failed" | "cancelled";
 type AnalysisType = "extract_settings" | "full_contradiction_scan" | "proofread" | "inline_check";
