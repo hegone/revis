@@ -110,7 +110,7 @@ export function CreateEpisodeModal({
             disabled={submitting}
             className="flex-[2]"
           >
-            {submitting ? "만드는 중..." : "만들고 에디터 열기"}
+            {submitting ? "만드는 중..." : "만들기"}
           </Button>
         </div>
       </div>

@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+export const MAX_EPISODE_CONTENT_TEXT_LENGTH = 100_000;
+export const MAX_EPISODE_CONTENT_JSON_SIZE = 5_000_000;
+
 /**
  * Represents the allowed episode statuses.
  */
@@ -38,6 +41,14 @@ export const episodeRecordSchema = z.object({
 });
 
 /**
+ * Parses a lightweight `episodes` table record without content payloads.
+ */
+export const episodeSummaryRecordSchema = episodeRecordSchema.omit({
+  content_json: true,
+  content_text: true,
+});
+
+/**
  * Parses create-episode action input payloads.
  */
 export const createEpisodeInputSchema = z.object({
@@ -72,8 +83,25 @@ export const updateEpisodeInputSchema = z
       .trim()
       .max(120, "회차 제목은 120자 이내여야 합니다.")
       .optional(),
-    contentJson: z.unknown().optional(),
-    contentText: z.string().optional(),
+    contentJson: z
+      .unknown()
+      .refine(
+        (value) => {
+          try {
+            return JSON.stringify(value).length <= MAX_EPISODE_CONTENT_JSON_SIZE;
+          } catch {
+            return false;
+          }
+        },
+        { message: "에디터 콘텐츠가 허용 크기를 초과합니다." },
+      )
+      .optional(),
+    contentText: z
+      .string()
+      .max(MAX_EPISODE_CONTENT_TEXT_LENGTH, {
+        message: `본문은 ${MAX_EPISODE_CONTENT_TEXT_LENGTH.toLocaleString()}자를 초과할 수 없습니다.`,
+      })
+      .optional(),
     charCount: z
       .number()
       .int("글자 수는 정수여야 합니다.")
@@ -162,16 +190,14 @@ export type EpisodeStatus = z.infer<typeof episodeStatusSchema>;
 export type EpisodeType = z.infer<typeof episodeTypeSchema>;
 
 /**
- * Represents a domain episode model.
+ * Represents a lightweight episode model for listing views.
  */
-export interface Episode {
+export interface EpisodeSummary {
   id: string;
   workId: string;
   episodeNumber: number;
   episodeType: EpisodeType;
   title: string | null;
-  contentJson: unknown | null;
-  contentText: string | null;
   charCount: number;
   charCountWithSpaces: number;
   status: EpisodeStatus;
@@ -180,6 +206,14 @@ export interface Episode {
   lastSnapshotAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * Represents a full domain episode model including content payloads.
+ */
+export interface Episode extends EpisodeSummary {
+  contentJson: unknown | null;
+  contentText: string | null;
 }
 
 /**

@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import { JetBrains_Mono, Libre_Bodoni, Noto_Sans_KR, Noto_Serif_KR } from "next/font/google";
+import {
+  JetBrains_Mono,
+  Libre_Bodoni,
+  Noto_Sans_KR,
+  Noto_Serif_KR,
+} from "next/font/google";
 import "./globals.css";
 
 const notoSansKr = Noto_Sans_KR({
@@ -39,7 +44,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ko" suppressHydrationWarning>
-      <body suppressHydrationWarning className={`${notoSansKr.variable} ${notoSerifKr.variable} ${libreBodoni.variable} ${jetBrainsMono.variable} antialiased`}>
+      <body
+        suppressHydrationWarning
+        className={`${notoSansKr.variable} ${notoSerifKr.variable} ${libreBodoni.variable} ${jetBrainsMono.variable} antialiased`}
+      >
         {children}
         <Analytics />
         <SpeedInsights />

@@ -189,7 +189,6 @@ export function AuthCard({ redirectPath, errorCode }: AuthCardProps) {
               ? redirectPath
               : "/dashboard";
           router.push(safeRedirectPath);
-          router.refresh();
           return;
         }
         setErrorMessage(actionResult.error.message);

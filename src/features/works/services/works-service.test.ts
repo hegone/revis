@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthenticatedUser } from "@/core/auth/auth-session";
 import {
   createWorkForUser,
+  listEpisodeSummariesForWorkForUser,
   reorderEpisodesForWorkForUser,
   updateEpisodeStatusForUser,
 } from "@/features/works/services/works-service";
@@ -21,6 +22,7 @@ vi.mock("@/features/works/data/works-repository", () => ({
 
 vi.mock("@/features/works/data/episodes-repository", () => ({
   episodesRepository: {
+    listEpisodeSummariesByWorkForUser: vi.fn(),
     listEpisodesByWorkForUser: vi.fn(),
     getEpisodeByIdForWork: vi.fn(),
     reorderEpisodesByIdsForWork: vi.fn(),
@@ -96,6 +98,69 @@ describe("works-service", () => {
     });
   });
 
+  it("lists episode summaries without loading episode content fields", async () => {
+    vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
+      id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+      userId: authenticatedUser.id,
+      title: "작품",
+      genre: "판타지",
+      platform: "kakaopage",
+      status: "active",
+      settings: {},
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
+    vi.mocked(episodesRepository.listEpisodeSummariesByWorkForUser).mockResolvedValue([
+      {
+        id: "31bb9184-b357-449b-95e2-cf36b32f5fdb",
+        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+        episodeNumber: 1,
+        episodeType: "main",
+        title: "1화",
+        charCount: 0,
+        charCountWithSpaces: 0,
+        status: "draft",
+        writingTimeSeconds: 0,
+        version: 1,
+        lastSnapshotAt: null,
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      },
+    ]);
+
+    const result = await listEpisodeSummariesForWorkForUser(
+      { workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc" },
+      { supabaseClient: {} as never, user: authenticatedUser },
+    );
+
+    expect(episodesRepository.listEpisodeSummariesByWorkForUser).toHaveBeenCalledWith(
+      {} as never,
+      { workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc" },
+    );
+    expect(result).toEqual({
+      success: true,
+      data: {
+        episodes: [
+          {
+            id: "31bb9184-b357-449b-95e2-cf36b32f5fdb",
+            workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+            episodeNumber: 1,
+            episodeType: "main",
+            title: "1화",
+            charCount: 0,
+            charCountWithSpaces: 0,
+            status: "draft",
+            writingTimeSeconds: 0,
+            version: 1,
+            lastSnapshotAt: null,
+            createdAt: "2026-02-28T00:00:00.000Z",
+            updatedAt: "2026-02-28T00:00:00.000Z",
+          },
+        ],
+      },
+    });
+  });
+
   it("allows backward episode status transition", async () => {
     vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
       id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
@@ -143,6 +208,7 @@ describe("works-service", () => {
       updatedAt: "2026-02-28T00:00:00.000Z",
     });
 
+
     const result = await updateEpisodeStatusForUser(
       {
         workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
@@ -185,6 +251,57 @@ describe("works-service", () => {
           createdAt: "2026-02-28T00:00:00.000Z",
           updatedAt: "2026-02-28T00:00:00.000Z",
         },
+      },
+    });
+  });
+
+  it("skips status update and snapshot creation when requested status is unchanged", async () => {
+    const existingEpisode = {
+      id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+      workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+      episodeNumber: 1,
+      episodeType: "main" as const,
+      title: "1화",
+      contentJson: { type: "doc" },
+      contentText: "본문",
+      charCount: 2,
+      charCountWithSpaces: 2,
+      status: "draft" as const,
+      writingTimeSeconds: 0,
+      version: 1,
+      lastSnapshotAt: null,
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    };
+
+    vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
+      id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+      userId: authenticatedUser.id,
+      title: "작품",
+      genre: "판타지",
+      platform: "kakaopage",
+      status: "active",
+      settings: {},
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
+    vi.mocked(episodesRepository.getEpisodeByIdForWork).mockResolvedValue(existingEpisode);
+
+    const result = await updateEpisodeStatusForUser(
+      {
+        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+        episodeId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+        status: "draft",
+      },
+      { supabaseClient: {} as never, user: authenticatedUser },
+    );
+
+    expect(episodesRepository.updateEpisodeStatusForWork).not.toHaveBeenCalled();
+    expect(episodeVersionsRepository.createSnapshotForEpisode).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      success: true,
+      data: {
+        episode: existingEpisode,
       },
     });
   });
@@ -263,50 +380,6 @@ describe("works-service", () => {
         trigger: "status_change",
       },
     );
-    expect(result.success).toBe(true);
-  });
-
-  it("does not create status_change snapshot when status does not change", async () => {
-    vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
-      id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
-      userId: authenticatedUser.id,
-      title: "작품",
-      genre: "판타지",
-      platform: "kakaopage",
-      status: "active",
-      settings: {},
-      createdAt: "2026-02-28T00:00:00.000Z",
-      updatedAt: "2026-02-28T00:00:00.000Z",
-    });
-    vi.mocked(episodesRepository.getEpisodeByIdForWork).mockResolvedValue({
-      id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
-      workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
-      episodeNumber: 1,
-      episodeType: "main",
-      title: "1화",
-      contentJson: { type: "doc" },
-      contentText: "a b\n",
-      charCount: 2,
-      charCountWithSpaces: 4,
-      status: "reviewing",
-      writingTimeSeconds: 0,
-      version: 1,
-      lastSnapshotAt: null,
-      createdAt: "2026-02-28T00:00:00.000Z",
-      updatedAt: "2026-02-28T00:00:00.000Z",
-    });
-
-    const result = await updateEpisodeStatusForUser(
-      {
-        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
-        episodeId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
-        status: "reviewing",
-      },
-      { supabaseClient: {} as never, user: authenticatedUser },
-    );
-
-    expect(episodesRepository.updateEpisodeStatusForWork).not.toHaveBeenCalled();
-    expect(episodeVersionsRepository.createSnapshotForEpisode).not.toHaveBeenCalled();
     expect(result.success).toBe(true);
   });
 

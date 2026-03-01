@@ -27,8 +27,7 @@ export function LogoutButton() {
     } catch (error) {
       logger.error("Logout request failed", { error });
     } finally {
-      router.push("/login");
-      router.refresh();
+      router.replace("/login");
       setIsLoading(false);
     }
   };

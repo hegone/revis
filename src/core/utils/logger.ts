@@ -83,7 +83,14 @@ function writeLog(
     return;
   }
 
-  console.warn(line);
+  if (level === "info") {
+    // eslint-disable-next-line no-console -- logger infrastructure must use console.info
+    console.info(line);
+    return;
+  }
+
+  // eslint-disable-next-line no-console -- logger infrastructure must use console.debug
+  console.debug(line);
 }
 
 /**

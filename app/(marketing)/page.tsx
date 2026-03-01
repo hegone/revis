@@ -1,49 +1,6 @@
-'use client';
-
-import { useState, useEffect, useRef } from "react";
-import type { CSSProperties, ReactNode } from "react";
-
-/* ── Intersection Observer ── */
-function useInView() {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const [visible, setVisible] = useState(false);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const obs = new IntersectionObserver(
-      ([e]) => { if (e.isIntersecting) setVisible(true); },
-      { threshold: 0.12 }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, []);
-  return [ref, visible] as const;
-}
-
-interface RevealProps {
-  children: ReactNode;
-  className?: string;
-  delay?: number;
-  style?: CSSProperties;
-}
-
-function Reveal({ children, className = "", delay = 0, style = {} }: RevealProps) {
-  const [ref, vis] = useInView();
-  return (
-    <div
-      ref={ref}
-      className={className}
-      style={{
-        opacity: vis ? 1 : 0,
-        transform: vis ? "translateY(0)" : "translateY(28px)",
-        transition: `opacity 0.75s cubic-bezier(0.16,1,0.3,1) ${delay}s, transform 0.75s cubic-bezier(0.16,1,0.3,1) ${delay}s`,
-        ...style,
-      }}
-    >
-      {children}
-    </div>
-  );
-}
+import { MarketingNav } from "./_components/marketing-nav";
+import { MarketingPricing } from "./_components/marketing-pricing";
+import { InViewReveal as Reveal } from "./_components/in-view-reveal";
 
 /* ── Icons (Lucide-style inline SVGs) ── */
 const I = {
@@ -56,27 +13,29 @@ const I = {
   chart: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><line x1="12" x2="12" y1="20" y2="10"/><line x1="18" x2="18" y1="20" y2="4"/><line x1="6" x2="6" y1="20" y2="16"/></svg>,
   check: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12"/></svg>,
   arrow: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>,
-  menu: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/></svg>,
-  x: <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>,
 };
 
-/* ── Color Tokens ── */
+/* ── Color Tokens (mapped to CSS custom properties from globals.css) ── */
 const C = {
-  bg: "#FAFAF7",
-  bgAlt: "#F3F2EE",
-  surface: "#FFFFFF",
-  ink: "#1E293B",
-  inkLight: "#475569",
-  inkMuted: "#94A3B8",
-  coral: "#F0625E",
-  coralLight: "#FEF1F0",
-  coralDark: "#D94A47",
-  border: "#E8E6E1",
-  borderLight: "#F0EEEA",
-  accent2: "#3B82F6",
-  accent3: "#8B5CF6",
-  accent4: "#10B981",
-  warn: "#F59E0B",
+  bg: "var(--bg)",
+  bgAlt: "var(--bg-alt)",
+  surface: "var(--surface)",
+  ink: "var(--ink)",
+  inkLight: "var(--ink-light)",
+  inkMuted: "var(--ink-muted)",
+  coral: "var(--coral)",
+  coralLight: "var(--coral-light)",
+  coralDark: "var(--coral-dark)",
+  border: "var(--border)",
+  borderLight: "var(--border-light)",
+  error: "var(--error)",
+  warning: "var(--warning)",
+  success: "var(--success)",
+  info: "var(--info)",
+  accent2: "var(--info)",
+  accent3: "var(--purple)",
+  accent4: "var(--success)",
+  warn: "var(--warning)",
 };
 
 /* ── Codex Demo ── */
@@ -113,7 +72,7 @@ const contras = [
 /* ── Features ── */
 const features = [
   { icon: I.layers, title: "코덱스", sub: "설정 자동 추출 & 구조화", desc: "회차를 분석하면 캐릭터, 장소, 아이템, 스킬이 자동으로 추출되어 구조화됩니다.", color: C.coral },
-  { icon: I.alert, title: "모순 감지", sub: "실시간 설정 충돌 알림", desc: "집필 중 기존 설정과 충돌하는 내용을 실시간으로 감지하고 알려드립니다.", color: "#E8430E" },
+  { icon: I.alert, title: "모순 감지", sub: "실시간 설정 충돌 알림", desc: "집필 중 기존 설정과 충돌하는 내용을 실시간으로 감지하고 알려드립니다.", color: C.coralDark },
   { icon: I.bookmark, title: "복선 트래커", sub: "설치부터 회수까지", desc: "복선을 등록하고 상태를 추적합니다. 30화 이상 미회수 시 자동 리마인드.", color: C.accent2 },
   { icon: I.network, title: "관계도", sub: "캐릭터 관계 시각화", desc: "캐릭터 간 관계를 시각적으로 표현하고 회차별 변화까지 추적합니다.", color: C.accent3 },
   { icon: I.shield, title: "문체 교정", sub: "웹소설 문법을 이해하는 교정", desc: '"으아아아아"를 오류로 잡지 않습니다. 진짜 오류만 정확히 잡아냅니다.', color: C.accent4 },
@@ -129,28 +88,14 @@ const plans = [
 
 /* ────────────── MAIN ────────────── */
 export default function RevisLight() {
-  const [mobNav, setMobNav] = useState(false);
-  const [scrolled, setScrolled] = useState(false);
-  const [annual, setAnnual] = useState(false);
-
-  useEffect(() => {
-    const fn = () => {
-      const nextScrolled = window.scrollY > 48;
-      setScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
-    };
-    window.addEventListener("scroll", fn, { passive: true });
-    return () => window.removeEventListener("scroll", fn);
-  }, []);
-
   return (
     <div style={{ fontFamily: "'Noto Sans KR', sans-serif", background: C.bg, color: C.ink, minHeight: "100vh", overflowX: "hidden" }}>
 
       {/* ── Styles ── */}
       <style dangerouslySetInnerHTML={{ __html: `
-        @import url('https://fonts.googleapis.com/css2?family=Libre+Bodoni:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Noto+Sans+KR:wght@300;400;500;600;700&family=Noto+Serif+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
         *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
         html{scroll-behavior:smooth}
-        ::selection{background:rgba(240,98,94,0.15);color:${C.ink}}
+        ::selection{background:color-mix(in srgb, var(--coral) 15%, transparent);color:${C.ink}}
         .font-display{font-family:'Noto Serif KR','Libre Bodoni',serif}
         .font-en{font-family:'Libre Bodoni',serif}
         .font-mono{font-family:'JetBrains Mono',monospace}
@@ -166,14 +111,18 @@ export default function RevisLight() {
         .nav-link::after{content:'';position:absolute;bottom:-4px;left:0;width:0;height:1.5px;background:${C.coral};transition:width .3s cubic-bezier(.16,1,.3,1)}
         .nav-link:hover::after{width:100%}
 
-        .btn-coral{cursor:pointer;position:relative;overflow:hidden;transition:all .25s cubic-bezier(.16,1,.3,1);background:${C.coral};color:#fff;border:none;outline:none}
-        .btn-coral:hover{background:${C.coralDark};transform:translateY(-1px);box-shadow:0 6px 24px rgba(240,98,94,.2)}
+        .btn-coral{cursor:pointer;position:relative;overflow:hidden;transition:all .25s cubic-bezier(.16,1,.3,1);background:${C.coral};color:${C.surface};border:none;outline:none}
+        .btn-coral:hover{background:${C.coralDark};transform:translateY(-1px);box-shadow:0 6px 24px color-mix(in srgb, var(--coral) 20%, transparent)}
 
         .btn-ghost{cursor:pointer;transition:all .25s;border:1.5px solid ${C.border};background:transparent;color:${C.ink}}
         .btn-ghost:hover{border-color:${C.coral};color:${C.coral};background:${C.coralLight}}
 
         .card-hover{transition:all .3s cubic-bezier(.16,1,.3,1);cursor:pointer}
-        .card-hover:hover{transform:translateY(-3px);box-shadow:0 12px 40px rgba(30,41,59,.06)}
+        .card-hover:hover{transform:translateY(-3px);box-shadow:0 12px 40px color-mix(in srgb, var(--ink) 6%, transparent)}
+        .contradiction-row{cursor:pointer;transition:background .2s}
+        .contradiction-row:hover{background:${C.bgAlt}}
+        .footer-link{font-size:13px;color:${C.inkLight};cursor:pointer;transition:color .2s}
+        .footer-link:hover{color:${C.coral}}
 
         @media(max-width:768px){
           .hide-mobile{display:none!important}
@@ -189,57 +138,16 @@ export default function RevisLight() {
       ` }} />
 
       {/* ══════════ NAV ══════════ */}
-      <nav style={{
-        position:"fixed",top:12,left:12,right:12,zIndex:1000,
-        background: scrolled ? "rgba(250,250,247,0.82)" : "transparent",
-        backdropFilter: scrolled ? "blur(20px) saturate(1.6)" : "none",
-        WebkitBackdropFilter: scrolled ? "blur(20px) saturate(1.6)" : "none",
-        border: scrolled ? `1px solid ${C.border}` : "1px solid transparent",
-        borderRadius:14,padding:"12px 24px",
-        display:"flex",alignItems:"center",justifyContent:"space-between",
-        transition:"all .35s cubic-bezier(.16,1,.3,1)"
-      }}>
-        <div style={{display:"flex",alignItems:"center",gap:9}}>
-          <div style={{
-            width:30,height:30,borderRadius:8,
-            background:C.ink,display:"flex",alignItems:"center",justifyContent:"center",
-            color:"#fff",fontWeight:700,fontSize:15,fontFamily:"'Libre Bodoni',serif"
-          }}>R</div>
-          <span className="font-en" style={{fontSize:20,fontWeight:600,color:C.ink,letterSpacing:.5}}>Revis</span>
-        </div>
-
-        <div className="hide-mobile" style={{display:"flex",alignItems:"center",gap:32,fontSize:14,fontWeight:400}}>
-          <a href="#features" className="nav-link">기능</a>
-          <a href="#codex" className="nav-link">코덱스</a>
-          <a href="#pricing" className="nav-link">요금제</a>
-          <a href="/login" className="btn-coral" style={{padding:"8px 20px",borderRadius:9,fontSize:13,fontWeight:600,letterSpacing:.3}}>
-            무료로 시작
-          </a>
-        </div>
-
-        <div className="show-mobile" style={{display:"none",cursor:"pointer",color:C.ink}} onClick={()=>setMobNav(!mobNav)}>
-          {mobNav ? I.x : I.menu}
-        </div>
-      </nav>
-
-      {/* Mobile overlay */}
-      {mobNav && (
-        <div style={{
-          position:"fixed",inset:0,background:"rgba(250,250,247,0.97)",backdropFilter:"blur(20px)",
-          zIndex:999,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:28
-        }}>
-          {["기능","코덱스","요금제"].map((t,i)=>(
-            <a key={t} href={`#${["features","codex","pricing"][i]}`} onClick={()=>setMobNav(false)}
-              style={{fontSize:24,fontWeight:500,color:C.ink,textDecoration:"none",animation:`fadeUp .4s ease ${.1*(i+1)}s both`}}>
-              {t}
-            </a>
-          ))}
-          <a href="/login" className="btn-coral" onClick={()=>setMobNav(false)}
-            style={{padding:"14px 36px",borderRadius:12,fontSize:15,fontWeight:600,marginTop:12,animation:"fadeUp .4s ease .4s both"}}>
-            무료로 시작
-          </a>
-        </div>
-      )}
+      <MarketingNav
+        colors={{
+          bg: C.bg,
+          surface: C.surface,
+          border: C.border,
+          ink: C.ink,
+          inkLight: C.inkLight,
+          coral: C.coral,
+        }}
+      />
 
       {/* ══════════ HERO ══════════ */}
       <section style={{
@@ -250,13 +158,13 @@ export default function RevisLight() {
         <div style={{position:"absolute",top:"8%",right:"8%",width:320,height:320,borderRadius:"50%",
           border:`1px solid ${C.borderLight}`,opacity:.5,pointerEvents:"none"}}/>
         <div style={{position:"absolute",bottom:"12%",left:"5%",width:200,height:200,borderRadius:"50%",
-          background:"radial-gradient(circle,rgba(240,98,94,0.04) 0%,transparent 70%)",pointerEvents:"none"}}/>
+          background:"radial-gradient(circle,color-mix(in srgb, var(--coral) 4%, transparent) 0%,transparent 70%)",pointerEvents:"none"}}/>
 
         {/* Badge */}
         <Reveal>
           <div style={{
             display:"inline-flex",alignItems:"center",gap:8,
-            background:C.coralLight,border:`1px solid rgba(240,98,94,0.12)`,
+            background:C.coralLight,border:"1px solid color-mix(in srgb, var(--coral) 12%, transparent)",
             borderRadius:100,padding:"6px 16px 6px 10px",fontSize:13,color:C.coral,fontWeight:500,marginBottom:36
           }}>
             <span style={{width:6,height:6,borderRadius:"50%",background:C.coral,animation:"pulse 2s infinite"}}/>
@@ -292,7 +200,7 @@ export default function RevisLight() {
           <div style={{display:"flex",gap:14,marginTop:40,flexWrap:"wrap",justifyContent:"center"}}>
             <a href="/login" className="btn-coral" style={{
               padding:"14px 32px",borderRadius:12,fontSize:15,fontWeight:600,
-              display:"flex",alignItems:"center",gap:8,letterSpacing:.3,textDecoration:"none",color:"#fff"
+              display:"flex",alignItems:"center",gap:8,letterSpacing:.3,textDecoration:"none",color:C.surface
             }}>
               무료로 시작하기 {I.arrow}
             </a>
@@ -307,7 +215,7 @@ export default function RevisLight() {
           <div style={{
             marginTop:64,width:"100%",maxWidth:860,
             background:C.surface,border:`1px solid ${C.border}`,borderRadius:18,overflow:"hidden",
-            boxShadow:"0 24px 64px rgba(30,41,59,0.07), 0 0 0 1px rgba(0,0,0,0.02) inset"
+            boxShadow:"0 24px 64px color-mix(in srgb, var(--ink) 7%, transparent), 0 0 0 1px color-mix(in srgb, var(--ink) 2%, transparent) inset"
           }}>
             {/* Titlebar */}
             <div style={{
@@ -315,9 +223,9 @@ export default function RevisLight() {
               borderBottom:`1px solid ${C.borderLight}`,gap:8,background:C.bgAlt
             }}>
               <div style={{display:"flex",gap:6}}>
-                <div style={{width:10,height:10,borderRadius:"50%",background:"#F87171"}}/>
-                <div style={{width:10,height:10,borderRadius:"50%",background:"#FBBF24"}}/>
-                <div style={{width:10,height:10,borderRadius:"50%",background:"#34D399"}}/>
+                <div style={{width:10,height:10,borderRadius:"50%",background:C.error}}/>
+                <div style={{width:10,height:10,borderRadius:"50%",background:C.warning}}/>
+                <div style={{width:10,height:10,borderRadius:"50%",background:C.success}}/>
               </div>
               <div style={{flex:1,textAlign:"center",fontSize:12,color:C.inkMuted,fontWeight:500}}>
                 247화 — 그림자가 삼킨 달
@@ -338,9 +246,9 @@ export default function RevisLight() {
                   <p>
                     <span style={{color:C.ink}}>도현이 </span>
                     <span style={{
-                      color:"#DC2626",background:"rgba(220,38,38,0.06)",
+                      color:C.error,background:"color-mix(in srgb, var(--error) 6%, transparent)",
                       padding:"1px 4px",borderRadius:3,
-                      borderBottom:"2px solid rgba(220,38,38,0.3)",
+                      borderBottom:"2px solid color-mix(in srgb, var(--error) 30%, transparent)",
                       fontWeight:500
                     }}>오른손</span>
                     <span style={{color:C.ink}}>으로 검을 휘둘렀다. 칼끝이 공기를 갈랐다.</span>
@@ -353,16 +261,16 @@ export default function RevisLight() {
                 width:250,borderLeft:`1px solid ${C.borderLight}`,padding:"18px 16px",
                 background:C.bgAlt,display:"flex",flexDirection:"column",gap:12
               }}>
-                <div style={{fontSize:11,fontWeight:600,color:"#DC2626",letterSpacing:1.5,textTransform:"uppercase",
+                <div style={{fontSize:11,fontWeight:600,color:C.error,letterSpacing:1.5,textTransform:"uppercase",
                   display:"flex",alignItems:"center",gap:6}}>
-                  <span style={{width:6,height:6,borderRadius:"50%",background:"#DC2626"}}/>
+                  <span style={{width:6,height:6,borderRadius:"50%",background:C.error}}/>
                   모순 감지
                 </div>
                 <div style={{
-                  background:"rgba(220,38,38,0.04)",border:"1px solid rgba(220,38,38,0.1)",
+                  background:"color-mix(in srgb, var(--error) 4%, transparent)",border:"1px solid color-mix(in srgb, var(--error) 10%, transparent)",
                   borderRadius:10,padding:14,fontSize:12.5,lineHeight:1.7,color:C.inkLight
                 }}>
-                  <strong style={{color:"#DC2626"}}>팩트 충돌</strong><br/>
+                  <strong style={{color:C.error}}>팩트 충돌</strong><br/>
                   김도현은 <strong style={{color:C.ink}}>왼손잡이</strong>입니다.<br/>
                   <span style={{color:C.inkMuted,fontSize:11}}>3화에서 확정 · 47회 언급</span>
                 </div>
@@ -495,7 +403,7 @@ export default function RevisLight() {
           <Reveal delay={0.12}>
             <div style={{
               background:C.surface,border:`1px solid ${C.border}`,borderRadius:18,overflow:"hidden",
-              boxShadow:"0 16px 48px rgba(30,41,59,0.06)"
+              boxShadow:"0 16px 48px color-mix(in srgb, var(--ink) 6%, transparent)"
             }}>
               {/* Header */}
               <div style={{
@@ -506,7 +414,7 @@ export default function RevisLight() {
                   <div style={{
                     width:38,height:38,borderRadius:10,background:C.ink,
                     display:"flex",alignItems:"center",justifyContent:"center",
-                    fontSize:16,color:"#fff",fontWeight:700
+                    fontSize:16,color:C.surface,fontWeight:700
                   }}>김</div>
                   <div>
                     <div style={{fontSize:15,fontWeight:600,color:C.ink}}>{codex.name}</div>
@@ -537,7 +445,7 @@ export default function RevisLight() {
                     {codex.grades.map((g,i)=>(
                       <div key={i} style={{display:"flex",alignItems:"center",flex:1}}>
                         <div style={{
-                          background: i===0 ? C.bgAlt : i===1 ? "rgba(59,130,246,0.08)" : C.coralLight,
+                          background: i===0 ? C.bgAlt : i===1 ? "color-mix(in srgb, var(--info) 8%, transparent)" : C.coralLight,
                           color: i===0 ? C.inkMuted : i===1 ? C.accent2 : C.coral,
                           padding:"4px 10px",borderRadius:6,fontSize:12,fontWeight:600,whiteSpace:"nowrap"
                         }}>{g.g}</div>
@@ -578,7 +486,7 @@ export default function RevisLight() {
                   {codex.quotes.map((q,i)=>(
                     <div key={i} style={{
                       fontSize:13,color:C.inkLight,fontStyle:"italic",
-                      borderLeft:`2px solid ${C.coralLight.replace("FEF1F0","F0C4C3")}`,
+                      borderLeft:"2px solid color-mix(in srgb, var(--coral) 28%, var(--surface))",
                       paddingLeft:12,marginBottom:i<codex.quotes.length-1?8:0,lineHeight:1.6
                     }}>{q}</div>
                   ))}
@@ -593,7 +501,7 @@ export default function RevisLight() {
       <section style={{padding:"100px 24px",maxWidth:920,margin:"0 auto"}}>
         <Reveal>
           <div style={{textAlign:"center",marginBottom:52}}>
-            <div className="font-mono" style={{fontSize:12,color:"#DC2626",letterSpacing:3,textTransform:"uppercase",fontWeight:500,marginBottom:16}}>
+            <div className="font-mono" style={{fontSize:12,color:C.error,letterSpacing:3,textTransform:"uppercase",fontWeight:500,marginBottom:16}}>
               Contradiction Detection
             </div>
             <h2 className="font-display section-t" style={{fontSize:"clamp(1.8rem,3.5vw,2.8rem)",fontWeight:700,color:C.ink,lineHeight:1.25}}>
@@ -604,7 +512,7 @@ export default function RevisLight() {
 
         <div style={{
           background:C.surface,border:`1px solid ${C.border}`,borderRadius:18,overflow:"hidden",
-          boxShadow:"0 12px 40px rgba(30,41,59,0.05)"
+          boxShadow:"0 12px 40px color-mix(in srgb, var(--ink) 5%, transparent)"
         }}>
           {/* Header */}
           <div style={{
@@ -613,7 +521,7 @@ export default function RevisLight() {
             background:C.bgAlt
           }}>
             <span>모순 감지 리포트 — 247화</span>
-            <span style={{background:"rgba(220,38,38,0.07)",color:"#DC2626",padding:"3px 10px",borderRadius:6,fontSize:12,fontWeight:600}}>
+            <span style={{background:"color-mix(in srgb, var(--error) 7%, transparent)",color:C.error,padding:"3px 10px",borderRadius:6,fontSize:12,fontWeight:600}}>
               3건 발견
             </span>
           </div>
@@ -624,18 +532,17 @@ export default function RevisLight() {
                 padding:"18px 22px",
                 borderBottom:i<contras.length-1?`1px solid ${C.borderLight}`:"none",
                 display:"flex",gap:14,alignItems:"flex-start",
-                cursor:"pointer",transition:"background .2s"
+                cursor:"pointer"
               }}
-                onMouseEnter={e=>e.currentTarget.style.background=C.bgAlt}
-                onMouseLeave={e=>e.currentTarget.style.background="transparent"}
+                className="contradiction-row"
               >
                 <div style={{
                   width:8,height:8,borderRadius:"50%",marginTop:6,flexShrink:0,
-                  background:c.sev==="high"?"#DC2626":c.sev==="mid"?"#F59E0B":"#10B981"
+                  background:c.sev==="high"?C.error:c.sev==="mid"?C.warning:C.success
                 }}/>
                 <div style={{flex:1}}>
                   <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:5}}>
-                    <span style={{fontSize:12.5,fontWeight:600,color:c.sev==="high"?"#DC2626":"#F59E0B"}}>{c.type}</span>
+                    <span style={{fontSize:12.5,fontWeight:600,color:c.sev==="high"?C.error:C.warning}}>{c.type}</span>
                     <span className="font-mono" style={{fontSize:11,color:C.inkMuted}}>{c.loc}</span>
                   </div>
                   <p style={{fontSize:14,lineHeight:1.6,color:C.inkLight}}>{c.desc}</p>
@@ -664,7 +571,7 @@ export default function RevisLight() {
         <div style={{display:"grid",gridTemplateColumns:"repeat(4,1fr)",gap:14}} className="grid-4">
           {[
             {genre:"회귀물",checks:["회귀 트리거 시점","전생 기억 활용","미래 지식 누설"],ac:C.coral},
-            {genre:"헌터물",checks:["등급 체계 일관성","던전 난이도 스케일링","스킬 획득 로직"],ac:"#E8430E"},
+            {genre:"헌터물",checks:["등급 체계 일관성","던전 난이도 스케일링","스킬 획득 로직"],ac:C.coralDark},
             {genre:"아카데미물",checks:["학사 일정 정합성","교우 관계 추적","시험/대회 일정"],ac:C.accent2},
             {genre:"빙의물",checks:["인격 전환 일관성","전생 지식 범위","원본 성격 유지"],ac:C.accent3},
           ].map((g,i)=>(
@@ -691,69 +598,24 @@ export default function RevisLight() {
         <Reveal>
           <div style={{textAlign:"center",marginBottom:52}}>
             <div className="font-mono" style={{fontSize:12,color:C.coral,letterSpacing:3,textTransform:"uppercase",fontWeight:500,marginBottom:16}}>Pricing</div>
-            <h2 className="font-display section-t" style={{fontSize:"clamp(1.8rem,3.5vw,2.8rem)",fontWeight:700,color:C.ink,lineHeight:1.25,marginBottom:24}}>
+            <h2 className="font-display section-t" style={{fontSize:"clamp(1.8rem,3.5vw,2.8rem)",fontWeight:700,color:C.ink,lineHeight:1.25}}>
               심플한 요금제
             </h2>
-
-            {/* Toggle */}
-            <div style={{
-              display:"inline-flex",alignItems:"center",gap:4,background:C.bgAlt,
-              borderRadius:100,padding:4,border:`1px solid ${C.borderLight}`
-            }}>
-              {[false,true].map(v=>(
-                <span key={String(v)} onClick={()=>setAnnual(v)} style={{
-                  padding:"8px 20px",borderRadius:100,fontSize:13,fontWeight:500,cursor:"pointer",
-                  color:annual===v?C.ink:C.inkMuted,
-                  background:annual===v?C.surface:"transparent",
-                  boxShadow:annual===v?"0 1px 4px rgba(0,0,0,0.06)":"none",
-                  transition:"all .25s",display:"flex",alignItems:"center",gap:6
-                }}>
-                  {v?"연간":"월간"}
-                  {v && <span style={{fontSize:10,color:C.coral,fontWeight:700,background:C.coralLight,padding:"2px 6px",borderRadius:4}}>-20%</span>}
-                </span>
-              ))}
-            </div>
           </div>
         </Reveal>
-
-        <div style={{display:"grid",gridTemplateColumns:"repeat(3,1fr)",gap:16,alignItems:"start"}} className="grid-3">
-          {plans.map((p,i)=>(
-            <Reveal key={i} delay={i*.08}>
-              <div className="card-hover" style={{
-                background:C.surface,
-                border:p.hl?`1.5px solid ${C.coral}`:`1px solid ${C.border}`,
-                borderRadius:18,padding:"32px 26px",position:"relative",overflow:"hidden"
-              }}>
-                {p.hl && <div style={{position:"absolute",top:0,left:0,right:0,height:3,background:C.coral}}/>}
-                {p.hl && (
-                  <div style={{
-                    display:"inline-block",fontSize:10,fontWeight:700,color:C.coral,
-                    background:C.coralLight,padding:"4px 10px",borderRadius:6,letterSpacing:.5,
-                    textTransform:"uppercase",marginBottom:14
-                  }}>가장 인기</div>
-                )}
-                <div style={{fontSize:19,fontWeight:600,color:C.ink,marginBottom:4}}>{p.name}</div>
-                <div style={{fontSize:13,color:C.inkMuted,marginBottom:22,fontWeight:300}}>{p.desc}</div>
-                <div style={{display:"flex",alignItems:"baseline",gap:3,marginBottom:24}}>
-                  <span className="font-display" style={{fontSize:38,fontWeight:700,color:C.ink}}>
-                    {annual?p.priceY:p.price}
-                  </span>
-                  <span style={{fontSize:14,color:C.inkMuted}}>{p.price==="0"?"원":"원/월"}</span>
-                </div>
-                <a href="/login" className={p.hl?"btn-coral":"btn-ghost"} style={{
-                  width:"100%",textAlign:"center",padding:"12px 0",borderRadius:10,fontSize:14,fontWeight:600,marginBottom:24,display:"block",textDecoration:"none"
-                }}>{p.cta}</a>
-                <div style={{display:"flex",flexDirection:"column",gap:11}}>
-                  {p.feats.map((f,j)=>(
-                    <div key={j} style={{display:"flex",alignItems:"center",gap:9,fontSize:13,color:C.inkLight}}>
-                      <span style={{color:p.hl?C.coral:C.accent4,flexShrink:0}}>{I.check}</span>{f}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </Reveal>
-          ))}
-        </div>
+        <MarketingPricing
+          plans={plans}
+          colors={{
+            surface: C.surface,
+            ink: C.ink,
+            inkMuted: C.inkMuted,
+            coral: C.coral,
+            coralLight: C.coralLight,
+            border: C.border,
+            borderLight: C.bgAlt,
+            accent4: C.accent4,
+          }}
+        />
       </section>
 
       {/* ══════════ FINAL CTA ══════════ */}
@@ -780,7 +642,7 @@ export default function RevisLight() {
         <Reveal delay={0.16}>
           <a href="/login" className="btn-coral" style={{
             display:"inline-flex",alignItems:"center",gap:8,
-            padding:"15px 36px",borderRadius:13,fontSize:16,fontWeight:600,letterSpacing:.3,textDecoration:"none",color:"#fff"
+            padding:"15px 36px",borderRadius:13,fontSize:16,fontWeight:600,letterSpacing:.3,textDecoration:"none",color:C.surface
           }}>
             무료로 시작하기 {I.arrow}
           </a>
@@ -795,7 +657,7 @@ export default function RevisLight() {
               <div style={{
                 width:26,height:26,borderRadius:7,background:C.ink,
                 display:"flex",alignItems:"center",justifyContent:"center",
-                color:"#fff",fontWeight:700,fontSize:13,fontFamily:"'Libre Bodoni',serif"
+                color:C.surface,fontWeight:700,fontSize:13,fontFamily:"'Libre Bodoni',serif"
               }}>R</div>
               <span className="font-en" style={{fontSize:17,fontWeight:600,color:C.ink}}>Revis</span>
             </div>
@@ -813,13 +675,7 @@ export default function RevisLight() {
                 <div style={{fontSize:12,fontWeight:600,color:C.inkMuted,letterSpacing:1,textTransform:"uppercase",marginBottom:14}}>{col.t}</div>
                 <div style={{display:"flex",flexDirection:"column",gap:9}}>
                   {col.ls.map((l,j)=>(
-                    <span key={j} style={{fontSize:13,color:C.inkLight,cursor:"pointer",transition:"color .2s"}}
-                      onMouseEnter={e => {
-                        e.currentTarget.style.color = C.coral;
-                      }}
-                      onMouseLeave={e => {
-                        e.currentTarget.style.color = C.inkLight;
-                      }}>
+                    <span key={j} className="footer-link">
                       {l}
                     </span>
                   ))}

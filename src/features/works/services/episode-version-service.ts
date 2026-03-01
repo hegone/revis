@@ -23,7 +23,7 @@ export interface EpisodeVersionServiceContext {
   episodeVersionsRepository?: typeof defaultEpisodeVersionsRepository;
 }
 
-type VersionCreateTrigger = "manual" | "analysis" | "status_change";
+type VersionCreateTrigger = "manual" | "autosave" | "analysis" | "status_change";
 
 function createUnexpectedError(): ApiError {
   return {
@@ -79,15 +79,17 @@ export async function listEpisodeVersionsForUser(
     context.episodeVersionsRepository ?? defaultEpisodeVersionsRepository;
 
   try {
-    const workResult = await loadActiveWorkOrNotFound({ workId: input.workId }, context);
+    // Work ownership + episode existence are independent — run in parallel
+    const [workResult, episode] = await Promise.all([
+      loadActiveWorkOrNotFound({ workId: input.workId }, context),
+      episodesRepository.getEpisodeByIdForWork(
+        context.supabaseClient,
+        { workId: input.workId, episodeId: input.episodeId },
+      ),
+    ]);
     if (!workResult.success) {
       return workResult;
     }
-
-    const episode = await episodesRepository.getEpisodeByIdForWork(
-      context.supabaseClient,
-      { workId: input.workId, episodeId: input.episodeId },
-    );
     if (!episode) {
       return {
         success: false,
@@ -140,15 +142,16 @@ export async function createEpisodeVersionSnapshotForUser(
     context.episodeVersionsRepository ?? defaultEpisodeVersionsRepository;
 
   try {
-    const workResult = await loadActiveWorkOrNotFound({ workId: input.workId }, context);
+    const [workResult, episode] = await Promise.all([
+      loadActiveWorkOrNotFound({ workId: input.workId }, context),
+      episodesRepository.getEpisodeByIdForWork(
+        context.supabaseClient,
+        { workId: input.workId, episodeId: input.episodeId },
+      ),
+    ]);
     if (!workResult.success) {
       return workResult;
     }
-
-    const episode = await episodesRepository.getEpisodeByIdForWork(
-      context.supabaseClient,
-      { workId: input.workId, episodeId: input.episodeId },
-    );
     if (!episode) {
       return {
         success: false,
@@ -218,16 +221,16 @@ export async function rollbackEpisodeToVersionForUser(
     context.episodeVersionsRepository ?? defaultEpisodeVersionsRepository;
 
   try {
-    const workResult = await loadActiveWorkOrNotFound({ workId: input.workId }, context);
+    const [workResult, episode] = await Promise.all([
+      loadActiveWorkOrNotFound({ workId: input.workId }, context),
+      episodesRepository.getEpisodeByIdForWork(
+        context.supabaseClient,
+        { workId: input.workId, episodeId: input.episodeId },
+      ),
+    ]);
     if (!workResult.success) {
       return workResult;
     }
-
-    const episode = await episodesRepository.getEpisodeByIdForWork(
-      context.supabaseClient,
-      { workId: input.workId, episodeId: input.episodeId },
-    );
-
     if (!episode) {
       return {
         success: false,

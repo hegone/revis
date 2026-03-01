@@ -5,11 +5,13 @@ import {
   createEpisodeAction,
   createWorkAction,
   reorderEpisodesAction,
+  updateEpisodeAction,
 } from "@/features/works/actions";
 import {
   createEpisodeForWorkForUser,
   createWorkForUser,
   reorderEpisodesForWorkForUser,
+  updateEpisodeForWorkForUser,
 } from "@/features/works/services/works-service";
 
 vi.mock("@/core/auth/auth-session", () => ({
@@ -34,6 +36,7 @@ vi.mock("@/features/works/services/works-service", () => ({
   createEpisodeForWorkForUser: vi.fn(),
   createWorkForUser: vi.fn(),
   reorderEpisodesForWorkForUser: vi.fn(),
+  updateEpisodeForWorkForUser: vi.fn(),
 }));
 
 vi.mock("@/core/utils/logger", () => ({
@@ -282,5 +285,22 @@ describe("works actions", () => {
       },
     });
     expect(createEpisodeForWorkForUser).not.toHaveBeenCalled();
+  });
+
+  it("rejects updateEpisodeAction when contentText exceeds the security limit", async () => {
+    const result = await updateEpisodeAction({
+      workId: "c4ef6f70-f4e4-4614-9826-145e32ff8fcd",
+      episodeId: "d82e16f3-6ba7-42eb-9f4b-7a65f31cb651",
+      contentText: "가".repeat(100_001),
+    });
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "본문은 100,000자를 초과할 수 없습니다.",
+      },
+    });
+    expect(updateEpisodeForWorkForUser).not.toHaveBeenCalled();
   });
 });

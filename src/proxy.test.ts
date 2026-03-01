@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { proxy } from "../proxy";
+import { config, proxy } from "../proxy";
 import { createServerClient } from "@supabase/ssr";
 
 vi.mock("@supabase/ssr", () => ({
@@ -8,6 +8,14 @@ vi.mock("@supabase/ssr", () => ({
 }));
 
 describe("proxy", () => {
+  function expectCspHeader(response: Response) {
+    const cspHeader = response.headers.get("content-security-policy");
+    expect(cspHeader).toBeTruthy();
+    expect(cspHeader).toContain("default-src 'self'");
+    expect(cspHeader).toContain("script-src 'self' 'unsafe-inline'");
+    expect(cspHeader).not.toContain("'strict-dynamic'");
+  }
+
   beforeEach(() => {
     vi.clearAllMocks();
     vi.unstubAllEnvs();
@@ -32,6 +40,7 @@ describe("proxy", () => {
 
     expect(response.status).toBe(307);
     expect(redirectLocation).toBe("http://localhost:3000/login?next=%2Fdashboard");
+    expectCspHeader(response);
     expect(createServerClient).toHaveBeenCalledWith(
       "https://example.supabase.co",
       "anon-key",
@@ -64,6 +73,7 @@ describe("proxy", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("x-middleware-next")).toBe("1");
+    expectCspHeader(response);
   });
 
   it("passes through routes that are not protected", async () => {
@@ -71,6 +81,21 @@ describe("proxy", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("x-middleware-next")).toBe("1");
+    expectCspHeader(response);
     expect(createServerClient).not.toHaveBeenCalled();
+  });
+
+  it("uses a matcher that excludes API/static routes and prefetch requests", () => {
+    expect(config).toEqual({
+      matcher: [
+        {
+          source: "/((?!api|_next/static|_next/image|favicon.ico).*)",
+          missing: [
+            { type: "header", key: "next-router-prefetch" },
+            { type: "header", key: "purpose", value: "prefetch" },
+          ],
+        },
+      ],
+    });
   });
 });

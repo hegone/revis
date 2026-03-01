@@ -10,6 +10,8 @@ export function resolveAppOrigin(requestOrigin: string): string {
   const configuredAppUrl = process.env.NEXT_PUBLIC_APP_URL;
   const hasValidConfiguredOrigin = configuredAppUrl && URL.canParse(configuredAppUrl);
 
+  // SECURITY: Preview-origin trust relies on Vercel's managed x-forwarded-* headers.
+  // If deployed outside Vercel, validate requestOrigin against an allowlist.
   if (isPreviewDeployment) {
     if (URL.canParse(requestOrigin)) {
       return new URL(requestOrigin).origin;

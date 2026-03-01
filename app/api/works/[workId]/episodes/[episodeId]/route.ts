@@ -3,63 +3,40 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { AuthError, requireAuth } from "@/core/auth/auth-session";
 import { createServerSupabaseClient } from "@/core/db/supabase/server";
-import { getEpisodeInputSchema } from "@/core/types/episode";
+import {
+  getEpisodeInputSchema,
+  MAX_EPISODE_CONTENT_JSON_SIZE,
+  MAX_EPISODE_CONTENT_TEXT_LENGTH,
+} from "@/core/types/episode";
 import { logger } from "@/core/utils/logger";
+import {
+  createValidationErrorResponse,
+  createTypedErrorResponse,
+  mapServiceErrorToStatus,
+} from "@/core/utils/api-route-helpers";
+import { consumeWriteApiRateLimit } from "@/core/utils/write-api-rate-limit";
 import { autosaveEpisodeForUser } from "@/features/works/services/episode-editor-service";
 import { getEpisodeForWorkForUser } from "@/features/works/services/works-service";
 
 const autosaveBodySchema = z.object({
-  content_json: z.unknown(),
-  content_text: z.string(),
-  writing_time_delta_seconds: z.number().int().nonnegative(),
-  client_version: z.number().int().positive().optional(),
-}).refine((value) => value.client_version !== undefined, {
-  path: ["client_version"],
-  message: "클라이언트 버전(client_version)이 필요합니다.",
-});
-
-function createValidationErrorResponse(message: string) {
-  return NextResponse.json(
-    {
-      error: {
-        code: "VALIDATION_ERROR",
-        message,
-      },
+  content_json: z.unknown().refine(
+    (value) => {
+      try {
+        return JSON.stringify(value).length <= MAX_EPISODE_CONTENT_JSON_SIZE;
+      } catch {
+        return false;
+      }
     },
-    { status: 400 },
-  );
-}
-
-function createTypedErrorResponse(
-  status: number,
-  error: { code: string; message: string; details?: Record<string, unknown> },
-) {
-  return NextResponse.json({ error }, { status });
-}
-
-function mapServiceErrorToStatus(code: string): number {
-  if (code === "VALIDATION_ERROR" || code === "INVALID_EPISODE_STATUS" || code === "INVALID_EPISODE_CONTENT") {
-    return 400;
-  }
-
-  if (code === "UNAUTHORIZED") {
-    return 401;
-  }
-
-  if (code === "FORBIDDEN") {
-    return 403;
-  }
-
-  if (code === "NOT_FOUND" || code === "VERSION_NOT_FOUND") {
-    return 404;
-  }
-
-  if (code === "CONCURRENT_UPDATE" || code === "STATUS_TRANSITION_CONFLICT") {
-    return 409;
-  }
-
-  return 500;
-}
+    { message: "에디터 콘텐츠가 허용 크기를 초과합니다." },
+  ),
+  content_text: z.string().max(MAX_EPISODE_CONTENT_TEXT_LENGTH, {
+    message: `본문은 ${MAX_EPISODE_CONTENT_TEXT_LENGTH.toLocaleString()}자를 초과할 수 없습니다.`,
+  }),
+  writing_time_delta_seconds: z.number().int().nonnegative().max(86_400, {
+    message: "집필 시간 증분 값이 유효하지 않습니다.",
+  }),
+  client_version: z.number().int().positive(),
+});
 
 async function createContext() {
   const [supabaseClient, user] = await Promise.all([
@@ -126,7 +103,8 @@ export async function PATCH(
   let rawBody: unknown;
   try {
     rawBody = await request.json();
-  } catch {
+  } catch (error: unknown) {
+    logger.warn("episodes_route.patch.invalid_json", { workId: parsedParams.data.workId }, error);
     return createValidationErrorResponse("요청 본문 형식이 올바르지 않습니다.");
   }
 
@@ -136,12 +114,21 @@ export async function PATCH(
   }
 
   const clientVersion = parsedBody.data.client_version;
-  if (clientVersion === undefined) {
-    return createValidationErrorResponse("클라이언트 버전(client_version)이 필요합니다.");
-  }
 
   try {
     const serviceContext = await createContext();
+    const rateLimitResult = consumeWriteApiRateLimit({
+      userId: serviceContext.user.id,
+      routeKey: "episodes.patch",
+    });
+    if (!rateLimitResult.allowed) {
+      return createTypedErrorResponse(429, {
+        code: "RATE_LIMITED",
+        message: "요청이 너무 많습니다. 잠시 후 다시 시도해주세요.",
+        details: { retryAfterSeconds: rateLimitResult.retryAfterSeconds },
+      });
+    }
+
     const result = await autosaveEpisodeForUser(
       {
         workId: parsedParams.data.workId,
@@ -161,7 +148,7 @@ export async function PATCH(
     return NextResponse.json(
       {
         data: {
-          saved_at: result.data.savedAt,
+          savedAt: result.data.savedAt,
           version: result.data.version,
         },
       },
