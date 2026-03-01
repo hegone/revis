@@ -292,19 +292,27 @@ export async function createCodexEntryForWorkForUser(
       data: { entry },
     };
   } catch (error: unknown) {
-    if (
-      error instanceof RepositoryError &&
-      error.code === "CODEX_CREATE_FAILED" &&
-      error.details?.hint === "PLAN_LIMIT_EXCEEDED"
-    ) {
-      return {
-        success: false,
-        error: {
-          code: "PLAN_LIMIT_EXCEEDED",
-          message: "현재 요금제의 설정 개수 제한에 도달했습니다.",
-          details: error.details,
-        },
-      };
+    if (error instanceof RepositoryError && error.code === "CODEX_CREATE_FAILED") {
+      if (error.details?.hint === "PLAN_LIMIT_EXCEEDED") {
+        return {
+          success: false,
+          error: {
+            code: "PLAN_LIMIT_EXCEEDED",
+            message: "현재 요금제의 설정 개수 제한에 도달했습니다.",
+            details: error.details,
+          },
+        };
+      }
+
+      if (error.dbCode === "23503" || error.dbCode === "42501") {
+        return {
+          success: false,
+          error: {
+            code: "NOT_FOUND",
+            message: "작품을 찾을 수 없습니다.",
+          },
+        };
+      }
     }
 
     logger.error(

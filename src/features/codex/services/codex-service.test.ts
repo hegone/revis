@@ -130,6 +130,39 @@ describe("codex service", () => {
     });
   });
 
+  it.each(["23503", "42501"])(
+    "returns NOT_FOUND when create fails with db code %s",
+    async (dbCode) => {
+      vi.mocked(usersRepository.getUserPlanById).mockResolvedValue("master");
+      vi.mocked(codexRepository.createCodexEntryForWork).mockRejectedValue(
+        new RepositoryError("CODEX_CREATE_FAILED", "설정을 생성하지 못했습니다.", dbCode),
+      );
+
+      const result = await createCodexEntryForWorkForUser(
+        {
+          workId: baseEntry.workId,
+          category: "character",
+          name: "새 설정",
+        },
+        {
+          supabaseClient,
+          user,
+          usersRepository,
+          codexRepository,
+          changelogRepository,
+        },
+      );
+
+      expect(result).toEqual({
+        success: false,
+        error: {
+          code: "NOT_FOUND",
+          message: "작품을 찾을 수 없습니다.",
+        },
+      });
+    },
+  );
+
   it("lists codex entries for work", async () => {
     vi.mocked(codexRepository.listCodexEntriesForWork).mockResolvedValue([baseEntry]);
 
