@@ -7,7 +7,7 @@ type ServerSupabaseClient = Awaited<
   ReturnType<typeof import("@/core/db/supabase/server").createServerSupabaseClient>
 >;
 
-const MAX_TEXT_CHUNK_CHARACTERS = 24_000;
+const MAX_TEXT_CHUNK_CHARACTERS = 10_000;
 const EMBEDDING_REFRESH_MAX_ENTRIES_PER_REQUEST = 100;
 const EMBEDDING_REFRESH_BATCH_SIZE = 20;
 
