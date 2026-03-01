@@ -5,6 +5,7 @@ import { AuthError, requireAuth } from "@/core/auth/auth-session";
 import { createServerSupabaseClient } from "@/core/db/supabase/server";
 import { getEpisodeInputSchema } from "@/core/types/episode";
 import { logger } from "@/core/utils/logger";
+import { consumeWriteApiRateLimit } from "@/core/utils/write-api-rate-limit";
 import { rollbackEpisodeToVersionForUser } from "@/features/works/services/episode-version-service";
 
 const rollbackBodySchema = z.object({
@@ -86,6 +87,18 @@ export async function POST(
 
   try {
     const serviceContext = await createContext();
+    const rateLimitResult = consumeWriteApiRateLimit({
+      userId: serviceContext.user.id,
+      routeKey: "episode-rollback.post",
+    });
+    if (!rateLimitResult.allowed) {
+      return createTypedErrorResponse(429, {
+        code: "RATE_LIMITED",
+        message: "요청이 너무 많습니다. 잠시 후 다시 시도해주세요.",
+        details: { retryAfterSeconds: rateLimitResult.retryAfterSeconds },
+      });
+    }
+
     const result = await rollbackEpisodeToVersionForUser(
       {
         workId: parsedParams.data.workId,

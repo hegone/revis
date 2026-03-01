@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+export const MAX_EPISODE_CONTENT_TEXT_LENGTH = 100_000;
+export const MAX_EPISODE_CONTENT_JSON_SIZE = 5_000_000;
+
 /**
  * Represents the allowed episode statuses.
  */
@@ -80,8 +83,25 @@ export const updateEpisodeInputSchema = z
       .trim()
       .max(120, "회차 제목은 120자 이내여야 합니다.")
       .optional(),
-    contentJson: z.unknown().optional(),
-    contentText: z.string().optional(),
+    contentJson: z
+      .unknown()
+      .refine(
+        (value) => {
+          try {
+            return JSON.stringify(value).length <= MAX_EPISODE_CONTENT_JSON_SIZE;
+          } catch {
+            return false;
+          }
+        },
+        { message: "에디터 콘텐츠가 허용 크기를 초과합니다." },
+      )
+      .optional(),
+    contentText: z
+      .string()
+      .max(MAX_EPISODE_CONTENT_TEXT_LENGTH, {
+        message: `본문은 ${MAX_EPISODE_CONTENT_TEXT_LENGTH.toLocaleString()}자를 초과할 수 없습니다.`,
+      })
+      .optional(),
     charCount: z
       .number()
       .int("글자 수는 정수여야 합니다.")

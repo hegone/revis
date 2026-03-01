@@ -12,11 +12,14 @@ function makeMockContent() {
   };
 }
 
-function makeMockBackup(version = 1) {
+function makeMockBackup(
+  version = 1,
+  savedAt = new Date(Date.now() - 5 * 60 * 1000).toISOString(),
+) {
   return {
     contentJson: { type: "doc", content: [{ type: "paragraph" }] },
     contentText: "복구 대상 텍스트",
-    savedAt: "2026-01-15T10:00:00.000Z",
+    savedAt,
     version,
   };
 }
@@ -158,6 +161,53 @@ describe("useLocalBackup", () => {
     );
 
     // Should not crash; corrupted entry gets cleaned up
+    expect(result.current.hasBackup).toBe(false);
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it("expires stale backups older than 24 hours", () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(
+        makeMockBackup(
+          1,
+          new Date(Date.now() - 24 * 60 * 60 * 1000 - 1_000).toISOString(),
+        ),
+      ),
+    );
+
+    const { result } = renderHook(() =>
+      useLocalBackup({
+        episodeId: EPISODE_ID,
+        enabled: false,
+        getContent: () => null,
+        currentVersion: 1,
+      }),
+    );
+
+    expect(result.current.hasBackup).toBe(false);
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+  });
+
+  it("removes entries that do not include savedAt", () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        contentJson: { type: "doc", content: [{ type: "paragraph" }] },
+        contentText: "복구 대상 텍스트",
+        version: 1,
+      }),
+    );
+
+    const { result } = renderHook(() =>
+      useLocalBackup({
+        episodeId: EPISODE_ID,
+        enabled: false,
+        getContent: () => null,
+        currentVersion: 1,
+      }),
+    );
+
     expect(result.current.hasBackup).toBe(false);
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });

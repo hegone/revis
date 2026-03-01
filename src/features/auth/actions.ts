@@ -41,7 +41,7 @@ export async function emailLoginAction(
         success: false,
         error: {
           code: "LOGIN_FAILED",
-          message: mapSupabaseAuthError(error.message),
+          message: mapSupabaseAuthError("login", error.message),
         },
       };
     }
@@ -94,7 +94,7 @@ export async function emailSignupAction(
         success: false,
         error: {
           code: "SIGNUP_FAILED",
-          message: mapSupabaseAuthError(error.message),
+          message: mapSupabaseAuthError("signup", error.message),
         },
       };
     }
@@ -134,13 +134,10 @@ export async function forgotPasswordAction(
     );
 
     if (error) {
-      return {
-        success: false,
-        error: {
-          code: "RESET_FAILED",
-          message: mapSupabaseAuthError(error.message),
-        },
-      };
+      logger.warn("auth.forgot_password.suppressed_error", {
+        message: error.message,
+      });
+      return { success: true };
     }
 
     return { success: true };
@@ -176,6 +173,9 @@ export async function socialLoginAction(
     .get("x-forwarded-proto")
     ?.split(",")[0]
     ?.trim();
+  // SECURITY: On Vercel, x-forwarded-* headers are controlled by the edge network.
+  // If this app runs on different infrastructure, validate host values against
+  // an allowlist before using them to build redirect origins.
   const forwardedHost = headerStore
     .get("x-forwarded-host")
     ?.split(",")[0]
@@ -218,7 +218,7 @@ export async function socialLoginAction(
         success: false,
         error: {
           code: "OAUTH_START_FAILED",
-          message: mapSupabaseAuthError(error.message),
+          message: mapSupabaseAuthError("oauth", error.message),
         },
       };
     }
@@ -269,21 +269,27 @@ export async function socialLoginAction(
   }
 }
 
-function mapSupabaseAuthError(supabaseMessage: string): string {
-  if (supabaseMessage.includes("Invalid login credentials")) {
-    return "이메일 또는 비밀번호가 올바르지 않습니다.";
-  }
-  if (supabaseMessage.includes("Email not confirmed")) {
-    return "이메일 인증이 완료되지 않았습니다. 메일함을 확인해주세요.";
-  }
-  if (supabaseMessage.includes("User already registered")) {
-    return "이미 가입된 이메일 주소입니다.";
-  }
-  if (supabaseMessage.includes("Password should be at least")) {
-    return "비밀번호는 8자 이상이어야 합니다.";
-  }
-  if (supabaseMessage.includes("rate limit")) {
+function mapSupabaseAuthError(
+  flow: "login" | "signup" | "oauth",
+  supabaseMessage: string,
+): string {
+  const normalizedMessage = supabaseMessage.toLowerCase();
+
+  if (normalizedMessage.includes("rate limit")) {
     return "너무 많은 요청이 발생했습니다. 잠시 후 다시 시도해주세요.";
   }
-  return "오류가 발생했습니다. 다시 시도해주세요.";
+
+  if (flow === "login") {
+    return "이메일 또는 비밀번호가 올바르지 않습니다.";
+  }
+
+  if (flow === "signup" && supabaseMessage.includes("Password should be at least")) {
+    return "비밀번호는 8자 이상이어야 합니다.";
+  }
+
+  if (flow === "signup") {
+    return "회원가입을 처리할 수 없습니다. 입력 정보를 확인 후 다시 시도해주세요.";
+  }
+
+  return "로그인 중 오류가 발생했습니다. 다시 시도해주세요.";
 }

@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { JSONContent } from "@tiptap/react";
 import { LOCAL_BACKUP_INTERVAL_MS } from "@/features/editor/types";
 
+const BACKUP_TTL_MS = 24 * 60 * 60 * 1000;
+
 interface BackupEntry {
   contentJson: JSONContent;
   contentText: string;
@@ -37,8 +39,23 @@ function readBackupFromStorage(key: string): BackupEntry | null {
     if (!stored) return null;
 
     const parsed = JSON.parse(stored) as BackupEntry;
-    if (parsed.savedAt) return parsed;
-    return null;
+    if (!parsed.savedAt) {
+      localStorage.removeItem(key);
+      return null;
+    }
+
+    const savedAtTimestamp = new Date(parsed.savedAt).getTime();
+    if (Number.isNaN(savedAtTimestamp)) {
+      localStorage.removeItem(key);
+      return null;
+    }
+
+    if (Date.now() - savedAtTimestamp > BACKUP_TTL_MS) {
+      localStorage.removeItem(key);
+      return null;
+    }
+
+    return parsed;
   } catch {
     // Corrupted entry — clean up
     localStorage.removeItem(key);
@@ -47,6 +64,23 @@ function readBackupFromStorage(key: string): BackupEntry | null {
 }
 
 /**
+ * SECURITY NOTE — Accepted Risk (2026-03-01)
+ *
+ * This hook stores manuscript content in plaintext localStorage for crash
+ * recovery. This content is accessible to:
+ * - XSS payloads (mitigated by CSP nonce policy in proxy.ts)
+ * - Browser extensions with storage permissions
+ * - Local device access
+ *
+ * Full encryption is not feasible because social-login users do not have a
+ * user-managed local encryption key. A client-side key would be exposed under
+ * the same threat model.
+ *
+ * Mitigations:
+ * - 24-hour TTL on backup entries
+ * - Backup cleared on successful server save
+ * - CSP nonce policy to reduce executable XSS vectors
+ *
  * Periodically saves editor content to localStorage for crash recovery.
  *
  * - Saves every 60s (LOCAL_BACKUP_INTERVAL_MS)

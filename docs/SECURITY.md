@@ -107,7 +107,9 @@ Ownership chain: User → Works → (Episodes, Codex, Contradictions, Analysis J
 - XSS mitigated by React's default escaping + CSP headers.
   Never use `dangerouslySetInnerHTML` without sanitization.
 - CSRF mitigated by `SameSite` cookies + Server Actions (automatic token validation).
-- Rate limiting: 60 requests/minute per user via Vercel Edge Middleware.
+- Rate limiting: write-heavy episode APIs (`autosave`, `versions`, `rollback`) are limited
+  to 60 requests/minute per user via app-layer sliding window logic. This is best-effort
+  per server instance on serverless infrastructure.
 
 ## Dependency Security
 
@@ -122,11 +124,8 @@ Ownership chain: User → Works → (Episodes, Codex, Contradictions, Analysis J
 - Vercel handles deployment. `main` branch → production, PRs → preview deployments.
 - Environment variables strictly separated: staging vs production.
 - Source maps uploaded to Sentry for error deobfuscation (not publicly accessible).
-- CSP (Content Security Policy) headers configured in `next.config.js`:
-  - `default-src 'self'`
-  - `script-src 'self'`
-  - `connect-src` limited to Supabase, OpenAI, Vercel, PostHog, Sentry domains
-  - `img-src 'self' data: blob:` (for editor images if needed)
+- CSP (Content Security Policy) headers are generated per-request in `proxy.ts` using
+  nonce-based `script-src` with `'strict-dynamic'` and `x-nonce` propagation.
 
 ## API Security
 

@@ -3,15 +3,33 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { AuthError, requireAuth } from "@/core/auth/auth-session";
 import { createServerSupabaseClient } from "@/core/db/supabase/server";
-import { getEpisodeInputSchema } from "@/core/types/episode";
+import {
+  getEpisodeInputSchema,
+  MAX_EPISODE_CONTENT_JSON_SIZE,
+  MAX_EPISODE_CONTENT_TEXT_LENGTH,
+} from "@/core/types/episode";
 import { logger } from "@/core/utils/logger";
+import { consumeWriteApiRateLimit } from "@/core/utils/write-api-rate-limit";
 import { autosaveEpisodeForUser } from "@/features/works/services/episode-editor-service";
 import { getEpisodeForWorkForUser } from "@/features/works/services/works-service";
 
 const autosaveBodySchema = z.object({
-  content_json: z.unknown(),
-  content_text: z.string(),
-  writing_time_delta_seconds: z.number().int().nonnegative(),
+  content_json: z.unknown().refine(
+    (value) => {
+      try {
+        return JSON.stringify(value).length <= MAX_EPISODE_CONTENT_JSON_SIZE;
+      } catch {
+        return false;
+      }
+    },
+    { message: "에디터 콘텐츠가 허용 크기를 초과합니다." },
+  ),
+  content_text: z.string().max(MAX_EPISODE_CONTENT_TEXT_LENGTH, {
+    message: `본문은 ${MAX_EPISODE_CONTENT_TEXT_LENGTH.toLocaleString()}자를 초과할 수 없습니다.`,
+  }),
+  writing_time_delta_seconds: z.number().int().nonnegative().max(86_400, {
+    message: "집필 시간 증분 값이 유효하지 않습니다.",
+  }),
   client_version: z.number().int().positive().optional(),
 }).refine((value) => value.client_version !== undefined, {
   path: ["client_version"],
@@ -142,6 +160,18 @@ export async function PATCH(
 
   try {
     const serviceContext = await createContext();
+    const rateLimitResult = consumeWriteApiRateLimit({
+      userId: serviceContext.user.id,
+      routeKey: "episodes.patch",
+    });
+    if (!rateLimitResult.allowed) {
+      return createTypedErrorResponse(429, {
+        code: "RATE_LIMITED",
+        message: "요청이 너무 많습니다. 잠시 후 다시 시도해주세요.",
+        details: { retryAfterSeconds: rateLimitResult.retryAfterSeconds },
+      });
+    }
+
     const result = await autosaveEpisodeForUser(
       {
         workId: parsedParams.data.workId,
