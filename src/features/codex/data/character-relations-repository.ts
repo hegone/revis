@@ -29,6 +29,11 @@ function mapCharacterRelationRecord(
  * Represents data-layer operations for character relations.
  */
 export interface CharacterRelationsRepository {
+  getRelationByIdForWork: (
+    supabaseClient: ServerSupabaseClient,
+    workId: string,
+    relationId: string,
+  ) => Promise<CharacterRelation | null>;
   listRelationsForWork: (
     supabaseClient: ServerSupabaseClient,
     workId: string,
@@ -72,6 +77,37 @@ export interface CharacterRelationsRepository {
  * Provides repository methods for character relation CRUD.
  */
 export const characterRelationsRepository: CharacterRelationsRepository = {
+  async getRelationByIdForWork(supabaseClient, workId, relationId) {
+    const { data, error } = await supabaseClient
+      .from("character_relations")
+      .select("*")
+      .eq("id", relationId)
+      .eq("work_id", workId)
+      .maybeSingle();
+
+    if (error) {
+      throw createRepositoryError(
+        "CODEX_RELATIONS_GET_FAILED",
+        "관계를 조회하지 못했습니다.",
+        error,
+      );
+    }
+
+    if (!data) {
+      return null;
+    }
+
+    const parsed = characterRelationRecordSchema.safeParse(data);
+    if (!parsed.success) {
+      throw new RepositoryError(
+        "CODEX_RELATIONS_GET_PARSE_FAILED",
+        "관계 조회 응답 파싱에 실패했습니다.",
+      );
+    }
+
+    return mapCharacterRelationRecord(parsed.data);
+  },
+
   async listRelationsForWork(supabaseClient, workId) {
     const { data, error } = await supabaseClient
       .from("character_relations")

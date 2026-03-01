@@ -109,6 +109,11 @@ type ChangelogRepository = {
 };
 
 type RelationsRepository = {
+  getRelationByIdForWork: (
+    supabaseClient: ServerSupabaseClient,
+    workId: string,
+    relationId: string,
+  ) => Promise<CharacterRelation | null>;
   listRelationsForWork: (
     supabaseClient: ServerSupabaseClient,
     workId: string,
@@ -471,7 +476,7 @@ export async function updateCodexEntryForWorkForUser(
     lastEpisode?: number;
   },
   context: Omit<CodexServiceContext, "usersRepository">,
-): Promise<ActionResult<{ entry: CodexEntry }>> {
+  ): Promise<ActionResult<{ entry: CodexEntry }>> {
   try {
     const current = await context.codexRepository.getCodexEntryByIdForWork(
       context.supabaseClient,
@@ -484,6 +489,22 @@ export async function updateCodexEntryForWorkForUser(
         error: {
           code: "NOT_FOUND",
           message: "설정을 찾을 수 없습니다.",
+        },
+      };
+    }
+
+    const effectiveFirstEpisode = input.firstEpisode ?? current.firstEpisode;
+    const effectiveLastEpisode = input.lastEpisode ?? current.lastEpisode;
+    if (
+      effectiveFirstEpisode !== null &&
+      effectiveLastEpisode !== null &&
+      effectiveFirstEpisode > effectiveLastEpisode
+    ) {
+      return {
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "첫 등장 회차는 마지막 등장 회차보다 클 수 없습니다.",
         },
       };
     }
@@ -849,10 +870,41 @@ export async function updateCharacterRelationForWorkForUser(
   context: {
     supabaseClient: ServerSupabaseClient;
     user: AuthenticatedUser;
-    relationsRepository: Pick<RelationsRepository, "updateRelationForWork">;
+    relationsRepository: Pick<RelationsRepository, "getRelationByIdForWork" | "updateRelationForWork">;
   },
 ): Promise<ActionResult<{ relation: CharacterRelation }>> {
   try {
+    const currentRelation = await context.relationsRepository.getRelationByIdForWork(
+      context.supabaseClient,
+      input.workId,
+      input.relationId,
+    );
+    if (!currentRelation) {
+      return {
+        success: false,
+        error: {
+          code: "NOT_FOUND",
+          message: "관계를 찾을 수 없습니다.",
+        },
+      };
+    }
+
+    const effectiveStartEpisode = input.startEpisode ?? currentRelation.startEpisode;
+    const effectiveEndEpisode = input.endEpisode ?? currentRelation.endEpisode;
+    if (
+      effectiveStartEpisode !== null &&
+      effectiveEndEpisode !== null &&
+      effectiveStartEpisode > effectiveEndEpisode
+    ) {
+      return {
+        success: false,
+        error: {
+          code: "VALIDATION_ERROR",
+          message: "관계 시작 회차는 종료 회차보다 클 수 없습니다.",
+        },
+      };
+    }
+
     const relation = await context.relationsRepository.updateRelationForWork(
       context.supabaseClient,
       input.workId,

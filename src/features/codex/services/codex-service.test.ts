@@ -56,6 +56,7 @@ describe("codex service", () => {
   };
 
   const relationsRepository = {
+    getRelationByIdForWork: vi.fn(),
     createRelationForWork: vi.fn(),
     updateRelationForWork: vi.fn(),
     listRelationsForWork: vi.fn(),
@@ -435,6 +436,37 @@ describe("codex service", () => {
     });
   });
 
+  it("rejects partial codex update that creates an inverted episode range", async () => {
+    vi.mocked(codexRepository.getCodexEntryByIdForWork).mockResolvedValue({
+      ...baseEntry,
+      firstEpisode: 20,
+      lastEpisode: 30,
+    });
+
+    const result = await updateCodexEntryForWorkForUser(
+      {
+        workId: baseEntry.workId,
+        entryId: baseEntry.id,
+        lastEpisode: 5,
+      },
+      {
+        supabaseClient,
+        user,
+        codexRepository,
+        changelogRepository,
+      },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "첫 등장 회차는 마지막 등장 회차보다 클 수 없습니다.",
+      },
+    });
+    expect(codexRepository.updateCodexEntryForWork).not.toHaveBeenCalled();
+  });
+
   it("does not record a changelog entry when deleting a codex entry (hard delete)", async () => {
     vi.mocked(codexRepository.getCodexEntryByIdForWork).mockResolvedValue(baseEntry);
 
@@ -588,7 +620,7 @@ describe("codex service", () => {
   });
 
   it("returns NOT_FOUND when updating a missing relation", async () => {
-    vi.mocked(relationsRepository.updateRelationForWork).mockResolvedValue(null);
+    vi.mocked(relationsRepository.getRelationByIdForWork).mockResolvedValue(null);
 
     const result = await updateCharacterRelationForWorkForUser(
       {
@@ -610,5 +642,43 @@ describe("codex service", () => {
         message: "관계를 찾을 수 없습니다.",
       },
     });
+    expect(relationsRepository.updateRelationForWork).not.toHaveBeenCalled();
+  });
+
+  it("rejects partial relation update that creates an inverted episode range", async () => {
+    vi.mocked(relationsRepository.getRelationByIdForWork).mockResolvedValue({
+      id: "5c5b4cbb-bd15-4e09-9f12-c9c68b758b9d",
+      workId: baseEntry.workId,
+      characterAId: baseEntry.id,
+      characterBId: "8eaaf090-f0e8-4538-9f0f-7bb95d6f5588",
+      relationType: "동료",
+      description: null,
+      startEpisode: 12,
+      endEpisode: 18,
+      createdAt: "2026-03-01T00:00:00.000Z",
+      updatedAt: "2026-03-01T00:00:00.000Z",
+    });
+
+    const result = await updateCharacterRelationForWorkForUser(
+      {
+        workId: baseEntry.workId,
+        relationId: "5c5b4cbb-bd15-4e09-9f12-c9c68b758b9d",
+        endEpisode: 4,
+      },
+      {
+        supabaseClient,
+        user,
+        relationsRepository,
+      },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "관계 시작 회차는 종료 회차보다 클 수 없습니다.",
+      },
+    });
+    expect(relationsRepository.updateRelationForWork).not.toHaveBeenCalled();
   });
 });
