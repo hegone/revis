@@ -21,9 +21,9 @@ describe("WorkCard", () => {
     expect(screen.getByText("그림자 검의 전설")).toBeInTheDocument();
   });
 
-  it("displays genre badge", () => {
+  it("displays genre and platform text", () => {
     render(<WorkCard work={mockWork} episodeCount={247} charCount={1482000} onClick={() => {}} />);
-    expect(screen.getByText("헌터물")).toBeInTheDocument();
+    expect(screen.getByText("헌터물 · 카카오페이지")).toBeInTheDocument();
   });
 
   it("displays episode count", () => {
