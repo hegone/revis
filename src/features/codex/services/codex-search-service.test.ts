@@ -85,9 +85,9 @@ describe("codex search service", () => {
     vi.mocked(embeddingClient.generateEmbedding).mockResolvedValue(
       Array.from({ length: 1536 }, () => 0.1),
     );
-    vi.mocked(embeddingsRepository.upsertEmbeddingForEntry).mockResolvedValue({
-      id: "0f1821c0-bab2-4b90-a65f-f81f27f44f52",
-    } as never);
+    vi.mocked(embeddingsRepository.upsertEmbeddingForEntryIfEntryUpdatedAtMatches).mockResolvedValue(
+      true,
+    );
 
     await generateAndStoreEmbeddingForEntry(
       {
@@ -104,26 +104,23 @@ describe("codex search service", () => {
     );
 
     expect(embeddingClient.generateEmbedding).toHaveBeenCalledTimes(1);
-    expect(embeddingsRepository.upsertEmbeddingForEntry).toHaveBeenCalledWith(
+    expect(embeddingsRepository.upsertEmbeddingForEntryIfEntryUpdatedAtMatches).toHaveBeenCalledWith(
       supabaseClient,
       baseEntry.workId,
       baseEntry.id,
+      baseEntry.updatedAt,
       expect.any(String),
       expect.any(Array),
     );
   });
 
   it("skips embedding upsert when entry snapshot becomes stale during generation", async () => {
-    const refreshedEntry: CodexEntry = {
-      ...baseEntry,
-      updatedAt: "2026-03-02T00:00:00.000Z",
-      description: "변경된 설명",
-    };
-    vi.mocked(codexRepository.getCodexEntryByIdForWork)
-      .mockResolvedValueOnce(baseEntry)
-      .mockResolvedValueOnce(refreshedEntry);
+    vi.mocked(codexRepository.getCodexEntryByIdForWork).mockResolvedValue(baseEntry);
     vi.mocked(embeddingClient.generateEmbedding).mockResolvedValue(
       Array.from({ length: 1536 }, () => 0.1),
+    );
+    vi.mocked(embeddingsRepository.upsertEmbeddingForEntryIfEntryUpdatedAtMatches).mockResolvedValue(
+      false,
     );
 
     await generateAndStoreEmbeddingForEntry(
@@ -140,9 +137,11 @@ describe("codex search service", () => {
       },
     );
 
-    expect(codexRepository.getCodexEntryByIdForWork).toHaveBeenCalledTimes(2);
+    expect(codexRepository.getCodexEntryByIdForWork).toHaveBeenCalledTimes(1);
     expect(embeddingClient.generateEmbedding).toHaveBeenCalledTimes(1);
-    expect(embeddingsRepository.upsertEmbeddingForEntry).not.toHaveBeenCalled();
+    expect(embeddingsRepository.upsertEmbeddingForEntryIfEntryUpdatedAtMatches).toHaveBeenCalledTimes(
+      1,
+    );
   });
 
   it("returns semantic search results from hybrid repository response", async () => {
@@ -344,7 +343,9 @@ describe("codex search service", () => {
       success: true,
       data: { refreshedCount: 0 },
     });
-    expect(embeddingsRepository.upsertEmbeddingForEntry).not.toHaveBeenCalled();
+    expect(
+      embeddingsRepository.upsertEmbeddingForEntryIfEntryUpdatedAtMatches,
+    ).not.toHaveBeenCalled();
   });
 
   it("returns limit error when fetched entries exceed cap after pre-count check", async () => {
@@ -448,9 +449,9 @@ describe("codex search service", () => {
     vi.mocked(embeddingClient.generateEmbedding).mockResolvedValue(
       Array.from({ length: 1536 }, () => 0.1),
     );
-    vi.mocked(embeddingsRepository.upsertEmbeddingForEntry).mockResolvedValue({
-      id: "f7d15931-63c7-4eb5-9f7a-7e11d8f403cf",
-    } as never);
+    vi.mocked(embeddingsRepository.upsertEmbeddingForEntryIfEntryUpdatedAtMatches).mockResolvedValue(
+      true,
+    );
 
     const waitUntilSpy = vi.fn();
     const requestContextSymbol = Symbol.for("@next/request-context");

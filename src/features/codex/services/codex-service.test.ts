@@ -323,9 +323,9 @@ describe("codex service", () => {
     vi.mocked(embeddingClient.generateEmbedding).mockResolvedValue(
       Array.from({ length: 1536 }, () => 0.1),
     );
-    vi.mocked(embeddingsRepository.upsertEmbeddingForEntry).mockResolvedValue({
-      id: "c2472f4a-56bc-4126-8b45-20f5f2caa7ee",
-    } as never);
+    vi.mocked(embeddingsRepository.upsertEmbeddingForEntryIfEntryUpdatedAtMatches).mockResolvedValue(
+      true,
+    );
 
     const result = await createCodexEntryForWorkForUser(
       {
@@ -349,7 +349,9 @@ describe("codex service", () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(embeddingClient.generateEmbedding).toHaveBeenCalledTimes(1);
-    expect(embeddingsRepository.upsertEmbeddingForEntry).toHaveBeenCalledTimes(1);
+    expect(embeddingsRepository.upsertEmbeddingForEntryIfEntryUpdatedAtMatches).toHaveBeenCalledTimes(
+      1,
+    );
   });
 
   it("records one changelog entry per changed field on update", async () => {
@@ -453,7 +455,9 @@ describe("codex service", () => {
     await Promise.resolve();
     expect(changelogRepository.createChangelogEntry).not.toHaveBeenCalled();
     expect(embeddingClient.generateEmbedding).not.toHaveBeenCalled();
-    expect(embeddingsRepository.upsertEmbeddingForEntry).not.toHaveBeenCalled();
+    expect(
+      embeddingsRepository.upsertEmbeddingForEntryIfEntryUpdatedAtMatches,
+    ).not.toHaveBeenCalled();
   });
 
   it("uses snake_case changelog field names for updated columns", async () => {

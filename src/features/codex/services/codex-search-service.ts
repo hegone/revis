@@ -198,39 +198,24 @@ export async function generateAndStoreEmbeddingForEntry(
   const embedding = await context.embeddingClient.generateEmbedding(textChunk);
 
   // Guard against out-of-order background refreshes overwriting newer entry revisions.
-  const latestEntry = await context.codexRepository.getCodexEntryByIdForWork(
+  const didUpsert = await context.embeddingsRepository.upsertEmbeddingForEntryIfEntryUpdatedAtMatches(
     context.supabaseClient,
     input.workId,
     input.entryId,
+    entrySnapshot.updatedAt,
+    textChunk,
+    embedding,
   );
 
-  if (!latestEntry) {
-    logger.info("codex_search_service.embedding_refresh.skipped_deleted", {
-      userId: context.user.id,
-      workId: input.workId,
-      codexEntryId: input.entryId,
-    });
-    return;
-  }
-
-  if (latestEntry.updatedAt !== entrySnapshot.updatedAt) {
+  if (!didUpsert) {
     logger.info("codex_search_service.embedding_refresh.skipped_stale_snapshot", {
       userId: context.user.id,
       workId: input.workId,
       codexEntryId: input.entryId,
       snapshotUpdatedAt: entrySnapshot.updatedAt,
-      latestUpdatedAt: latestEntry.updatedAt,
     });
     return;
   }
-
-  await context.embeddingsRepository.upsertEmbeddingForEntry(
-    context.supabaseClient,
-    input.workId,
-    input.entryId,
-    textChunk,
-    embedding,
-  );
 }
 
 /**

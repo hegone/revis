@@ -53,6 +53,7 @@
   - `supabase/migrations/20260301233000_rev41_optimize_embedding_search_rpc.sql` — 벡터/하이브리드 검색 RPC 최적화
   - `supabase/migrations/20260301235500_rev41_hybrid_attribute_key_match.sql` — 하이브리드 검색 attributes key/value 매칭 보강
   - `supabase/migrations/20260302000000_rev41_atomic_embedding_upsert_guard.sql` — 임베딩 조건부 upsert RPC (entry revision 일치 시에만 write)
+  - `supabase/migrations/20260302001500_rev41_lock_conditional_embedding_upsert.sql` — 조건부 upsert RPC에 entry row lock 추가 (동시 수정 레이스 완화)
 
 ## Steps
 
