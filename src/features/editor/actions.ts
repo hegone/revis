@@ -1,12 +1,32 @@
 "use server";
 
-// Re-export works actions needed by editor components.
-// This preserves the "no cross-feature imports" boundary:
-// editor UI → editor/actions → works/actions (server-only re-export)
-export {
-  createEpisodeAction,
-  deleteEpisodeAction,
-  reorderEpisodesAction,
-  updateEpisodeAction,
-  updateEpisodeStatusAction,
+// Delegate to works actions. "use server" files require async function exports
+// — bare re-exports are not allowed. This preserves the architecture boundary:
+// editor UI → editor/actions → works/actions
+import {
+  createEpisodeAction as _createEpisodeAction,
+  deleteEpisodeAction as _deleteEpisodeAction,
+  reorderEpisodesAction as _reorderEpisodesAction,
+  updateEpisodeAction as _updateEpisodeAction,
+  updateEpisodeStatusAction as _updateEpisodeStatusAction,
 } from "@/features/works/actions";
+
+export async function createEpisodeAction(input: unknown) {
+  return _createEpisodeAction(input);
+}
+
+export async function deleteEpisodeAction(input: unknown) {
+  return _deleteEpisodeAction(input);
+}
+
+export async function reorderEpisodesAction(input: unknown) {
+  return _reorderEpisodesAction(input);
+}
+
+export async function updateEpisodeAction(input: unknown) {
+  return _updateEpisodeAction(input);
+}
+
+export async function updateEpisodeStatusAction(input: unknown) {
+  return _updateEpisodeStatusAction(input);
+}
