@@ -131,6 +131,14 @@ export async function generateEmbeddings(texts: string[]): Promise<number[][]> {
 
   const orderedEmbeddings = Array.from({ length: preparedTexts.length }, () => null as number[] | null);
   for (const embeddingData of parsedResponse.data.data) {
+    if (embeddingData.index < 0 || embeddingData.index >= preparedTexts.length) {
+      throw new Error("OPENAI_EMBEDDING_INDEX_OUT_OF_RANGE");
+    }
+
+    if (orderedEmbeddings[embeddingData.index] !== null) {
+      throw new Error("OPENAI_EMBEDDING_INDEX_DUPLICATE");
+    }
+
     if (embeddingData.embedding.length !== OPENAI_EMBEDDING_DIMENSIONS) {
       throw new Error("OPENAI_EMBEDDING_DIMENSION_MISMATCH");
     }

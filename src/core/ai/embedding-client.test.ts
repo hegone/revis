@@ -117,4 +117,28 @@ describe("embedding client", () => {
     ).rejects.toThrow("EMBEDDING_BATCH_LIMIT_EXCEEDED");
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("throws when response index is outside input bounds", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      createEmbeddingResponse({
+        body: {
+          data: [
+            {
+              index: 1,
+              embedding: Array.from({ length: EMBEDDING_DIMENSIONS }, () => 0.3),
+            },
+          ],
+          usage: {
+            prompt_tokens: 12,
+            total_tokens: 12,
+          },
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(generateEmbedding("index out of range")).rejects.toThrow(
+      "OPENAI_EMBEDDING_INDEX_OUT_OF_RANGE",
+    );
+  });
 });

@@ -43,6 +43,8 @@ const episodeRangeSchema = z
   .int("회차 번호는 정수여야 합니다.")
   .min(1, "회차 번호는 1 이상이어야 합니다.");
 const nullableEpisodeRangeSchema = episodeRangeSchema.nullable();
+const MAX_CODEX_SPEECH_SAMPLES = 50;
+const MAX_CODEX_SPEECH_SAMPLE_LENGTH = 500;
 
 export const characterAttributesSchema = z
   .object({
@@ -260,7 +262,21 @@ const baseCodexEntryInputSchema = z.object({
     .max(2000, "설명은 2000자 이내여야 합니다.")
     .optional(),
   attributes: z.record(z.string(), z.unknown()).optional(),
-  speechSamples: z.array(z.string()).optional(),
+  speechSamples: z
+    .array(
+      z
+        .string()
+        .trim()
+        .max(
+          MAX_CODEX_SPEECH_SAMPLE_LENGTH,
+          `말투 샘플은 ${MAX_CODEX_SPEECH_SAMPLE_LENGTH}자 이내여야 합니다.`,
+        ),
+    )
+    .max(
+      MAX_CODEX_SPEECH_SAMPLES,
+      `말투 샘플은 최대 ${MAX_CODEX_SPEECH_SAMPLES}개까지 등록할 수 있습니다.`,
+    )
+    .optional(),
   status: codexStatusSchema.optional(),
   firstEpisode: episodeRangeSchema.optional(),
   lastEpisode: episodeRangeSchema.optional(),

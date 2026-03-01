@@ -20,6 +20,10 @@ type CodexEntryReadRepository = {
 };
 
 type CodexEntryListRepository = {
+  countCodexEntriesForWork: (
+    supabaseClient: ServerSupabaseClient,
+    workId: string,
+  ) => Promise<number>;
   listCodexEntriesForWork: (
     supabaseClient: ServerSupabaseClient,
     workId: string,
@@ -78,10 +82,34 @@ function createEmbeddingRefreshLimitExceededError(): ApiError {
  * Prepares one embedding text chunk from a codex entry.
  */
 export function prepareTextChunkForEmbedding(entry: CodexEntry): string {
-  const lines: string[] = [entry.name];
+  let chunk = "";
+  let remainingCharacters = MAX_TEXT_CHUNK_CHARACTERS;
 
-  if (entry.description && entry.description.trim().length > 0) {
-    lines.push(entry.description.trim());
+  const appendLine = (rawLine: string): boolean => {
+    const line = rawLine.trim();
+    if (line.length === 0) {
+      return true;
+    }
+
+    const separatorLength = chunk.length === 0 ? 0 : 1;
+    if (remainingCharacters <= separatorLength) {
+      return false;
+    }
+
+    const availableForLine = remainingCharacters - separatorLength;
+    const nextSegment = line.slice(0, availableForLine);
+    chunk = separatorLength === 1 ? `${chunk}\n${nextSegment}` : nextSegment;
+    remainingCharacters -= separatorLength + nextSegment.length;
+
+    return nextSegment.length === line.length;
+  };
+
+  if (!appendLine(entry.name)) {
+    return chunk;
+  }
+
+  if (entry.description && !appendLine(entry.description)) {
+    return chunk;
   }
 
   for (const [key, value] of Object.entries(entry.attributes)) {
@@ -89,40 +117,36 @@ export function prepareTextChunkForEmbedding(entry: CodexEntry): string {
       continue;
     }
 
+    let normalizedLine = "";
     if (Array.isArray(value)) {
       const normalizedItems = value
         .map((item) => String(item).trim())
         .filter((item) => item.length > 0)
         .join(", ");
       if (normalizedItems.length > 0) {
-        lines.push(`${key}: ${normalizedItems}`);
+        normalizedLine = `${key}: ${normalizedItems}`;
       }
-      continue;
+    } else if (typeof value === "object") {
+      normalizedLine = `${key}: ${JSON.stringify(value)}`;
+    } else {
+      const normalizedValue = String(value).trim();
+      if (normalizedValue.length > 0) {
+        normalizedLine = `${key}: ${normalizedValue}`;
+      }
     }
 
-    if (typeof value === "object") {
-      lines.push(`${key}: ${JSON.stringify(value)}`);
-      continue;
-    }
-
-    const normalizedValue = String(value).trim();
-    if (normalizedValue.length > 0) {
-      lines.push(`${key}: ${normalizedValue}`);
+    if (normalizedLine.length > 0 && !appendLine(normalizedLine)) {
+      return chunk;
     }
   }
 
   for (const speechSample of entry.speechSamples) {
-    const normalizedSample = speechSample.trim();
-    if (normalizedSample.length > 0) {
-      lines.push(normalizedSample);
+    if (!appendLine(speechSample)) {
+      break;
     }
   }
 
-  const chunk = lines.join("\n");
-  if (chunk.length <= MAX_TEXT_CHUNK_CHARACTERS) {
-    return chunk;
-  }
-  return chunk.slice(0, MAX_TEXT_CHUNK_CHARACTERS);
+  return chunk;
 }
 
 /**
@@ -227,17 +251,17 @@ export async function refreshCodexEmbeddingsForWorkForUser(
   },
 ): Promise<ActionResult<{ refreshedCount: number }>> {
   try {
-    const entries = await context.codexRepository.listCodexEntriesForWork(
+    const entryCount = await context.codexRepository.countCodexEntriesForWork(
       context.supabaseClient,
       input.workId,
     );
 
     // Guard one-shot refresh size to avoid serverless timeout/cost spikes.
-    if (entries.length > EMBEDDING_REFRESH_MAX_ENTRIES_PER_REQUEST) {
+    if (entryCount > EMBEDDING_REFRESH_MAX_ENTRIES_PER_REQUEST) {
       logger.warn("codex_search_service.refresh_embeddings.limit_exceeded", {
         userId: context.user.id,
         workId: input.workId,
-        entryCount: entries.length,
+        entryCount,
         maxEntriesPerRequest: EMBEDDING_REFRESH_MAX_ENTRIES_PER_REQUEST,
       });
       return {
@@ -245,6 +269,11 @@ export async function refreshCodexEmbeddingsForWorkForUser(
         error: createEmbeddingRefreshLimitExceededError(),
       };
     }
+
+    const entries = await context.codexRepository.listCodexEntriesForWork(
+      context.supabaseClient,
+      input.workId,
+    );
 
     // Batch embedding requests to reduce outbound API round-trips.
     for (let startIndex = 0; startIndex < entries.length; startIndex += EMBEDDING_REFRESH_BATCH_SIZE) {

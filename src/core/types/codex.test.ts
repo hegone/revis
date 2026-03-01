@@ -45,6 +45,28 @@ describe("codex schemas", () => {
     expect(parsed.success).toBe(false);
   });
 
+  it("rejects createCodexEntryInputSchema when speechSamples count exceeds limit", () => {
+    const parsed = createCodexEntryInputSchema.safeParse({
+      workId: WORK_ID,
+      category: "character",
+      name: "주인공",
+      speechSamples: Array.from({ length: 51 }, (_, index) => `샘플-${index}`),
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("rejects createCodexEntryInputSchema when one speech sample is too long", () => {
+    const parsed = createCodexEntryInputSchema.safeParse({
+      workId: WORK_ID,
+      category: "character",
+      name: "주인공",
+      speechSamples: ["가".repeat(501)],
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("validates category-specific attributes for createCodexEntryInputSchema", () => {
     const parsed = createCodexEntryInputSchema.safeParse({
       workId: WORK_ID,

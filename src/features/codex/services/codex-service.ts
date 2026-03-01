@@ -681,19 +681,29 @@ export async function updateCodexEntryForWorkForUser(
       );
     }
 
-    triggerCodexEmbeddingRefreshSafely(
-      {
-        workId: input.workId,
-        entryId: updated.id,
-      },
-      {
-        supabaseClient: context.supabaseClient,
-        user: context.user,
-        codexRepository: context.codexRepository,
-        embeddingsRepository: context.embeddingsRepository,
-        embeddingClient: context.embeddingClient,
-      },
+    const shouldRefreshEmbedding = changedFields.some(
+      (change) =>
+        change.fieldName === "name" ||
+        change.fieldName === "description" ||
+        change.fieldName === "attributes" ||
+        change.fieldName === "speech_samples",
     );
+
+    if (shouldRefreshEmbedding) {
+      triggerCodexEmbeddingRefreshSafely(
+        {
+          workId: input.workId,
+          entryId: updated.id,
+        },
+        {
+          supabaseClient: context.supabaseClient,
+          user: context.user,
+          codexRepository: context.codexRepository,
+          embeddingsRepository: context.embeddingsRepository,
+          embeddingClient: context.embeddingClient,
+        },
+      );
+    }
 
     return {
       success: true,

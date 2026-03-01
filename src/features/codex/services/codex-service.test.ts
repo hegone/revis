@@ -418,6 +418,41 @@ describe("codex service", () => {
     expect(changelogRepository.createChangelogEntry).not.toHaveBeenCalled();
   });
 
+  it("does not trigger embedding refresh when codex update is a no-op", async () => {
+    vi.mocked(codexRepository.getCodexEntryByIdForWork).mockResolvedValue(baseEntry);
+    vi.mocked(codexRepository.updateCodexEntryForWork).mockResolvedValue(baseEntry);
+    vi.mocked(embeddingClient.generateEmbedding).mockResolvedValue(
+      Array.from({ length: 1536 }, () => 0.1),
+    );
+
+    const result = await updateCodexEntryForWorkForUser(
+      {
+        workId: baseEntry.workId,
+        entryId: baseEntry.id,
+        name: baseEntry.name,
+      },
+      {
+        supabaseClient,
+        user,
+        codexRepository,
+        changelogRepository,
+        embeddingsRepository,
+        embeddingClient,
+      },
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: {
+        entry: baseEntry,
+      },
+    });
+    await Promise.resolve();
+    expect(changelogRepository.createChangelogEntry).not.toHaveBeenCalled();
+    expect(embeddingClient.generateEmbedding).not.toHaveBeenCalled();
+    expect(embeddingsRepository.upsertEmbeddingForEntry).not.toHaveBeenCalled();
+  });
+
   it("uses snake_case changelog field names for updated columns", async () => {
     vi.mocked(codexRepository.getCodexEntryByIdForWork).mockResolvedValue(baseEntry);
     vi.mocked(codexRepository.updateCodexEntryForWork).mockResolvedValue({

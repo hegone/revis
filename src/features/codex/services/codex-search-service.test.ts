@@ -29,6 +29,7 @@ describe("codex search service", () => {
   };
 
   const codexRepository = {
+    countCodexEntriesForWork: vi.fn(),
     getCodexEntryByIdForWork: vi.fn(),
     listCodexEntriesForWork: vi.fn(),
   };
@@ -161,6 +162,7 @@ describe("codex search service", () => {
   });
 
   it("refreshes embeddings for all entries in one work", async () => {
+    vi.mocked(codexRepository.countCodexEntriesForWork).mockResolvedValue(1);
     vi.mocked(codexRepository.listCodexEntriesForWork).mockResolvedValue([baseEntry]);
     vi.mocked(embeddingClient.generateEmbeddings).mockResolvedValue([
       Array.from({ length: 1536 }, () => 0.2),
@@ -186,16 +188,15 @@ describe("codex search service", () => {
       success: true,
       data: { refreshedCount: 1 },
     });
+    expect(codexRepository.countCodexEntriesForWork).toHaveBeenCalledWith(
+      supabaseClient,
+      baseEntry.workId,
+    );
     expect(embeddingClient.generateEmbeddings).toHaveBeenCalledWith([expect.any(String)]);
   });
 
   it("returns limit error when refresh target exceeds allowed size", async () => {
-    vi.mocked(codexRepository.listCodexEntriesForWork).mockResolvedValue(
-      Array.from({ length: 101 }, (_, index) => ({
-        ...baseEntry,
-        id: `entry-${index}`,
-      })),
-    );
+    vi.mocked(codexRepository.countCodexEntriesForWork).mockResolvedValue(101);
 
     const result = await refreshCodexEmbeddingsForWorkForUser(
       {
@@ -218,6 +219,7 @@ describe("codex search service", () => {
           "한 번에 갱신할 수 있는 설정 수를 초과했습니다. 설정을 줄인 뒤 다시 시도해주세요.",
       },
     });
+    expect(codexRepository.listCodexEntriesForWork).not.toHaveBeenCalled();
     expect(embeddingClient.generateEmbeddings).not.toHaveBeenCalled();
   });
 });
