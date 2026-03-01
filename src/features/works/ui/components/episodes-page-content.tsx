@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef, useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Plus } from "lucide-react";
 import type { Work } from "@/core/types/work";
@@ -221,13 +222,13 @@ export function EpisodesPageContent({
   return (
     <main className="flex-1 p-7">
       {/* Back button */}
-      <button
-        onClick={() => router.push("/works")}
+      <Link
+        href="/works"
         className="mb-4 flex items-center gap-1 text-sm text-ink-muted transition-colors hover:text-coral"
       >
         <ChevronLeft size={16} />
         작품 목록
-      </button>
+      </Link>
 
       {/* Work info header */}
       <div className="mb-6">
