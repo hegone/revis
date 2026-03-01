@@ -29,6 +29,7 @@ interface UseAutosaveReturn {
   lastSavedAt: Date | null;
   currentVersion: number;
   triggerManualSave: () => Promise<boolean>;
+  triggerSaveOnly: () => Promise<boolean>;
   retrySave: () => void;
   resetVersion: (newVersion: number) => void;
 }
@@ -167,6 +168,11 @@ export function useAutosave({
     return executeSave("manual");
   }, [clearDebounce, executeSave]);
 
+  const triggerSaveOnly = useCallback(() => {
+    clearDebounce();
+    return executeSave(null);
+  }, [clearDebounce, executeSave]);
+
   const retrySave = useCallback(() => {
     setSaveState("idle");
     void executeSave();
@@ -246,6 +252,7 @@ export function useAutosave({
     lastSavedAt,
     currentVersion,
     triggerManualSave,
+    triggerSaveOnly,
     retrySave,
     resetVersion,
   };

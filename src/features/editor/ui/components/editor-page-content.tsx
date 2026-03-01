@@ -419,7 +419,7 @@ export function EditorPageContent({
   }, []);
 
   // --- Keyboard shortcuts ---
-  const { triggerManualSave, saveState } = autosave;
+  const { triggerManualSave, triggerSaveOnly, saveState } = autosave;
   const handleManualSave = useCallback(() => {
     void triggerManualSave();
   }, [triggerManualSave]);
@@ -494,41 +494,23 @@ export function EditorPageContent({
   }, [saveState, router, work.id]);
 
   const awaitSaveBeforeNavigation = useCallback(async () => {
-    let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
-
     try {
-      const saveOutcome = await Promise.race([
-        triggerManualSave(),
-        new Promise<"timed_out">((resolve) => {
-          timeoutHandle = setTimeout(() => resolve("timed_out"), 2_000);
-        }),
-      ]);
-
-      if (timeoutHandle !== null) {
-        clearTimeout(timeoutHandle);
-      }
-
-      if (saveOutcome === "timed_out") {
-        addToast("저장이 지연되어 우선 이동합니다. 저장 상태를 확인해주세요.", "error");
-        return;
-      }
+      // saveOnly (no snapshot) — content save is fast; snapshot is a slow
+      // follow-up that was causing the 2s timeout to fire after onSaveSuccess.
+      const saveOutcome = await triggerSaveOnly();
 
       if (!saveOutcome) {
         addToast("저장에 실패했지만 페이지를 이동합니다.", "error");
       }
     } catch (error: unknown) {
-      if (timeoutHandle !== null) {
-        clearTimeout(timeoutHandle);
-      }
-
       logger.error(
-        "editor.manual_save_before_navigation.failed",
+        "editor.save_before_navigation.failed",
         { workId: work.id, episodeId: episode.id },
         error,
       );
       addToast("저장 중 오류가 발생했지만 페이지를 이동합니다.", "error");
     }
-  }, [triggerManualSave, addToast, work.id, episode.id]);
+  }, [triggerSaveOnly, addToast, work.id, episode.id]);
 
   const resolveNavTargetUrl = useCallback(
     (target: PendingNavTarget) =>
