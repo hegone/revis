@@ -69,7 +69,9 @@ export function useAutosave({
   if (episodeKeyRef.current !== currentEpisodeKey) {
     episodeKeyRef.current = currentEpisodeKey;
     versionRef.current = initialVersion;
-    saveStateRef.current = "idle";
+    // Do NOT reset saveStateRef here — render-time code runs before effect
+    // cleanup, so flushOnExit() in the cleanup of the [workId, episodeId]
+    // effect needs to see the OLD save state to flush pending changes.
   }
 
   useEffect(() => {

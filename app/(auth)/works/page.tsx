@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requireAuthWithClient } from "@/core/auth/auth-session";
+import { userPlanSchema } from "@/core/types/work";
 import type { UserPlan } from "@/core/types/work";
 import {
   listWorksForUser,
@@ -25,7 +26,9 @@ export default async function WorksPage() {
     throw new Error("작품 목록을 불러오지 못했습니다.");
   }
 
-  const userPlan: UserPlan = planResult.success ? (planResult.data.plan as UserPlan) : "free";
+  const rawPlan = planResult.success ? planResult.data.plan : null;
+  const parsedPlan = userPlanSchema.safeParse(rawPlan);
+  const userPlan: UserPlan = parsedPlan.success ? parsedPlan.data : "free";
 
   const workIds = worksResult.data.works.map((w) => w.id);
   const statsResult = await getEpisodeStatsForWorks(workIds, serviceContext);

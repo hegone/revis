@@ -8,6 +8,7 @@ import type {
 } from "@/core/types/episode";
 import type { ActionResult, ApiError } from "@/core/types/api-error";
 import type { CreateWorkInput, UpdateWorkInput, Work } from "@/core/types/work";
+import { userPlanSchema } from "@/core/types/work";
 import { PLAN_LIMITS } from "@/core/config/plan-limits";
 import { logger } from "@/core/utils/logger";
 import { computeEditorCharCounts } from "@/core/utils/text-metrics";
@@ -204,7 +205,8 @@ export async function createWorkForUser(
       context.user.id,
     );
 
-    const planKey = userPlan ?? "free";
+    const parsedPlan = userPlanSchema.safeParse(userPlan);
+    const planKey = parsedPlan.success ? parsedPlan.data : "free";
     const limits = PLAN_LIMITS[planKey];
     if (limits.maxWorks !== Infinity) {
       const currentWorkCount = await worksRepository.countNonArchivedWorksForUser(

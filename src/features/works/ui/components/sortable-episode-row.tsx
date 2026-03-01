@@ -1,5 +1,6 @@
 "use client";
 
+import { useRef } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Pencil, Trash2 } from "lucide-react";
@@ -37,6 +38,8 @@ export function SortableEpisodeRow({
   onEpisodeClick,
 }: SortableEpisodeRowProps) {
   const statusDisplay = EPISODE_STATUS_DISPLAY[episode.status];
+  // Prevents onBlur from committing after Escape cancels the rename.
+  const escapePressedRef = useRef(false);
 
   const {
     attributes,
@@ -114,10 +117,16 @@ export function SortableEpisodeRow({
             type="text"
             value={renameDraft}
             onChange={(event) => onRenameDraftChange(event.target.value)}
-            onBlur={onRenameCommit}
+            onBlur={() => {
+              if (!escapePressedRef.current) onRenameCommit();
+              escapePressedRef.current = false;
+            }}
             onKeyDown={(event) => {
               if (event.key === "Enter") onRenameCommit();
-              if (event.key === "Escape") onRenameCancel();
+              if (event.key === "Escape") {
+                escapePressedRef.current = true;
+                onRenameCancel();
+              }
             }}
             className="min-w-0 flex-1 rounded border border-coral bg-surface px-1.5 py-0.5 text-sm text-ink outline-none"
             data-testid="rename-input"

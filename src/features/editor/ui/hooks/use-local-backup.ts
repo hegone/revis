@@ -111,6 +111,17 @@ export function useLocalBackup({
   const [backupEntry, setBackupEntry] = useState<BackupEntry | null>(() =>
     readBackupFromStorage(storageKey),
   );
+
+  // Rehydrate backup state when the episode (storageKey) changes so the
+  // correct backup prompt is shown after episode-to-episode navigation.
+  // Uses the React "adjusting state when props change" pattern (setState
+  // during render) to avoid stale backup data from a previous episode.
+  const [prevStorageKey, setPrevStorageKey] = useState(storageKey);
+  if (prevStorageKey !== storageKey) {
+    setPrevStorageKey(storageKey);
+    setBackupEntry(readBackupFromStorage(storageKey));
+  }
+
   const hasBackup = backupEntry !== null;
 
   // Keep refs for the interval callback to avoid stale closures

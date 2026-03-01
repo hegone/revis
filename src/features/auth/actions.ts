@@ -283,7 +283,7 @@ function mapSupabaseAuthError(
     return "이메일 또는 비밀번호가 올바르지 않습니다.";
   }
 
-  if (flow === "signup" && supabaseMessage.includes("Password should be at least")) {
+  if (flow === "signup" && normalizedMessage.includes("password should be at least")) {
     return "비밀번호는 8자 이상이어야 합니다.";
   }
 
