@@ -26,9 +26,9 @@ describe("proxy", () => {
   it("redirects unauthenticated protected route access to login with next path", async () => {
     vi.mocked(createServerClient).mockReturnValue({
       auth: {
-        getUser: vi.fn().mockResolvedValue({
+        getSession: vi.fn().mockResolvedValue({
           data: {
-            user: null,
+            session: null,
           },
           error: null,
         }),
@@ -58,10 +58,11 @@ describe("proxy", () => {
   it("allows authenticated protected route access", async () => {
     vi.mocked(createServerClient).mockReturnValue({
       auth: {
-        getUser: vi.fn().mockResolvedValue({
+        getSession: vi.fn().mockResolvedValue({
           data: {
-            user: {
-              id: "user-1",
+            session: {
+              user: { id: "user-1" },
+              access_token: "token",
             },
           },
           error: null,

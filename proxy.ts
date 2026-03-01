@@ -73,12 +73,14 @@ export async function proxy(request: NextRequest) {
     },
   );
 
+  // getSession() decodes the JWT locally without a network round-trip.
+  // Actual authorization is enforced downstream by RLS on every query.
   const {
-    data: { user },
+    data: { session },
     error,
-  } = await supabaseClient.auth.getUser();
+  } = await supabaseClient.auth.getSession();
 
-  if (error || !user) {
+  if (error || !session) {
     const loginRedirectUrl = request.nextUrl.clone();
     loginRedirectUrl.pathname = "/login";
     loginRedirectUrl.search = "";

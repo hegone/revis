@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 interface Toast {
   id: string;
@@ -42,7 +42,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <ToastContext value={{ addToast }}>
+    <ToastContext value={useMemo(() => ({ addToast }), [addToast])}>
       {children}
       {/* Toast container — fixed bottom-center, newest on top */}
       <div className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 flex-col-reverse gap-2">

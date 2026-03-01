@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { MarketingNav } from "./_components/marketing-nav";
 import { MarketingPricing } from "./_components/marketing-pricing";
 import { InViewReveal as Reveal } from "./_components/in-view-reveal";
@@ -198,12 +199,12 @@ export default function RevisLight() {
         {/* CTA */}
         <Reveal delay={0.24}>
           <div style={{display:"flex",gap:14,marginTop:40,flexWrap:"wrap",justifyContent:"center"}}>
-            <a href="/login" className="btn-coral" style={{
+            <Link href="/login" className="btn-coral" style={{
               padding:"14px 32px",borderRadius:12,fontSize:15,fontWeight:600,
               display:"flex",alignItems:"center",gap:8,letterSpacing:.3,textDecoration:"none",color:C.surface
             }}>
               무료로 시작하기 {I.arrow}
-            </a>
+            </Link>
             <button className="btn-ghost" style={{padding:"14px 28px",borderRadius:12,fontSize:15,fontWeight:400}}>
               기능 둘러보기
             </button>
@@ -640,12 +641,12 @@ export default function RevisLight() {
           </p>
         </Reveal>
         <Reveal delay={0.16}>
-          <a href="/login" className="btn-coral" style={{
+          <Link href="/login" className="btn-coral" style={{
             display:"inline-flex",alignItems:"center",gap:8,
             padding:"15px 36px",borderRadius:13,fontSize:16,fontWeight:600,letterSpacing:.3,textDecoration:"none",color:C.surface
           }}>
             무료로 시작하기 {I.arrow}
-          </a>
+          </Link>
         </Reveal>
       </section>
 

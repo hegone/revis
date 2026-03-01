@@ -128,6 +128,7 @@ export function EpisodeSidebar({
   const [sortOpen, setSortOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const sortRef = useRef<HTMLDivElement>(null);
+  const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Inline rename state
   const [renamingId, setRenamingId] = useState<string | null>(null);
@@ -196,6 +197,10 @@ export function EpisodeSidebar({
   );
 
   const clearSearch = useCallback(() => {
+    if (searchDebounceRef.current !== null) {
+      clearTimeout(searchDebounceRef.current);
+      searchDebounceRef.current = null;
+    }
     if (inputRef.current) {
       inputRef.current.value = "";
     }
@@ -358,7 +363,13 @@ export function EpisodeSidebar({
             onInput={(event) => {
               const nextValue = event.currentTarget.value;
               setHasSearchInput(nextValue.length > 0);
-              setSearchQuery(nextValue);
+              if (searchDebounceRef.current !== null) {
+                clearTimeout(searchDebounceRef.current);
+              }
+              searchDebounceRef.current = setTimeout(() => {
+                searchDebounceRef.current = null;
+                setSearchQuery(nextValue);
+              }, 200);
             }}
             className="w-full border-none bg-transparent text-[14px] outline-none"
             style={{ color: "var(--ink)" }}

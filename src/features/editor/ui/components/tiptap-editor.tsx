@@ -8,7 +8,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import Typography from "@tiptap/extension-typography";
 import type { Editor } from "@tiptap/react";
 import type { JSONContent } from "@tiptap/react";
-import { useCallback, useEffect, useRef } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef } from "react";
 
 interface TiptapEditorProps {
   initialContent: JSONContent | null;
@@ -26,7 +26,7 @@ interface TiptapEditorProps {
   onEditorReady?: (editor: Editor) => void;
 }
 
-export function TiptapEditor({
+export const TiptapEditor = memo(function TiptapEditor({
   initialContent,
   fontFamily,
   fontSize,
@@ -108,19 +108,25 @@ export function TiptapEditor({
   // Effective text-indent: only applied when autoIndent is enabled
   const effectiveIndent = autoIndent ? textIndent : 0;
 
-  return (
-    <div
-      className={`h-full overflow-y-auto${showParagraphMarks ? " show-paragraph-marks" : ""}`}
-      style={{
+  const editorStyles = useMemo(
+    () =>
+      ({
         fontFamily,
         fontSize: `${fontSize}px`,
         lineHeight,
         textAlign,
         "--editor-text-indent": effectiveIndent > 0 ? `${effectiveIndent}px` : "0",
         "--editor-paragraph-spacing": `${paragraphSpacing}em`,
-      } as React.CSSProperties}
+      }) as React.CSSProperties,
+    [fontFamily, fontSize, lineHeight, textAlign, effectiveIndent, paragraphSpacing],
+  );
+
+  return (
+    <div
+      className={`h-full overflow-y-auto${showParagraphMarks ? " show-paragraph-marks" : ""}`}
+      style={editorStyles}
     >
       <EditorContent editor={editor} className="h-full" />
     </div>
   );
-}
+});

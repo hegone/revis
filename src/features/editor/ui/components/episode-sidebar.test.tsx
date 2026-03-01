@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi } from "vitest";
 import type { Episode } from "@/core/types/episode";
@@ -108,6 +108,7 @@ describe("EpisodeSidebar", () => {
   });
 
   it("updates search query from input event after IME composition", () => {
+    vi.useFakeTimers();
     render(
       <EpisodeSidebar
         episodes={episodes}
@@ -119,13 +120,16 @@ describe("EpisodeSidebar", () => {
 
     const searchInput = screen.getByPlaceholderText("검색...");
     fireEvent.input(searchInput, { target: { value: "운명" } });
+    act(() => vi.advanceTimersByTime(200));
 
     expect(screen.getByText("운명의 만남")).toBeInTheDocument();
     expect(screen.queryByText("시작의 날")).not.toBeInTheDocument();
     expect(screen.queryByText("전쟁의 서막")).not.toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it("keeps filtering updates during IME composition", () => {
+    vi.useFakeTimers();
     render(
       <EpisodeSidebar
         episodes={episodes}
@@ -139,6 +143,7 @@ describe("EpisodeSidebar", () => {
 
     fireEvent.compositionStart(searchInput);
     fireEvent.input(searchInput, { target: { value: "운명" } });
+    act(() => vi.advanceTimersByTime(200));
 
     expect(searchInput).toHaveValue("운명");
     expect(screen.getByText("운명의 만남")).toBeInTheDocument();
@@ -146,10 +151,12 @@ describe("EpisodeSidebar", () => {
     expect(screen.queryByText("전쟁의 서막")).not.toBeInTheDocument();
 
     fireEvent.compositionEnd(searchInput, { data: "운명" });
+    act(() => vi.advanceTimersByTime(200));
 
     expect(screen.getByText("운명의 만남")).toBeInTheDocument();
     expect(screen.queryByText("시작의 날")).not.toBeInTheDocument();
     expect(screen.queryByText("전쟁의 서막")).not.toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it("keeps deleting korean query when Backspace is held", async () => {

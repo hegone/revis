@@ -157,28 +157,35 @@ export function EditorPageContent({
     [],
   );
 
+  const fontIdRef = useRef(fontId);
+  fontIdRef.current = fontId;
+  const fontSizeRef = useRef(fontSize);
+  fontSizeRef.current = fontSize;
+  const documentSettingsRef = useRef(documentSettings);
+  documentSettingsRef.current = documentSettings;
+
   const handleFontChange = useCallback(
     (id: string) => {
       setFontId(id);
-      persistPrefs(id, fontSize, documentSettings);
+      persistPrefs(id, fontSizeRef.current, documentSettingsRef.current);
     },
-    [fontSize, documentSettings, persistPrefs],
+    [persistPrefs],
   );
 
   const handleFontSizeChange = useCallback(
     (size: number) => {
       setFontSize(size);
-      persistPrefs(fontId, size, documentSettings);
+      persistPrefs(fontIdRef.current, size, documentSettingsRef.current);
     },
-    [fontId, documentSettings, persistPrefs],
+    [persistPrefs],
   );
 
   const handleDocumentSettingsChange = useCallback(
     (settings: EditorDocumentSettings) => {
       setDocumentSettings(settings);
-      persistPrefs(fontId, fontSize, settings);
+      persistPrefs(fontIdRef.current, fontSizeRef.current, settings);
     },
-    [fontId, fontSize, persistPrefs],
+    [persistPrefs],
   );
 
   // Episode title (local editable state) + sidebar episodes list
@@ -468,11 +475,15 @@ export function EditorPageContent({
   }, [saveState]);
 
   // --- Unsaved changes navigation guard ---
-  const [showLeaveDialog, setShowLeaveDialog] = useState(false);
+  type PendingNavTarget =
+    | { type: "back" }
+    | { type: "episode"; episodeId: string };
+  const [pendingNavTarget, setPendingNavTarget] =
+    useState<PendingNavTarget | null>(null);
 
   const handleNavigateBack = useCallback(() => {
     if (saveState === "dirty" || saveState === "saving") {
-      setShowLeaveDialog(true);
+      setPendingNavTarget({ type: "back" });
     } else {
       router.push(`/works/${work.id}`);
     }
@@ -515,31 +526,36 @@ export function EditorPageContent({
     }
   }, [triggerManualSave, addToast, work.id, episode.id]);
 
+  const resolveNavTargetUrl = useCallback(
+    (target: PendingNavTarget) =>
+      target.type === "back"
+        ? `/works/${work.id}`
+        : `/editor/${work.id}/${target.episodeId}`,
+    [work.id],
+  );
+
   const handleSaveAndLeave = useCallback(async () => {
-    setShowLeaveDialog(false);
+    const target = pendingNavTarget;
+    setPendingNavTarget(null);
     await awaitSaveBeforeNavigation();
-    router.push(`/works/${work.id}`);
-  }, [awaitSaveBeforeNavigation, router, work.id]);
+    if (target) router.push(resolveNavTargetUrl(target));
+  }, [pendingNavTarget, awaitSaveBeforeNavigation, router, resolveNavTargetUrl]);
 
-  const handleLeaveWithoutSaving = useCallback(() => {
-    setShowLeaveDialog(false);
-    router.push(`/works/${work.id}`);
-  }, [router, work.id]);
-
-  // --- Episode switch: save + navigate ---
+  // --- Episode switch: show dialog if dirty, navigate if clean ---
   const handleEpisodeClick = useCallback(
-    async (episodeId: string) => {
+    (episodeId: string) => {
       if (episodeId === episode.id) {
         return;
       }
 
       if (saveState === "dirty" || saveState === "saving" || saveState === "error") {
-        await awaitSaveBeforeNavigation();
+        setPendingNavTarget({ type: "episode", episodeId });
+        return;
       }
 
       router.push(`/editor/${work.id}/${episodeId}`);
     },
-    [episode.id, saveState, awaitSaveBeforeNavigation, router, work.id],
+    [episode.id, saveState, router, work.id],
   );
 
   // --- Export TXT ---
@@ -807,12 +823,12 @@ export function EditorPageContent({
         />
       </div>
 
-      {/* Unsaved changes dialog */}
-      {showLeaveDialog && (
+      {/* Leave editor dialog (back button) */}
+      {pendingNavTarget?.type === "back" && (
         <div
           className="animate-fade-in fixed inset-0 z-[200] flex items-center justify-center"
           style={{ background: "rgba(30, 41, 59, 0.5)" }}
-          onClick={() => setShowLeaveDialog(false)}
+          onClick={() => setPendingNavTarget(null)}
         >
           <div
             className="animate-dialog-in w-[400px] rounded-[16px] bg-surface p-6 shadow-lg"
@@ -821,7 +837,7 @@ export function EditorPageContent({
             aria-labelledby="leave-dialog-title"
             onClick={(event) => event.stopPropagation()}
             onKeyDown={(event) => {
-              if (event.key === "Escape") setShowLeaveDialog(false);
+              if (event.key === "Escape") setPendingNavTarget(null);
             }}
           >
             <h3
@@ -833,23 +849,14 @@ export function EditorPageContent({
             <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">
               저장하지 않고 나가면 마지막 저장 이후의 변경사항이 유실됩니다.
             </p>
-            <div className="mt-5 flex gap-2.5">
+            <div className="mt-5 flex justify-end gap-2.5">
               <button
                 type="button"
-                onClick={() => setShowLeaveDialog(false)}
+                onClick={() => setPendingNavTarget(null)}
                 className="rounded-[8px] border px-4 py-[8px] text-[13px] font-semibold text-ink-light transition-colors hover:bg-bg-alt"
                 style={{ borderColor: "var(--border)" }}
               >
                 계속 작성
-              </button>
-              <div className="flex-1" />
-              <button
-                type="button"
-                onClick={handleLeaveWithoutSaving}
-                className="rounded-[8px] border px-4 py-[8px] text-[13px] font-semibold text-ink-muted transition-colors hover:bg-bg-alt"
-                style={{ borderColor: "var(--border)" }}
-              >
-                나가기
               </button>
               <button
                 type="button"
@@ -857,6 +864,53 @@ export function EditorPageContent({
                 className="rounded-[8px] bg-coral px-4 py-[8px] text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
               >
                 저장 후 나가기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Switch episode dialog (sidebar) */}
+      {pendingNavTarget?.type === "episode" && (
+        <div
+          className="animate-fade-in fixed inset-0 z-[200] flex items-center justify-center"
+          style={{ background: "rgba(30, 41, 59, 0.5)" }}
+          onClick={() => setPendingNavTarget(null)}
+        >
+          <div
+            className="animate-dialog-in w-[400px] rounded-[16px] bg-surface p-6 shadow-lg"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="switch-dialog-title"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setPendingNavTarget(null);
+            }}
+          >
+            <h3
+              id="switch-dialog-title"
+              className="text-[15px] font-semibold text-ink"
+            >
+              현재 회차에 저장하지 않은 변경사항이 있습니다
+            </h3>
+            <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">
+              다른 회차로 이동하기 전에 변경사항을 저장합니다.
+            </p>
+            <div className="mt-5 flex justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setPendingNavTarget(null)}
+                className="rounded-[8px] border px-4 py-[8px] text-[13px] font-semibold text-ink-light transition-colors hover:bg-bg-alt"
+                style={{ borderColor: "var(--border)" }}
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveAndLeave}
+                className="rounded-[8px] bg-coral px-4 py-[8px] text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
+              >
+                저장 후 이동
               </button>
             </div>
           </div>
