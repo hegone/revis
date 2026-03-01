@@ -4,8 +4,6 @@ import { getAuthUserOrNull } from "@/core/auth/auth-session";
 import { AuthBackground } from "@/features/auth/ui/components/auth-background";
 import { AuthCard } from "@/features/auth/ui/components/auth-card";
 
-export const dynamic = "force-dynamic";
-
 export const metadata: Metadata = {
   title: "로그인 — Revis",
   description: "Revis에 로그인하여 작품 관리를 시작하세요.",

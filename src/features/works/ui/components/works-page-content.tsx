@@ -75,16 +75,6 @@ export function WorksPageContent({ works: initialWorks, userPlan, episodeStatsMa
 
   return (
     <main className="flex-1 p-7">
-      {/* Full-screen loading overlay */}
-      {loadingWorkId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div
-            className="h-8 w-8 animate-spin rounded-full border-[3px] border-t-transparent"
-            style={{ borderColor: "var(--border-light)", borderTopColor: "var(--coral)" }}
-          />
-        </div>
-      )}
-
       {/* Header */}
       <div className="mb-6 flex items-center justify-between">
         <div>
