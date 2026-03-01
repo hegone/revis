@@ -5,6 +5,7 @@ import type {
   Episode,
   EpisodeSummary,
   EpisodeStatus,
+  EpisodeStatusBreakdown,
   UpdateEpisodeInput,
 } from "@/core/types/episode";
 import { episodeRecordSchema, episodeSummaryRecordSchema } from "@/core/types/episode";
@@ -18,6 +19,12 @@ const episodeStatsRecordSchema = z.object({
   work_id: z.string().uuid(),
   episode_count: z.number().int().nonnegative(),
   char_count: z.number().int().nonnegative(),
+});
+
+const episodeStatusBreakdownRecordSchema = z.object({
+  work_id: z.string().uuid(),
+  status: z.string(),
+  episode_count: z.number().int().nonnegative(),
 });
 
 function mapEpisodeRecord(record: z.infer<typeof episodeRecordSchema>): Episode {
@@ -147,6 +154,10 @@ export interface EpisodesRepository {
       expectedCurrentStatus: EpisodeStatus;
     },
   ) => Promise<Episode | null>;
+  getEpisodeStatusBreakdownByWorkIds: (
+    supabaseClient: ServerSupabaseClient,
+    workIds: string[],
+  ) => Promise<Map<string, EpisodeStatusBreakdown>>;
   reorderEpisodesByIdsForWork: (
     supabaseClient: ServerSupabaseClient,
     input: { workId: string; episodeIds: string[] },
@@ -211,6 +222,52 @@ export const episodesRepository: EpisodesRepository = {
         charCount: stats?.charCount ?? 0,
       };
     });
+  },
+
+  async getEpisodeStatusBreakdownByWorkIds(supabaseClient, workIds) {
+    if (workIds.length === 0) return new Map();
+
+    const { data, error } = await supabaseClient.rpc(
+      "get_episode_status_breakdown_by_work_ids",
+      { input_work_ids: workIds },
+    );
+
+    if (error) {
+      throw createRepositoryError(
+        "EPISODES_STATUS_BREAKDOWN_QUERY_FAILED",
+        "회차 상태 분포를 조회하지 못했습니다.",
+        error,
+      );
+    }
+
+    const parsed = episodeStatusBreakdownRecordSchema.array().safeParse(data ?? []);
+    if (!parsed.success) {
+      throw new RepositoryError(
+        "EPISODES_STATUS_BREAKDOWN_PARSE_FAILED",
+        "회차 상태 분포 응답 파싱에 실패했습니다.",
+      );
+    }
+
+    const breakdownMap = new Map<string, EpisodeStatusBreakdown>();
+
+    for (const workId of workIds) {
+      breakdownMap.set(workId, {
+        draft: 0,
+        reviewing: 0,
+        proofread: 0,
+        ready: 0,
+        published: 0,
+      });
+    }
+
+    for (const row of parsed.data) {
+      const breakdown = breakdownMap.get(row.work_id);
+      if (breakdown && row.status in breakdown) {
+        breakdown[row.status as keyof EpisodeStatusBreakdown] = row.episode_count;
+      }
+    }
+
+    return breakdownMap;
   },
 
   async listEpisodesByWorkForUser(supabaseClient, { workId }) {

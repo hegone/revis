@@ -217,6 +217,17 @@ export interface Episode extends EpisodeSummary {
 }
 
 /**
+ * Counts of episodes in each status for a single work.
+ */
+export interface EpisodeStatusBreakdown {
+  draft: number;
+  reviewing: number;
+  proofread: number;
+  ready: number;
+  published: number;
+}
+
+/**
  * Represents parsed create-episode payload.
  */
 export type CreateEpisodeInput = z.infer<typeof createEpisodeInputSchema>;

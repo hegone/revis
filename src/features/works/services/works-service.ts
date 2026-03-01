@@ -4,6 +4,7 @@ import type {
   CreateEpisodeInput,
   EpisodeSummary,
   EpisodeStatus,
+  EpisodeStatusBreakdown,
   UpdateEpisodeInput,
 } from "@/core/types/episode";
 import type { ActionResult, ApiError } from "@/core/types/api-error";
@@ -769,6 +770,34 @@ export async function getEpisodeStatsForWorks(
     };
   } catch (error: unknown) {
     logger.error("works_service.get_episode_stats.failed", { workIds }, error);
+    return {
+      success: false,
+      error: createUnexpectedError(),
+    };
+  }
+}
+
+/**
+ * Gets episode status breakdown (count per status) for a list of work IDs.
+ */
+export async function getEpisodeStatusBreakdownForWorks(
+  workIds: string[],
+  context: WorksServiceContext,
+): Promise<ActionResult<{ breakdowns: Map<string, EpisodeStatusBreakdown> }>> {
+  const episodesRepository = context.episodesRepository ?? defaultEpisodesRepository;
+
+  try {
+    const breakdowns = await episodesRepository.getEpisodeStatusBreakdownByWorkIds(
+      context.supabaseClient,
+      workIds,
+    );
+
+    return {
+      success: true,
+      data: { breakdowns },
+    };
+  } catch (error: unknown) {
+    logger.error("works_service.get_episode_status_breakdown.failed", { workIds }, error);
     return {
       success: false,
       error: createUnexpectedError(),
