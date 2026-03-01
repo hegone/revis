@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import { createServerSupabaseClient } from "@/core/db/supabase/server";
 import { logger } from "@/core/utils/logger";
 
@@ -111,6 +112,9 @@ async function getAuthSessionWithClientOrNull<
       supabaseClient,
     };
   } catch (error) {
+    // Preserve Next.js framework-controlled errors (redirect/notFound/dynamic APIs)
+    // so static prerender can correctly bail out to dynamic rendering.
+    unstable_rethrow(error);
     logger.warn("auth_session.get_user_failed", undefined, error);
     return null;
   }

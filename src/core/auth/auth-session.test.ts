@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import {
   AuthError,
@@ -76,6 +77,22 @@ describe("getAuthUserOrNull", () => {
     });
 
     expect(authenticatedUser).toBeNull();
+  });
+
+  it("rethrows Next.js dynamic server usage errors", async () => {
+    const dynamicServerUsageError = new Error(
+      "Dynamic server usage: Route /dashboard couldn't be rendered statically because it used `cookies`.",
+    ) as Error & { digest: string };
+
+    dynamicServerUsageError.digest = "DYNAMIC_SERVER_USAGE";
+
+    await expect(
+      getAuthUserOrNull({
+        createServerClient: async () => {
+          throw dynamicServerUsageError;
+        },
+      }),
+    ).rejects.toBe(dynamicServerUsageError);
   });
 });
 
