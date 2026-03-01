@@ -17,6 +17,8 @@ import {
   Download,
   Settings,
   FileText,
+  Undo2,
+  Redo2,
 } from "lucide-react";
 import type { Editor } from "@tiptap/react";
 import { useClickOutside } from "@/core/hooks/use-click-outside";
@@ -25,6 +27,7 @@ import {
   EDITOR_FONTS,
   EDITOR_FONT_SIZES,
   EXPORT_FORMATS,
+  DOCUMENT_PRESETS,
 } from "@/features/editor/types";
 
 interface EditorToolbarProps {
@@ -186,6 +189,33 @@ export function EditorToolbar({
       {/* Divider */}
       <div className="mx-[5px] h-5 w-px shrink-0 bg-border-light" />
 
+      {/* ── Undo / Redo ── */}
+      <button
+        type="button"
+        className={tbBase}
+        onClick={() => editor?.chain().focus().undo().run()}
+        disabled={!editor?.can?.().undo?.()}
+        title="실행 취소 ⌘Z"
+        aria-label="실행 취소"
+        style={{ opacity: editor?.can?.().undo?.() ? 1 : 0.35 }}
+      >
+        <Undo2 size={18} />
+      </button>
+      <button
+        type="button"
+        className={tbBase}
+        onClick={() => editor?.chain().focus().redo().run()}
+        disabled={!editor?.can?.().redo?.()}
+        title="다시 실행 ⌘⇧Z"
+        aria-label="다시 실행"
+        style={{ opacity: editor?.can?.().redo?.() ? 1 : 0.35 }}
+      >
+        <Redo2 size={18} />
+      </button>
+
+      {/* Divider */}
+      <div className="mx-[5px] h-5 w-px shrink-0 bg-border-light" />
+
       {/* ── Text formatting toggles ── */}
       <button
         type="button"
@@ -297,6 +327,37 @@ export function EditorToolbar({
           <div className="absolute right-0 top-[calc(100%+4px)] z-[120] w-[325px] rounded-[13px] border border-border-light bg-surface p-[15px] shadow-lg">
             <div className="mb-2 text-[15px] font-semibold">문서 설정</div>
 
+            {/* Layout presets */}
+            <div className="mb-2 flex gap-1.5">
+              {DOCUMENT_PRESETS.map((preset) => {
+                const isActive =
+                  documentSettings.lineHeight === preset.lineHeight &&
+                  documentSettings.paragraphSpacing === preset.paragraphSpacing &&
+                  documentSettings.textIndent === preset.textIndent;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() =>
+                      onDocumentSettingsChange({
+                        ...documentSettings,
+                        lineHeight: preset.lineHeight,
+                        paragraphSpacing: preset.paragraphSpacing,
+                        textIndent: preset.textIndent,
+                      })
+                    }
+                    className={`flex-1 rounded-[7px] py-[5px] text-[13px] font-semibold transition-colors ${
+                      isActive
+                        ? "bg-coral text-white"
+                        : "bg-bg-alt text-ink-muted hover:text-ink-light"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+
             {/* Line height slider */}
             <div className="flex items-center justify-between py-[5px] text-[15px] text-ink-light">
               <label className="font-medium">줄 간격</label>
@@ -392,6 +453,18 @@ export function EditorToolbar({
                   updateDocSetting(
                     "showParagraphMarks",
                     !documentSettings.showParagraphMarks,
+                  )
+                }
+              />
+            </div>
+            <div className="flex items-center justify-between py-[5px] text-[15px] text-ink-light">
+              <label className="font-medium">부드러운 스크롤</label>
+              <ToggleSwitch
+                on={documentSettings.smoothScroll}
+                onClick={() =>
+                  updateDocSetting(
+                    "smoothScroll",
+                    !documentSettings.smoothScroll,
                   )
                 }
               />

@@ -15,7 +15,9 @@ interface UseAutosaveOptions {
   episodeId: string;
   initialVersion: number;
   autosaveFn: (payload: AutosavePayload) => Promise<AutosaveResult>;
-  createSnapshotFn?: (trigger: "manual" | "analysis") => Promise<unknown>;
+  /** Endpoint path for sendBeacon flush on unmount/beforeunload */
+  autosaveEndpoint: string;
+  createSnapshotFn?: (trigger: "manual" | "autosave" | "analysis") => Promise<unknown>;
   consumeTimerDelta?: () => number;
   onSaveSuccess?: (savedAt: string, version: number) => void;
   onSaveError?: (code: string, message: string) => void;
@@ -27,6 +29,7 @@ interface UseAutosaveReturn {
   currentVersion: number;
   triggerManualSave: () => void;
   retrySave: () => void;
+  resetVersion: (newVersion: number) => void;
 }
 
 export function useAutosave({
@@ -35,6 +38,7 @@ export function useAutosave({
   episodeId,
   initialVersion,
   autosaveFn,
+  autosaveEndpoint,
   createSnapshotFn,
   consumeTimerDelta,
   onSaveSuccess,
@@ -46,9 +50,12 @@ export function useAutosave({
 
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isSavingRef = useRef(false);
+  const saveStateRef = useRef(saveState);
+  saveStateRef.current = saveState;
 
   // Keep latest references to avoid stale closures (updated in effects per React 19 rules)
   const autosaveFnRef = useRef(autosaveFn);
+  const autosaveEndpointRef = useRef(autosaveEndpoint);
   const createSnapshotFnRef = useRef(createSnapshotFn);
   const consumeTimerDeltaRef = useRef(consumeTimerDelta);
   const onSaveSuccessRef = useRef(onSaveSuccess);
@@ -58,6 +65,7 @@ export function useAutosave({
 
   useEffect(() => {
     autosaveFnRef.current = autosaveFn;
+    autosaveEndpointRef.current = autosaveEndpoint;
     createSnapshotFnRef.current = createSnapshotFn;
     consumeTimerDeltaRef.current = consumeTimerDelta;
     onSaveSuccessRef.current = onSaveSuccess;
@@ -73,41 +81,48 @@ export function useAutosave({
     }
   }, []);
 
-  const executeSave = useCallback(async (createSnapshot = false) => {
+  const executeSave = useCallback(async (snapshotTrigger: "manual" | "autosave" | null = null) => {
     const currentEditor = editorRef.current;
     if (!currentEditor || isSavingRef.current) return;
 
     isSavingRef.current = true;
     setSaveState("saving");
 
-    const contentJson = currentEditor.getJSON();
-    const contentText = currentEditor.getText();
-    const writingTimeDeltaSeconds = consumeTimerDeltaRef.current?.() ?? 0;
+    try {
+      const contentJson = currentEditor.getJSON();
+      const contentText = currentEditor.getText();
+      const writingTimeDeltaSeconds = consumeTimerDeltaRef.current?.() ?? 0;
 
-    const saveResult = await autosaveFnRef.current({
-      contentJson,
-      contentText,
-      writingTimeDeltaSeconds,
-      clientVersion: versionRef.current,
-    });
+      const saveResult = await autosaveFnRef.current({
+        contentJson,
+        contentText,
+        writingTimeDeltaSeconds,
+        clientVersion: versionRef.current,
+      });
 
-    isSavingRef.current = false;
+      if (saveResult.success) {
+        const savedAt = saveResult.data.savedAt;
+        const nextVersion = saveResult.data.version;
+        setCurrentVersion(nextVersion);
+        versionRef.current = nextVersion;
+        setLastSavedAt(new Date(savedAt));
+        setSaveState("saved");
+        onSaveSuccessRef.current?.(savedAt, nextVersion);
 
-    if (saveResult.success) {
-      const savedAt = saveResult.data.savedAt;
-      const nextVersion = saveResult.data.version;
-      setCurrentVersion(nextVersion);
-      versionRef.current = nextVersion;
-      setLastSavedAt(new Date(savedAt));
-      setSaveState("saved");
-      onSaveSuccessRef.current?.(savedAt, nextVersion);
-
-      if (createSnapshot) {
-        await createSnapshotFnRef.current?.("manual");
+        // Snapshot failure should not affect save status
+        if (snapshotTrigger) {
+          try {
+            await createSnapshotFnRef.current?.(snapshotTrigger);
+          } catch {
+            // Snapshot is best-effort; save already succeeded
+          }
+        }
+      } else {
+        setSaveState("error");
+        onSaveErrorRef.current?.(saveResult.error.code, saveResult.error.message);
       }
-    } else {
-      setSaveState("error");
-      onSaveErrorRef.current?.(saveResult.error.code, saveResult.error.message);
+    } finally {
+      isSavingRef.current = false;
     }
   }, []);
 
@@ -115,13 +130,13 @@ export function useAutosave({
     clearDebounce();
     debounceTimerRef.current = setTimeout(() => {
       debounceTimerRef.current = null;
-      void executeSave();
+      void executeSave("autosave");
     }, AUTOSAVE_DEBOUNCE_MS);
   }, [clearDebounce, executeSave]);
 
   const triggerManualSave = useCallback(() => {
     clearDebounce();
-    void executeSave(true);
+    void executeSave("manual");
   }, [clearDebounce, executeSave]);
 
   const retrySave = useCallback(() => {
@@ -144,12 +159,56 @@ export function useAutosave({
     };
   }, [editor, startDebounce]);
 
-  // Cleanup debounce timer on unmount or when workId/episodeId changes
+  // Fire-and-forget save when leaving the page (keepalive fetch survives navigation)
+  const flushOnExit = useCallback(() => {
+    const currentEditor = editorRef.current;
+    const isDirty =
+      saveStateRef.current === "dirty" || debounceTimerRef.current !== null;
+    if (!currentEditor || !isDirty) return;
+
+    const body = JSON.stringify({
+      content_json: currentEditor.getJSON(),
+      content_text: currentEditor.getText(),
+      writing_time_delta_seconds: consumeTimerDeltaRef.current?.() ?? 0,
+      client_version: versionRef.current,
+    });
+
+    // keepalive: true allows the request to outlive the page
+    fetch(autosaveEndpointRef.current, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body,
+      keepalive: true,
+    }).catch(() => {
+      // Best-effort — nothing to do if it fails during unload
+    });
+  }, []);
+
+  // Flush on unmount or when navigating to a different episode
   useEffect(() => {
     return () => {
       clearDebounce();
+      flushOnExit();
     };
-  }, [workId, episodeId, clearDebounce]);
+  }, [workId, episodeId, clearDebounce, flushOnExit]);
+
+  // Flush on tab close / browser refresh
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      flushOnExit();
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [flushOnExit]);
+
+  const resetVersion = useCallback((newVersion: number) => {
+    clearDebounce();
+    setCurrentVersion(newVersion);
+    versionRef.current = newVersion;
+    setSaveState("idle");
+  }, [clearDebounce]);
 
   return {
     saveState,
@@ -157,5 +216,6 @@ export function useAutosave({
     currentVersion,
     triggerManualSave,
     retrySave,
+    resetVersion,
   };
 }

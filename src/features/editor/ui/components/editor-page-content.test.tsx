@@ -22,6 +22,7 @@ vi.mock("@/features/editor/ui/hooks/use-editor-api", () => ({
     createSnapshot: vi.fn().mockResolvedValue({ success: true }),
     listVersions: vi.fn().mockResolvedValue({ success: true, data: { versions: [] } }),
     rollback: vi.fn().mockResolvedValue({ success: true }),
+    fetchFreshEpisode: vi.fn().mockResolvedValue({ success: true, data: { version: 1, contentJson: null, contentText: null, title: null } }),
   }),
 }));
 
@@ -32,6 +33,7 @@ vi.mock("@/features/editor/ui/hooks/use-autosave", () => ({
     currentVersion: 1,
     triggerManualSave: vi.fn(),
     retrySave: vi.fn(),
+    resetVersion: vi.fn(),
   }),
 }));
 

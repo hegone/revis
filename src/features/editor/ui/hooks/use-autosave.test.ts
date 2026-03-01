@@ -65,6 +65,7 @@ describe("useAutosave", () => {
         episodeId: "e1",
         initialVersion: 1,
         autosaveFn,
+        autosaveEndpoint: "/api/works/w1/episodes/e1",
       }),
     );
 
@@ -84,6 +85,7 @@ describe("useAutosave", () => {
         episodeId: "e1",
         initialVersion: 1,
         autosaveFn,
+        autosaveEndpoint: "/api/works/w1/episodes/e1",
       }),
     );
 
@@ -105,6 +107,7 @@ describe("useAutosave", () => {
         episodeId: "e1",
         initialVersion: 1,
         autosaveFn,
+        autosaveEndpoint: "/api/works/w1/episodes/e1",
       }),
     );
 
@@ -142,6 +145,7 @@ describe("useAutosave", () => {
         episodeId: "e1",
         initialVersion: 1,
         autosaveFn,
+        autosaveEndpoint: "/api/works/w1/episodes/e1",
       }),
     );
 
@@ -176,6 +180,7 @@ describe("useAutosave", () => {
         episodeId: "e1",
         initialVersion: 1,
         autosaveFn,
+        autosaveEndpoint: "/api/works/w1/episodes/e1",
         onSaveError,
       }),
     );
@@ -204,6 +209,7 @@ describe("useAutosave", () => {
         episodeId: "e1",
         initialVersion: 4,
         autosaveFn,
+        autosaveEndpoint: "/api/works/w1/episodes/e1",
         onSaveSuccess,
       }),
     );
@@ -231,6 +237,7 @@ describe("useAutosave", () => {
         episodeId: "e1",
         initialVersion: 1,
         autosaveFn,
+        autosaveEndpoint: "/api/works/w1/episodes/e1",
         createSnapshotFn,
       }),
     );
@@ -282,6 +289,7 @@ describe("useAutosave", () => {
         episodeId: "e1",
         initialVersion: 1,
         autosaveFn,
+        autosaveEndpoint: "/api/works/w1/episodes/e1",
       }),
     );
 
@@ -317,6 +325,7 @@ describe("useAutosave", () => {
         episodeId: "e1",
         initialVersion: 1,
         autosaveFn,
+        autosaveEndpoint: "/api/works/w1/episodes/e1",
         consumeTimerDelta,
       }),
     );
@@ -346,6 +355,7 @@ describe("useAutosave", () => {
         episodeId: "e1",
         initialVersion: 1,
         autosaveFn,
+        autosaveEndpoint: "/api/works/w1/episodes/e1",
       }),
     );
 
@@ -354,6 +364,64 @@ describe("useAutosave", () => {
     unmount();
 
     expect(mockEditor.off).toHaveBeenCalledWith("update", expect.any(Function));
+  });
+
+  it("flushes via keepalive fetch on unmount when dirty", () => {
+    const autosaveFn = createSuccessAutosave();
+    const fetchSpy = vi.fn().mockResolvedValue(new Response());
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const { unmount } = renderHook(() =>
+      useAutosave({
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        editor: mockEditor as any,
+        workId: "w1",
+        episodeId: "e1",
+        initialVersion: 1,
+        autosaveFn,
+        autosaveEndpoint: "/api/works/w1/episodes/e1",
+      }),
+    );
+
+    act(() => {
+      mockEditor._emitUpdate();
+    });
+
+    unmount();
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "/api/works/w1/episodes/e1",
+      expect.objectContaining({
+        method: "PATCH",
+        keepalive: true,
+      }),
+    );
+
+    vi.unstubAllGlobals();
+  });
+
+  it("does not flush on unmount when idle", () => {
+    const autosaveFn = createSuccessAutosave();
+    const fetchSpy = vi.fn().mockResolvedValue(new Response());
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const { unmount } = renderHook(() =>
+      useAutosave({
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        editor: mockEditor as any,
+        workId: "w1",
+        episodeId: "e1",
+        initialVersion: 1,
+        autosaveFn,
+        autosaveEndpoint: "/api/works/w1/episodes/e1",
+      }),
+    );
+
+    unmount();
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    vi.unstubAllGlobals();
   });
 
   it("does nothing when editor is null", () => {
@@ -366,6 +434,7 @@ describe("useAutosave", () => {
         episodeId: "e1",
         initialVersion: 1,
         autosaveFn,
+        autosaveEndpoint: "/api/works/w1/episodes/e1",
       }),
     );
 

@@ -5,7 +5,6 @@ import { EditorTitleBar } from "./editor-title-bar";
 
 function createDefaultProps() {
   return {
-    workId: "a0000000-0000-4000-a000-000000000001",
     episodeNumber: 247,
     episodeTitle: "그림자가 삼킨 달",
     currentStatus: "ready" as const,
@@ -14,6 +13,7 @@ function createDefaultProps() {
     leftPanelOpen: true,
     rightPanelOpen: true,
     focusMode: false,
+    versionsLoading: false,
     versions: [
       {
         versionNo: 3,
@@ -39,6 +39,7 @@ function createDefaultProps() {
     onToggleLeftPanel: vi.fn(),
     onToggleRightPanel: vi.fn(),
     onToggleFocusMode: vi.fn(),
+    onNavigateBack: vi.fn(),
   };
 }
 
@@ -50,10 +51,10 @@ describe("EditorTitleBar", () => {
     expect(screen.getByText("그림자가 삼킨 달")).toBeInTheDocument();
   });
 
-  it("renders R logo mark", () => {
+  it("renders back link to works", () => {
     render(<EditorTitleBar {...createDefaultProps()} />);
 
-    expect(screen.getByText("R")).toBeInTheDocument();
+    expect(screen.getByText("회차 목록")).toBeInTheDocument();
   });
 
   it("enters edit mode when title is clicked", async () => {
@@ -158,7 +159,7 @@ describe("EditorTitleBar", () => {
 
     expect(screen.getByLabelText("돌아가기")).toBeInTheDocument();
     expect(screen.queryByLabelText("왼쪽 패널 닫기")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("오른쪽 패널 닫기")).not.toBeInTheDocument();
-    expect(screen.queryByText("R")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("오른쪽 패널 닫기")).toHaveClass("invisible");
+    expect(screen.queryByText("회차 목록")).not.toBeInTheDocument();
   });
 });

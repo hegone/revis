@@ -150,7 +150,7 @@ describe("GET/PATCH /api/works/:workId/episodes/:episodeId", () => {
     expect(response.status).toBe(200);
     expect(body).toEqual({
       data: {
-        saved_at: "2026-02-28T00:00:10.000Z",
+        savedAt: "2026-02-28T00:00:10.000Z",
         version: 4,
       },
     });

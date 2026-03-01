@@ -5,6 +5,7 @@ import { z } from "zod";
  */
 export const episodeVersionTriggerSchema = z.enum([
   "manual",
+  "autosave",
   "status_change",
   "analysis",
   "pre_rollback",

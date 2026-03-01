@@ -15,6 +15,7 @@ interface AssistantSidebarProps {
   activeTab: AssistantTab;
   onTabChange: (tab: AssistantTab) => void;
   width?: number;
+  isResizing?: boolean;
 }
 
 const TABS: { id: AssistantTab; label: string; badge: string; icon: typeof Layers }[] = [
@@ -300,10 +301,11 @@ export function AssistantSidebar({
   activeTab,
   onTabChange,
   width = 362,
+  isResizing = false,
 }: AssistantSidebarProps) {
   return (
     <aside
-      className="hidden shrink-0 flex-col overflow-hidden border-l transition-[width] duration-200 ease-out lg:flex"
+      className={`hidden shrink-0 flex-col overflow-hidden border-l transition-[width] ease-out lg:flex ${isResizing ? "duration-0" : "duration-200"}`}
       style={{
         width: isOpen ? width : 0,
         background: "var(--bg-alt)",
@@ -311,54 +313,57 @@ export function AssistantSidebar({
       }}
       data-testid="assistant-sidebar"
     >
-      {/* Tab bar */}
-      <div
-        className="flex shrink-0 border-b px-[3px]"
-        style={{ borderColor: "var(--border-light)" }}
-      >
-        {TABS.map((tab) => {
-          const isActive = activeTab === tab.id;
-          const Icon = tab.icon;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              className="flex flex-1 cursor-pointer items-center justify-center gap-[5px] border-b-2 border-none bg-transparent py-3 text-[15px] font-medium transition-all duration-150"
-              style={{
-                color: isActive ? "var(--coral)" : "var(--ink-muted)",
-                borderBottomColor: isActive ? "var(--coral)" : "transparent",
-                borderBottomWidth: 2,
-                borderBottomStyle: "solid",
-                fontWeight: isActive ? 600 : 500,
-              }}
-              onClick={() => onTabChange(tab.id)}
-              role="tab"
-              aria-selected={isActive}
-            >
-              <Icon size={20} />
-              {tab.label}
-              <span
-                className="rounded-[5px] px-[6px] py-px text-[13px]"
+      {/* Inner wrapper — fixed minWidth prevents content reflow during collapse */}
+      <div className="flex min-h-0 flex-1 flex-col" style={{ width, minWidth: width }}>
+        {/* Tab bar */}
+        <div
+          className="flex shrink-0 border-b px-[3px]"
+          style={{ borderColor: "var(--border-light)" }}
+        >
+          {TABS.map((tab) => {
+            const isActive = activeTab === tab.id;
+            const Icon = tab.icon;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                className="flex flex-1 cursor-pointer items-center justify-center gap-[5px] border-b-2 border-none bg-transparent py-3 text-[15px] font-medium transition-all duration-150"
                 style={{
-                  background: isActive
-                    ? "rgba(240, 98, 94, 0.08)"
-                    : "var(--bg-alt)",
                   color: isActive ? "var(--coral)" : "var(--ink-muted)",
-                  fontWeight: 600,
+                  borderBottomColor: isActive ? "var(--coral)" : "transparent",
+                  borderBottomWidth: 2,
+                  borderBottomStyle: "solid",
+                  fontWeight: isActive ? 600 : 500,
                 }}
+                onClick={() => onTabChange(tab.id)}
+                role="tab"
+                aria-selected={isActive}
               >
-                {tab.badge}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+                <Icon size={20} />
+                {tab.label}
+                <span
+                  className="rounded-[5px] px-[6px] py-px text-[13px]"
+                  style={{
+                    background: isActive
+                      ? "rgba(240, 98, 94, 0.08)"
+                      : "var(--bg-alt)",
+                    color: isActive ? "var(--coral)" : "var(--ink-muted)",
+                    fontWeight: 600,
+                  }}
+                >
+                  {tab.badge}
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
-      {/* Tab content */}
-      <div className="flex-1 overflow-auto p-3">
-        {activeTab === "codex" && <CodexPanel />}
-        {activeTab === "contradiction" && <ContradictionPanel />}
-        {activeTab === "foreshadow" && <ForeshadowPanel />}
+        {/* Tab content */}
+        <div className="flex-1 overflow-auto p-3">
+          {activeTab === "codex" && <CodexPanel />}
+          {activeTab === "contradiction" && <ContradictionPanel />}
+          {activeTab === "foreshadow" && <ForeshadowPanel />}
+        </div>
       </div>
     </aside>
   );

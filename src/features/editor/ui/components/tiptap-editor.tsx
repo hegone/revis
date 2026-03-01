@@ -16,6 +16,10 @@ interface TiptapEditorProps {
   fontSize: number;
   lineHeight: number;
   textIndent: number;
+  paragraphSpacing: number;
+  smartQuotes: boolean;
+  autoIndent: boolean;
+  showParagraphMarks: boolean;
   textAlign: "left" | "center" | "right";
   placeholder?: string;
   onUpdate: (editor: Editor) => void;
@@ -28,6 +32,10 @@ export function TiptapEditor({
   fontSize,
   lineHeight,
   textIndent,
+  paragraphSpacing,
+  smartQuotes,
+  autoIndent,
+  showParagraphMarks,
   textAlign,
   placeholder = "이야기를 시작하세요...",
   onUpdate,
@@ -37,6 +45,12 @@ export function TiptapEditor({
   useEffect(() => {
     onUpdateRef.current = onUpdate;
   }, [onUpdate]);
+
+  // Refs for settings that need to be accessed inside ProseMirror handlers
+  const smartQuotesRef = useRef(smartQuotes);
+  useEffect(() => {
+    smartQuotesRef.current = smartQuotes;
+  }, [smartQuotes]);
 
   const handleUpdate = useCallback(
     ({ editor: e }: { editor: Editor }) => {
@@ -71,6 +85,16 @@ export function TiptapEditor({
         class: "editor-prose outline-none",
         spellcheck: "false",
       },
+      // Intercept quote chars when smart quotes is disabled to prevent
+      // the Typography extension from converting them to curly quotes.
+      handleTextInput(view, from, to, text) {
+        if (!smartQuotesRef.current && (text === '"' || text === "'")) {
+          const tr = view.state.tr.insertText(text, from, to);
+          view.dispatch(tr);
+          return true;
+        }
+        return false;
+      },
     },
     immediatelyRender: false,
   });
@@ -81,16 +105,20 @@ export function TiptapEditor({
     }
   }, [editor, onEditorReady]);
 
+  // Effective text-indent: only applied when autoIndent is enabled
+  const effectiveIndent = autoIndent ? textIndent : 0;
+
   return (
     <div
-      className="h-full overflow-y-auto"
+      className={`h-full overflow-y-auto${showParagraphMarks ? " show-paragraph-marks" : ""}`}
       style={{
         fontFamily,
         fontSize: `${fontSize}px`,
         lineHeight,
-        textIndent: textIndent > 0 ? `${textIndent}px` : undefined,
         textAlign,
-      }}
+        "--editor-text-indent": effectiveIndent > 0 ? `${effectiveIndent}px` : "0",
+        "--editor-paragraph-spacing": `${paragraphSpacing}em`,
+      } as React.CSSProperties}
     >
       <EditorContent editor={editor} className="h-full" />
     </div>

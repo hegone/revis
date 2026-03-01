@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useState, useRef } from "react";
-import { Clock, X } from "lucide-react";
+import { Clock, X, Loader2 } from "lucide-react";
 import { useClickOutside } from "@/core/hooks/use-click-outside";
 import type { VersionMetadata } from "@/features/editor/types";
 import { VERSION_TRIGGER_DISPLAY } from "@/features/editor/types";
 
 interface VersionHistoryDropdownProps {
   versions: VersionMetadata[];
+  loading: boolean;
   onRollback: (versionNo: number) => void;
   onLoadVersions: () => void;
 }
@@ -21,6 +22,7 @@ function formatTimestamp(dateStr: string): string {
 
 export function VersionHistoryDropdown({
   versions,
+  loading,
   onRollback,
   onLoadVersions,
 }: VersionHistoryDropdownProps) {
@@ -70,42 +72,58 @@ export function VersionHistoryDropdown({
           </div>
 
           <div className="max-h-[325px] overflow-auto">
-            {versions.map((version) => {
-              const triggerDisplay = VERSION_TRIGGER_DISPLAY[version.trigger] ?? {
-                label: version.trigger,
-                color: "var(--ink-muted)",
-              };
-              return (
-                <button
-                  key={version.versionNo}
-                  type="button"
-                  onClick={() => handleRollback(version.versionNo)}
-                  className="flex w-full items-center gap-2 px-[15px] py-[9px] text-left text-sm text-ink-light transition-colors hover:bg-bg-alt"
-                >
-                  <span className="min-w-[28px] font-mono text-sm font-semibold">
-                    v{version.versionNo}
-                  </span>
-                  <span
-                    className="inline-flex items-center rounded-[6px] px-[9px] py-[3px] text-[13px] font-semibold leading-4"
-                    style={{
-                      color: triggerDisplay.color,
-                      backgroundColor: `color-mix(in srgb, ${triggerDisplay.color} 8%, transparent)`,
-                    }}
+            {loading ? (
+              <div className="flex items-center justify-center py-8">
+                <Loader2
+                  size={20}
+                  className="animate-spin"
+                  style={{ color: "var(--ink-muted)" }}
+                />
+              </div>
+            ) : versions.length === 0 ? (
+              <div className="px-[15px] py-6 text-center text-sm text-ink-muted">
+                아직 저장된 버전이 없습니다.
+              </div>
+            ) : (
+              versions.map((version) => {
+                const triggerDisplay = VERSION_TRIGGER_DISPLAY[version.trigger] ?? {
+                  label: version.trigger,
+                  color: "var(--ink-muted)",
+                };
+                return (
+                  <button
+                    key={version.versionNo}
+                    type="button"
+                    onClick={() => handleRollback(version.versionNo)}
+                    className="flex w-full items-center gap-2 px-[15px] py-[9px] text-left text-sm text-ink-light transition-colors hover:bg-bg-alt"
                   >
-                    {triggerDisplay.label}
-                  </span>
-                  <span className="ml-auto font-mono text-[13px] text-ink-muted">
-                    {version.charCount.toLocaleString()}자 ·{" "}
-                    {formatTimestamp(version.createdAt)}
-                  </span>
-                </button>
-              );
-            })}
+                    <span className="min-w-[28px] font-mono text-sm font-semibold">
+                      v{version.versionNo}
+                    </span>
+                    <span
+                      className="inline-flex items-center rounded-[6px] px-[9px] py-[3px] text-[13px] font-semibold leading-4"
+                      style={{
+                        color: triggerDisplay.color,
+                        backgroundColor: `color-mix(in srgb, ${triggerDisplay.color} 8%, transparent)`,
+                      }}
+                    >
+                      {triggerDisplay.label}
+                    </span>
+                    <span className="ml-auto font-mono text-[13px] text-ink-muted">
+                      {version.charCount.toLocaleString()}자 ·{" "}
+                      {formatTimestamp(version.createdAt)}
+                    </span>
+                  </button>
+                );
+              })
+            )}
           </div>
 
-          <div className="border-t border-border-light px-[15px] py-[9px] text-[13px] text-ink-muted">
-            클릭하면 롤백해요.
-          </div>
+          {!loading && versions.length > 0 && (
+            <div className="border-t border-border-light px-[15px] py-[9px] text-[13px] text-ink-muted">
+              클릭하면 롤백해요.
+            </div>
+          )}
         </div>
       )}
     </div>

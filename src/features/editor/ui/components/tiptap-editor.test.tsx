@@ -17,6 +17,10 @@ describe("TiptapEditor", () => {
     fontSize: 16,
     lineHeight: 2.15,
     textIndent: 0,
+    paragraphSpacing: 0.5,
+    smartQuotes: true,
+    autoIndent: false,
+    showParagraphMarks: false,
     textAlign: "left" as const,
     onUpdate: vi.fn(),
   };
@@ -42,19 +46,45 @@ describe("TiptapEditor", () => {
     expect(wrapper.style.lineHeight).toBe("2.5");
   });
 
-  it("applies text indent when > 0", () => {
+  it("sets CSS variable for text indent when autoIndent is on", () => {
     const { container } = render(
-      <TiptapEditor {...defaultProps} textIndent={20} />,
+      <TiptapEditor {...defaultProps} textIndent={20} autoIndent={true} />,
     );
     const wrapper = container.firstChild as HTMLElement;
-    expect(wrapper.style.textIndent).toBe("20px");
+    expect(wrapper.style.getPropertyValue("--editor-text-indent")).toBe("20px");
   });
 
-  it("does not apply text indent when 0", () => {
+  it("sets CSS variable for text indent to 0 when autoIndent is off", () => {
     const { container } = render(
-      <TiptapEditor {...defaultProps} textIndent={0} />,
+      <TiptapEditor {...defaultProps} textIndent={20} autoIndent={false} />,
     );
     const wrapper = container.firstChild as HTMLElement;
-    expect(wrapper.style.textIndent).toBe("");
+    expect(wrapper.style.getPropertyValue("--editor-text-indent")).toBe("0");
+  });
+
+  it("sets CSS variable for paragraph spacing", () => {
+    const { container } = render(
+      <TiptapEditor {...defaultProps} paragraphSpacing={1.2} />,
+    );
+    const wrapper = container.firstChild as HTMLElement;
+    expect(
+      wrapper.style.getPropertyValue("--editor-paragraph-spacing"),
+    ).toBe("1.2em");
+  });
+
+  it("adds show-paragraph-marks class when enabled", () => {
+    const { container } = render(
+      <TiptapEditor {...defaultProps} showParagraphMarks={true} />,
+    );
+    const wrapper = container.firstChild as HTMLElement;
+    expect(wrapper.classList.contains("show-paragraph-marks")).toBe(true);
+  });
+
+  it("does not add show-paragraph-marks class when disabled", () => {
+    const { container } = render(
+      <TiptapEditor {...defaultProps} showParagraphMarks={false} />,
+    );
+    const wrapper = container.firstChild as HTMLElement;
+    expect(wrapper.classList.contains("show-paragraph-marks")).toBe(false);
   });
 });

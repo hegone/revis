@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import Link from "next/link";
 import {
   PanelLeftClose,
   PanelLeftOpen,
@@ -10,6 +9,7 @@ import {
   Maximize2,
   Minimize2,
   ArrowLeft,
+  ChevronLeft,
 } from "lucide-react";
 import type { EpisodeStatus } from "@/core/types/episode";
 import type { EditorSaveState, VersionMetadata } from "@/features/editor/types";
@@ -18,7 +18,6 @@ import { StatusDropdown } from "./status-dropdown";
 import { VersionHistoryDropdown } from "./version-history-dropdown";
 
 interface EditorTitleBarProps {
-  workId: string;
   episodeNumber: number;
   episodeTitle: string | null;
   currentStatus: EpisodeStatus;
@@ -28,6 +27,7 @@ interface EditorTitleBarProps {
   rightPanelOpen: boolean;
   focusMode: boolean;
   versions: VersionMetadata[];
+  versionsLoading: boolean;
   onTitleChange: (title: string) => void;
   onStatusChange: (status: EpisodeStatus) => void;
   onManualSave: () => void;
@@ -37,10 +37,10 @@ interface EditorTitleBarProps {
   onToggleLeftPanel: () => void;
   onToggleRightPanel: () => void;
   onToggleFocusMode: () => void;
+  onNavigateBack: () => void;
 }
 
 export function EditorTitleBar({
-  workId,
   episodeNumber,
   episodeTitle,
   currentStatus,
@@ -50,6 +50,7 @@ export function EditorTitleBar({
   rightPanelOpen,
   focusMode,
   versions,
+  versionsLoading,
   onTitleChange,
   onStatusChange,
   onManualSave,
@@ -59,6 +60,7 @@ export function EditorTitleBar({
   onToggleLeftPanel,
   onToggleRightPanel,
   onToggleFocusMode,
+  onNavigateBack,
 }: EditorTitleBarProps) {
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState(episodeTitle ?? "");
@@ -100,14 +102,15 @@ export function EditorTitleBar({
     >
       {/* Left section: logo + panel toggle OR back button in focus mode */}
       {!focusMode && (
-        <div className="flex items-center gap-[5px]">
-          <Link
-            href={`/works/${workId}`}
-            className="flex h-7 w-7 items-center justify-center rounded-[6px] bg-coral font-display text-[13px] font-bold text-white transition-opacity hover:opacity-80"
-            title="작품으로 돌아가기"
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onNavigateBack}
+            className="mr-1 flex items-center gap-0.5 text-sm text-ink-muted transition-colors hover:text-coral"
           >
-            R
-          </Link>
+            <ChevronLeft size={16} className="shrink-0" />
+            <span className="hidden xl:inline">회차 목록</span>
+          </button>
           <button
             type="button"
             onClick={onToggleLeftPanel}
@@ -117,6 +120,7 @@ export function EditorTitleBar({
                 : "text-ink-muted hover:text-ink-light"
             }`}
             aria-label={leftPanelOpen ? "왼쪽 패널 닫기" : "왼쪽 패널 열기"}
+            title={leftPanelOpen ? "회차 패널 접기" : "회차 패널 펼치기"}
           >
             <LeftPanelIcon size={19} />
           </button>
@@ -197,6 +201,7 @@ export function EditorTitleBar({
 
         <VersionHistoryDropdown
           versions={versions}
+          loading={versionsLoading}
           onRollback={onRollback}
           onLoadVersions={onLoadVersions}
         />
@@ -210,24 +215,27 @@ export function EditorTitleBar({
               : "text-ink-muted hover:text-ink-light"
           }`}
           aria-label={focusMode ? "집중 모드 해제" : "집중 모드"}
+          title={focusMode ? "집중 모드 해제" : "집중 모드"}
         >
           <FocusIcon size={19} />
         </button>
 
-        {!focusMode && (
-          <button
-            type="button"
-            onClick={onToggleRightPanel}
-            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] transition-colors hover:bg-bg-alt ${
-              rightPanelOpen
+        <button
+          type="button"
+          onClick={onToggleRightPanel}
+          disabled={focusMode}
+          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[9px] transition-colors hover:bg-bg-alt ${
+            focusMode
+              ? "invisible"
+              : rightPanelOpen
                 ? "bg-coral-light text-coral"
                 : "text-ink-muted hover:text-ink-light"
-            }`}
-            aria-label={rightPanelOpen ? "오른쪽 패널 닫기" : "오른쪽 패널 열기"}
-          >
-            <RightPanelIcon size={19} />
-          </button>
-        )}
+          }`}
+          aria-label={rightPanelOpen ? "오른쪽 패널 닫기" : "오른쪽 패널 열기"}
+          title={rightPanelOpen ? "보조 패널 접기" : "보조 패널 펼치기"}
+        >
+          <RightPanelIcon size={19} />
+        </button>
       </div>
     </header>
   );
