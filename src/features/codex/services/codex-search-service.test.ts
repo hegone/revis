@@ -195,6 +195,56 @@ describe("codex search service", () => {
     expect(embeddingClient.generateEmbeddings).toHaveBeenCalledWith([expect.any(String)]);
   });
 
+  it("starts all batch upserts in parallel within one batch", async () => {
+    const secondEntry: CodexEntry = {
+      ...baseEntry,
+      id: "df93644a-ac1f-4fdd-9955-6f85fece5c06",
+      name: "박유진",
+    };
+
+    vi.mocked(codexRepository.countCodexEntriesForWork).mockResolvedValue(2);
+    vi.mocked(codexRepository.listCodexEntriesForWork).mockResolvedValue([baseEntry, secondEntry]);
+    vi.mocked(embeddingClient.generateEmbeddings).mockResolvedValue([
+      Array.from({ length: 1536 }, () => 0.2),
+      Array.from({ length: 1536 }, () => 0.3),
+    ]);
+
+    const pendingResolves: Array<() => void> = [];
+    vi.mocked(embeddingsRepository.upsertEmbeddingForEntry).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          pendingResolves.push(() => resolve({ id: crypto.randomUUID() } as never));
+        }),
+    );
+
+    const refreshPromise = refreshCodexEmbeddingsForWorkForUser(
+      {
+        workId: baseEntry.workId,
+      },
+      {
+        supabaseClient,
+        user,
+        codexRepository,
+        embeddingsRepository,
+        embeddingClient,
+      },
+    );
+
+    await Promise.resolve();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(embeddingsRepository.upsertEmbeddingForEntry).toHaveBeenCalledTimes(2);
+
+    for (const resolvePending of pendingResolves) {
+      resolvePending();
+    }
+
+    await expect(refreshPromise).resolves.toEqual({
+      success: true,
+      data: { refreshedCount: 2 },
+    });
+  });
+
   it("returns limit error when refresh target exceeds allowed size", async () => {
     vi.mocked(codexRepository.countCodexEntriesForWork).mockResolvedValue(101);
 

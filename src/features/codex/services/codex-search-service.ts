@@ -290,15 +290,17 @@ export async function refreshCodexEmbeddingsForWorkForUser(
         throw new Error("EMBEDDING_REFRESH_BATCH_SIZE_MISMATCH");
       }
 
-      for (let index = 0; index < batchEntries.length; index += 1) {
-        await context.embeddingsRepository.upsertEmbeddingForEntry(
-          context.supabaseClient,
-          input.workId,
-          batchEntries[index].id,
-          batchTextChunks[index],
-          batchEmbeddings[index],
-        );
-      }
+      await Promise.all(
+        batchEntries.map((batchEntry, index) =>
+          context.embeddingsRepository.upsertEmbeddingForEntry(
+            context.supabaseClient,
+            input.workId,
+            batchEntry.id,
+            batchTextChunks[index],
+            batchEmbeddings[index],
+          ),
+        ),
+      );
     }
 
     return {
