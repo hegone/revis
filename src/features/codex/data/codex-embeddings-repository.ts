@@ -99,6 +99,14 @@ export interface CodexEmbeddingsRepository {
     textChunk: string,
     embedding: number[],
   ) => Promise<CodexEmbedding>;
+  upsertEmbeddingForEntryIfEntryUpdatedAtMatches: (
+    supabaseClient: ServerSupabaseClient,
+    workId: string,
+    entryId: string,
+    expectedEntryUpdatedAt: string,
+    textChunk: string,
+    embedding: number[],
+  ) => Promise<boolean>;
   deleteEmbeddingsForEntry: (
     supabaseClient: ServerSupabaseClient,
     entryId: string,
@@ -166,6 +174,43 @@ export const codexEmbeddingsRepository: CodexEmbeddingsRepository = {
     }
 
     return mapEmbeddingRow(parsedEmbedding.data);
+  },
+
+  async upsertEmbeddingForEntryIfEntryUpdatedAtMatches(
+    supabaseClient,
+    workId,
+    entryId,
+    expectedEntryUpdatedAt,
+    textChunk,
+    embedding,
+  ) {
+    const { data, error } = await supabaseClient.rpc(
+      "upsert_codex_embedding_for_entry_if_fresh",
+      {
+        input_work_id: workId,
+        input_codex_entry_id: entryId,
+        input_expected_entry_updated_at: expectedEntryUpdatedAt,
+        input_text_chunk: textChunk,
+        input_embedding: formatEmbeddingVector(embedding),
+      },
+    );
+
+    if (error) {
+      throw createRepositoryError(
+        "CODEX_EMBEDDINGS_CONDITIONAL_UPSERT_FAILED",
+        "임베딩 조건부 저장에 실패했습니다.",
+        error,
+      );
+    }
+
+    if (typeof data !== "boolean") {
+      throw new RepositoryError(
+        "CODEX_EMBEDDINGS_CONDITIONAL_UPSERT_PARSE_FAILED",
+        "임베딩 조건부 저장 응답 파싱에 실패했습니다.",
+      );
+    }
+
+    return data;
   },
 
   async deleteEmbeddingsForEntry(supabaseClient, entryId) {

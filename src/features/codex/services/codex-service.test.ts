@@ -57,6 +57,7 @@ describe("codex service", () => {
 
   const embeddingsRepository = {
     upsertEmbeddingForEntry: vi.fn(),
+    upsertEmbeddingForEntryIfEntryUpdatedAtMatches: vi.fn(),
   };
 
   const embeddingClient = {

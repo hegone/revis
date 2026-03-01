@@ -15,6 +15,7 @@ type CodexEntryListFilters = {
   category?: CodexCategory;
   status?: CodexStatus;
   sort?: { key: CodexSortKey; ascending: boolean };
+  limit?: number;
 };
 
 function mapCodexEntryRecord(
@@ -140,6 +141,9 @@ export const codexRepository: CodexRepository = {
 
     const sortKey = filters?.sort?.key ?? "name";
     query = query.order(sortKey, { ascending: filters?.sort?.ascending ?? true });
+    if (filters?.limit !== undefined) {
+      query = query.limit(filters.limit);
+    }
 
     const { data, error } = await query;
     if (error) {

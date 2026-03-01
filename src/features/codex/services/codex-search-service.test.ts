@@ -37,6 +37,7 @@ describe("codex search service", () => {
 
   const embeddingsRepository = {
     upsertEmbeddingForEntry: vi.fn(),
+    upsertEmbeddingForEntryIfEntryUpdatedAtMatches: vi.fn(),
     hybridSearchForWork: vi.fn(),
   };
 
@@ -222,9 +223,9 @@ describe("codex search service", () => {
     vi.mocked(embeddingClient.generateEmbeddings).mockResolvedValue([
       Array.from({ length: 1536 }, () => 0.2),
     ]);
-    vi.mocked(embeddingsRepository.upsertEmbeddingForEntry).mockResolvedValue({
-      id: "0f1821c0-bab2-4b90-a65f-f81f27f44f52",
-    } as never);
+    vi.mocked(embeddingsRepository.upsertEmbeddingForEntryIfEntryUpdatedAtMatches).mockResolvedValue(
+      true,
+    );
 
     const result = await refreshCodexEmbeddingsForWorkForUser(
       {
@@ -269,10 +270,10 @@ describe("codex search service", () => {
     ]);
 
     const pendingResolves: Array<() => void> = [];
-    vi.mocked(embeddingsRepository.upsertEmbeddingForEntry).mockImplementation(
+    vi.mocked(embeddingsRepository.upsertEmbeddingForEntryIfEntryUpdatedAtMatches).mockImplementation(
       () =>
         new Promise((resolve) => {
-          pendingResolves.push(() => resolve({ id: crypto.randomUUID() } as never));
+          pendingResolves.push(() => resolve(true));
         }),
     );
 
@@ -295,7 +296,9 @@ describe("codex search service", () => {
     await Promise.resolve();
     await Promise.resolve();
     await Promise.resolve();
-    expect(embeddingsRepository.upsertEmbeddingForEntry).toHaveBeenCalledTimes(2);
+    expect(embeddingsRepository.upsertEmbeddingForEntryIfEntryUpdatedAtMatches).toHaveBeenCalledTimes(
+      2,
+    );
 
     for (const resolvePending of pendingResolves) {
       resolvePending();
@@ -317,9 +320,9 @@ describe("codex search service", () => {
     vi.mocked(codexRepository.countCodexEntriesForWork).mockResolvedValue(1);
     vi.mocked(codexRepository.listCodexEntriesForWork).mockResolvedValue([baseEntry]);
     vi.mocked(codexRepository.getCodexEntryByIdForWork).mockResolvedValue(refreshedEntry);
-    vi.mocked(embeddingsRepository.upsertEmbeddingForEntry).mockResolvedValue({
-      id: "d7d04021-aa50-4fbf-9482-26ad55806f96",
-    } as never);
+    vi.mocked(embeddingsRepository.upsertEmbeddingForEntryIfEntryUpdatedAtMatches).mockResolvedValue(
+      true,
+    );
     vi.mocked(embeddingClient.generateEmbeddings).mockResolvedValue([
       Array.from({ length: 1536 }, () => 0.2),
     ]);
@@ -342,6 +345,74 @@ describe("codex search service", () => {
       data: { refreshedCount: 0 },
     });
     expect(embeddingsRepository.upsertEmbeddingForEntry).not.toHaveBeenCalled();
+  });
+
+  it("returns limit error when fetched entries exceed cap after pre-count check", async () => {
+    const overLimitEntries = Array.from({ length: 101 }, (_, index) => ({
+      ...baseEntry,
+      id: `entry-${index.toString().padStart(3, "0")}`,
+    }));
+
+    vi.mocked(codexRepository.countCodexEntriesForWork).mockResolvedValue(100);
+    vi.mocked(codexRepository.listCodexEntriesForWork).mockResolvedValue(overLimitEntries);
+
+    const result = await refreshCodexEmbeddingsForWorkForUser(
+      {
+        workId: baseEntry.workId,
+      },
+      {
+        supabaseClient,
+        user,
+        codexRepository,
+        embeddingsRepository,
+        embeddingClient,
+      },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "EMBEDDING_REFRESH_LIMIT_EXCEEDED",
+        message:
+          "한 번에 갱신할 수 있는 설정 수를 초과했습니다. 설정을 줄인 뒤 다시 시도해주세요.",
+      },
+    });
+    expect(codexRepository.listCodexEntriesForWork).toHaveBeenCalledWith(
+      supabaseClient,
+      baseEntry.workId,
+      { limit: 101 },
+    );
+    expect(embeddingClient.generateEmbeddings).not.toHaveBeenCalled();
+  });
+
+  it("does not count refresh when revision-guarded write is skipped", async () => {
+    vi.mocked(codexRepository.countCodexEntriesForWork).mockResolvedValue(1);
+    vi.mocked(codexRepository.listCodexEntriesForWork).mockResolvedValue([baseEntry]);
+    vi.mocked(codexRepository.getCodexEntryByIdForWork).mockResolvedValue(baseEntry);
+    vi.mocked(embeddingClient.generateEmbeddings).mockResolvedValue([
+      Array.from({ length: 1536 }, () => 0.2),
+    ]);
+    vi.mocked(embeddingsRepository.upsertEmbeddingForEntryIfEntryUpdatedAtMatches).mockResolvedValue(
+      false,
+    );
+
+    const result = await refreshCodexEmbeddingsForWorkForUser(
+      {
+        workId: baseEntry.workId,
+      },
+      {
+        supabaseClient,
+        user,
+        codexRepository,
+        embeddingsRepository,
+        embeddingClient,
+      },
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: { refreshedCount: 0 },
+    });
   });
 
   it("returns limit error when refresh target exceeds allowed size", async () => {

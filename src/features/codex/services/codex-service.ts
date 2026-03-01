@@ -162,6 +162,14 @@ type CodexEmbeddingsRepository = {
     textChunk: string,
     embedding: number[],
   ) => Promise<unknown>;
+  upsertEmbeddingForEntryIfEntryUpdatedAtMatches: (
+    supabaseClient: ServerSupabaseClient,
+    workId: string,
+    entryId: string,
+    expectedEntryUpdatedAt: string,
+    textChunk: string,
+    embedding: number[],
+  ) => Promise<boolean>;
 };
 
 type EmbeddingClient = {

@@ -27,6 +27,7 @@ type CodexEntryListRepository = {
   listCodexEntriesForWork: (
     supabaseClient: ServerSupabaseClient,
     workId: string,
+    options?: { limit?: number },
   ) => Promise<CodexEntry[]>;
 };
 
@@ -38,6 +39,14 @@ type CodexEmbeddingsWriteRepository = {
     textChunk: string,
     embedding: number[],
   ) => Promise<unknown>;
+  upsertEmbeddingForEntryIfEntryUpdatedAtMatches: (
+    supabaseClient: ServerSupabaseClient,
+    workId: string,
+    entryId: string,
+    expectedEntryUpdatedAt: string,
+    textChunk: string,
+    embedding: number[],
+  ) => Promise<boolean>;
 };
 
 type CodexEmbeddingsSearchRepository = {
@@ -312,7 +321,21 @@ export async function refreshCodexEmbeddingsForWorkForUser(
     const entries = await context.codexRepository.listCodexEntriesForWork(
       context.supabaseClient,
       input.workId,
+      { limit: EMBEDDING_REFRESH_MAX_ENTRIES_PER_REQUEST + 1 },
     );
+
+    if (entries.length > EMBEDDING_REFRESH_MAX_ENTRIES_PER_REQUEST) {
+      logger.warn("codex_search_service.refresh_embeddings.limit_exceeded_after_fetch", {
+        userId: context.user.id,
+        workId: input.workId,
+        fetchedEntryCount: entries.length,
+        maxEntriesPerRequest: EMBEDDING_REFRESH_MAX_ENTRIES_PER_REQUEST,
+      });
+      return {
+        success: false,
+        error: createEmbeddingRefreshLimitExceededError(),
+      };
+    }
 
     // Batch embedding requests to reduce outbound API round-trips.
     for (let startIndex = 0; startIndex < entries.length; startIndex += EMBEDDING_REFRESH_BATCH_SIZE) {
@@ -357,13 +380,25 @@ export async function refreshCodexEmbeddingsForWorkForUser(
             return false;
           }
 
-          await context.embeddingsRepository.upsertEmbeddingForEntry(
+          const didUpsert = await context.embeddingsRepository.upsertEmbeddingForEntryIfEntryUpdatedAtMatches(
             context.supabaseClient,
             input.workId,
             batchEntry.id,
+            batchEntry.updatedAt,
             batchTextChunks[index],
             batchEmbeddings[index],
           );
+
+          if (!didUpsert) {
+            logger.info("codex_search_service.refresh_embeddings.skipped_stale_during_write", {
+              userId: context.user.id,
+              workId: input.workId,
+              codexEntryId: batchEntry.id,
+              expectedUpdatedAt: batchEntry.updatedAt,
+            });
+            return false;
+          }
+
           return true;
         }),
       );

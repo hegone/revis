@@ -52,6 +52,7 @@
   - `supabase/migrations/20260301224500_rev41_escape_hybrid_keyword_wildcards.sql` — ILIKE wildcard escape 보강
   - `supabase/migrations/20260301233000_rev41_optimize_embedding_search_rpc.sql` — 벡터/하이브리드 검색 RPC 최적화
   - `supabase/migrations/20260301235500_rev41_hybrid_attribute_key_match.sql` — 하이브리드 검색 attributes key/value 매칭 보강
+  - `supabase/migrations/20260302000000_rev41_atomic_embedding_upsert_guard.sql` — 임베딩 조건부 upsert RPC (entry revision 일치 시에만 write)
 
 ## Steps
 
@@ -142,7 +143,9 @@
   - `refreshCodexEmbeddingsForWorkForUser({ workId }): Promise<ActionResult<{ refreshedCount: number }>>`:
     - 모든 entry 조회 → 일괄 임베딩 생성/갱신
     - 요청당 최대 100개 guard 적용 (초과 시 `EMBEDDING_REFRESH_LIMIT_EXCEEDED`)
+    - fetch 단계에서도 `max + 1` 상한으로 초과 요청을 차단
     - 20개 단위 배치 `generateEmbeddings` 호출로 API round-trip 감소
+    - write 단계는 `upsert_codex_embedding_for_entry_if_fresh` RPC로 원자적 revision 체크 후 upsert
   - `semanticSearchCodexForWorkForUser(...): Promise<ActionResult<{ entries: CodexSearchResult[] }>>`:
     1. `requireAuth` 검증
     2. `embeddingClient.generateEmbedding(query)` → queryVector
