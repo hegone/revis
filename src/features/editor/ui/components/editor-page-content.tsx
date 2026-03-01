@@ -533,7 +533,7 @@ export function EditorPageContent({
         return;
       }
 
-      if (saveState === "dirty" || saveState === "saving") {
+      if (saveState === "dirty" || saveState === "saving" || saveState === "error") {
         await awaitSaveBeforeNavigation();
       }
 

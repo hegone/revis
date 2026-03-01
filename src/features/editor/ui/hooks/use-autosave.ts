@@ -192,6 +192,7 @@ export function useAutosave({
     const currentEditor = editorRef.current;
     const hasUnsavedChanges =
       saveStateRef.current === "dirty" ||
+      saveStateRef.current === "saving" ||
       saveStateRef.current === "error" ||
       debounceTimerRef.current !== null;
     if (!currentEditor || !hasUnsavedChanges) return;
