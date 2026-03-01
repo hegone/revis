@@ -6,6 +6,7 @@ import {
   listWorksForUser,
   getUserPlanForUser,
   getEpisodeStatsForWorks,
+  getEpisodeStatusBreakdownForWorks,
 } from "@/features/works/services/works-service";
 import { WorksPageContent } from "@/features/works/ui/components/works-page-content";
 
@@ -31,10 +32,18 @@ export default async function WorksPage() {
   const userPlan: UserPlan = parsedPlan.success ? parsedPlan.data : "free";
 
   const workIds = worksResult.data.works.map((w) => w.id);
-  const statsResult = await getEpisodeStatsForWorks(workIds, serviceContext);
+
+  const [statsResult, breakdownResult] = await Promise.all([
+    getEpisodeStatsForWorks(workIds, serviceContext),
+    getEpisodeStatusBreakdownForWorks(workIds, serviceContext),
+  ]);
 
   const statsMap = statsResult.success
     ? new Map(statsResult.data.stats.map((s) => [s.workId, s]))
+    : new Map();
+
+  const breakdownMap = breakdownResult.success
+    ? breakdownResult.data.breakdowns
     : new Map();
 
   return (
@@ -42,6 +51,7 @@ export default async function WorksPage() {
       works={worksResult.data.works}
       userPlan={userPlan ?? "free"}
       episodeStatsMap={Object.fromEntries(statsMap)}
+      statusBreakdownMap={Object.fromEntries(breakdownMap)}
     />
   );
 }
