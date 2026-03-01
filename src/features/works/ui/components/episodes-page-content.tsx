@@ -16,13 +16,13 @@ import {
 } from "@/features/works/ui/constants";
 import { EpisodeList } from "@/features/works/ui/components/episode-list";
 import { CreateEpisodeModal } from "@/features/works/ui/components/create-episode-modal";
-import { DeleteEpisodeModal } from "@/features/works/ui/components/delete-episode-modal";
 import { GenreBadge } from "@/features/works/ui/components/genre-badge";
 import { PlatformBadge } from "@/features/works/ui/components/platform-badge";
 import {
   createEpisodeAction,
   deleteEpisodeAction,
   reorderEpisodesAction,
+  updateEpisodeAction,
 } from "@/features/works/actions";
 
 interface EpisodesPageContentProps {
@@ -45,7 +45,6 @@ export function EpisodesPageContent({
   const router = useRouter();
   const [episodes, setEpisodes] = useState(initialEpisodes);
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [isReordering, setIsReordering] = useState(false);
   const reorderInFlightRef = useRef(false);
   const lastConfirmedEpisodesRef = useRef(initialEpisodes);
@@ -92,25 +91,17 @@ export function EpisodesPageContent({
           return nextEpisodes;
         });
         setShowCreateModal(false);
-        router.push(`/editor/${work.id}/${actionResult.data.episode.id}`);
       }
 
       return actionResult;
     },
-    [work.id, episodes, router],
+    [work.id, episodes],
   );
 
   const handleDeleteEpisode = useCallback(
     async (episodeId: string) => {
-      if (reorderInFlightRef.current) {
-        return {
-          success: false,
-          error: {
-            code: "REORDER_IN_FLIGHT",
-            message: "회차 순서를 변경하는 중에는 회차를 삭제할 수 없습니다.",
-          },
-        };
-      }
+      // Optimistic removal
+      setEpisodes((prev) => prev.filter((ep) => ep.id !== episodeId));
 
       const actionResult = await deleteEpisodeAction({
         workId: work.id,
@@ -118,42 +109,67 @@ export function EpisodesPageContent({
       });
 
       if (actionResult.success) {
+        // Confirm optimistic state
         setEpisodes((prev) => {
-          const nextEpisodes = prev.filter((ep) => ep.id !== episodeId);
-          lastConfirmedEpisodesRef.current = nextEpisodes;
-          return nextEpisodes;
+          lastConfirmedEpisodesRef.current = prev;
+          return prev;
         });
-        setDeleteTargetId(null);
+      } else {
+        // Rollback on failure
+        setEpisodes(lastConfirmedEpisodesRef.current);
       }
-
-      return actionResult;
     },
     [work.id],
   );
 
-  const handleMoveEpisode = useCallback(
-    async (index: number, direction: -1 | 1) => {
+  const handleRenameEpisode = useCallback(
+    async (episodeId: string, title: string) => {
+      // Optimistic update
+      setEpisodes((prev) =>
+        prev.map((ep) => (ep.id === episodeId ? { ...ep, title } : ep)),
+      );
+
+      const actionResult = await updateEpisodeAction({
+        workId: work.id,
+        episodeId,
+        title,
+      });
+
+      if (!actionResult.success) {
+        setEpisodes(lastConfirmedEpisodesRef.current);
+      } else {
+        setEpisodes((prev) => {
+          lastConfirmedEpisodesRef.current = prev;
+          return prev;
+        });
+      }
+    },
+    [work.id],
+  );
+
+  const handleReorderEpisodes = useCallback(
+    async (orderedIds: string[]) => {
       if (reorderInFlightRef.current) return;
-      const targetIndex = index + direction;
-      if (targetIndex < 0 || targetIndex >= episodes.length) return;
 
       reorderInFlightRef.current = true;
       setIsReordering(true);
       const rollbackEpisodesSnapshot = [...lastConfirmedEpisodesRef.current];
 
-      const newEpisodes = [...episodes];
-      [newEpisodes[index], newEpisodes[targetIndex]] = [
-        newEpisodes[targetIndex],
-        newEpisodes[index],
-      ];
+      // Build optimistic reorder from orderedIds
+      const episodeMap = new Map(episodes.map((ep) => [ep.id, ep]));
+      const optimisticEpisodes = orderedIds
+        .map((epId, idx) => {
+          const ep = episodeMap.get(epId);
+          return ep ? { ...ep, episodeNumber: idx + 1 } : null;
+        })
+        .filter((ep): ep is Episode => ep !== null);
 
-      // Optimistic update
-      setEpisodes(newEpisodes);
+      setEpisodes(optimisticEpisodes);
 
       try {
         const actionResult = await reorderEpisodesAction({
           workId: work.id,
-          episodeIds: newEpisodes.map((ep) => ep.id),
+          episodeIds: orderedIds,
         });
 
         if (actionResult.success) {
@@ -163,7 +179,7 @@ export function EpisodesPageContent({
           setEpisodes(rollbackEpisodesSnapshot);
         }
       } catch (error: unknown) {
-        logger.error("works_ui.reorder_episodes.failed", { workId: work.id }, error);
+        logger.error("works_ui.reorder_episodes.dnd_failed", { workId: work.id }, error);
         setEpisodes(rollbackEpisodesSnapshot);
       } finally {
         reorderInFlightRef.current = false;
@@ -209,20 +225,16 @@ export function EpisodesPageContent({
 
       {/* Work info header */}
       <div className="mb-6">
-        <div className="mb-2 flex flex-col gap-1.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {genres.map((g, idx) => (
-              <GenreBadge key={idx} label={g.label} color={g.color} />
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            {platforms.map((plat) => (
-              <PlatformBadge key={plat.value} label={plat.label} />
-            ))}
-            <Badge variant={status.variant}>{status.label}</Badge>
-          </div>
+        <h1 className="mb-1.5 text-xl font-bold">{work.title}</h1>
+        <div className="mb-2 flex flex-wrap items-center gap-1.5">
+          {genres.map((g, idx) => (
+            <GenreBadge key={idx} label={g.label} color={g.color} />
+          ))}
+          {platforms.map((plat) => (
+            <PlatformBadge key={plat.value} label={plat.label} />
+          ))}
+          <Badge variant={status.variant}>{status.label}</Badge>
         </div>
-        <h1 className="mb-1 text-xl font-bold">{work.title}</h1>
         <p className="text-sm font-light text-ink-muted">
           {episodes.length}개 회차 · 총 {(totalChars / 10000).toFixed(1)}만 자
         </p>
@@ -231,7 +243,7 @@ export function EpisodesPageContent({
       {/* Actions bar */}
       <div className="mb-4 flex items-center justify-between">
         {/* Status filter chips */}
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {EPISODE_STATUS_KEYS.map((key) => {
             const display = EPISODE_STATUS_DISPLAY[key];
             const colorVar =
@@ -268,13 +280,11 @@ export function EpisodesPageContent({
       {/* Episode list */}
       <EpisodeList
         episodes={episodes}
-        onMoveUp={(index) => handleMoveEpisode(index, -1)}
-        onMoveDown={(index) => handleMoveEpisode(index, 1)}
-        onDelete={(episodeId) => {
-          if (reorderInFlightRef.current) return;
-          setDeleteTargetId(episodeId);
-        }}
+        onDelete={handleDeleteEpisode}
         onEpisodeClick={handleEpisodeClick}
+        onRenameEpisode={handleRenameEpisode}
+        onReorderEpisodes={handleReorderEpisodes}
+        onCreateClick={() => setShowCreateModal(true)}
       />
 
       {/* Create modal */}
@@ -283,26 +293,6 @@ export function EpisodesPageContent({
         onClose={() => setShowCreateModal(false)}
         onSubmit={handleCreateEpisode}
         nextEpisodeNumber={nextEpisodeNumber}
-      />
-
-      {/* Delete modal */}
-      <DeleteEpisodeModal
-        open={deleteTargetId !== null}
-        onClose={() => setDeleteTargetId(null)}
-        onConfirm={async () => {
-          if (reorderInFlightRef.current) {
-            return {
-              success: false,
-              error: {
-                message: "회차 순서를 변경하는 중에는 회차를 삭제할 수 없습니다.",
-              },
-            };
-          }
-          if (!deleteTargetId) {
-            return { success: false };
-          }
-          return handleDeleteEpisode(deleteTargetId);
-        }}
       />
     </main>
   );

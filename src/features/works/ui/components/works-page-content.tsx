@@ -13,17 +13,24 @@ import { PlanLimitBanner } from "@/features/works/ui/components/plan-limit-banne
 import { ArchiveWorkModal } from "@/features/works/ui/components/archive-work-modal";
 import { archiveWorkAction } from "@/features/works/actions";
 
+interface EpisodeStats {
+  episodeCount: number;
+  charCount: number;
+}
+
 interface WorksPageContentProps {
   works: Work[];
   userPlan: UserPlan;
+  episodeStatsMap?: Record<string, EpisodeStats>;
 }
 
-export function WorksPageContent({ works: initialWorks, userPlan }: WorksPageContentProps) {
+export function WorksPageContent({ works: initialWorks, userPlan, episodeStatsMap = {} }: WorksPageContentProps) {
   const router = useRouter();
   const [works, setWorks] = useState(initialWorks);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [archiveTarget, setArchiveTarget] = useState<Work | null>(null);
   const [editTarget, setEditTarget] = useState<Work | null>(null);
+  const [loadingWorkId, setLoadingWorkId] = useState<string | null>(null);
 
   const canCreate = userPlan === "free" ? works.length < 1 : true;
 
@@ -40,6 +47,7 @@ export function WorksPageContent({ works: initialWorks, userPlan }: WorksPageCon
 
   const handleWorkClick = useCallback(
     (workId: string) => {
+      setLoadingWorkId(workId);
       router.push(`/works/${workId}`);
     },
     [router],
@@ -61,6 +69,16 @@ export function WorksPageContent({ works: initialWorks, userPlan }: WorksPageCon
 
   return (
     <main className="flex-1 p-7">
+      {/* Full-screen loading overlay */}
+      {loadingWorkId && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div
+            className="h-8 w-8 animate-spin rounded-full border-[3px] border-t-transparent"
+            style={{ borderColor: "var(--border-light)", borderTopColor: "var(--coral)" }}
+          />
+        </div>
+      )}
+
       {/* Header */}
       <div className="mb-6 flex items-center justify-between">
         <div>
@@ -90,8 +108,9 @@ export function WorksPageContent({ works: initialWorks, userPlan }: WorksPageCon
             <WorkCard
               key={work.id}
               work={work}
-              episodeCount={null}
-              charCount={null}
+              episodeCount={episodeStatsMap[work.id]?.episodeCount ?? null}
+              charCount={episodeStatsMap[work.id]?.charCount ?? null}
+              loading={loadingWorkId === work.id}
               onClick={() => handleWorkClick(work.id)}
               onArchive={() => setArchiveTarget(work)}
               onEdit={() => setEditTarget(work)}

@@ -55,7 +55,7 @@ describe("CreateEpisodeModal", () => {
     );
 
     await userEvent.click(
-      screen.getByRole("button", { name: "만들고 에디터 열기" }),
+      screen.getByRole("button", { name: "만들기" }),
     );
 
     expect(
@@ -76,7 +76,7 @@ describe("CreateEpisodeModal", () => {
     );
 
     const submitButton = screen.getByRole("button", {
-      name: "만들고 에디터 열기",
+      name: "만들기",
     });
 
     await userEvent.click(submitButton);

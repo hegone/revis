@@ -15,6 +15,7 @@ interface WorkCardProps {
   work: Work;
   episodeCount?: number | null;
   charCount?: number | null;
+  loading?: boolean;
   onClick: () => void;
   onArchive?: () => void;
   onEdit?: () => void;
@@ -24,6 +25,7 @@ export function WorkCard({
   work,
   episodeCount,
   charCount,
+  loading = false,
   onClick,
   onArchive,
   onEdit,
@@ -36,11 +38,12 @@ export function WorkCard({
 
   return (
     <article
-      onClick={onClick}
-      className="group cursor-pointer rounded-xl border border-border-light bg-surface p-5 transition-all duration-300 hover:-translate-y-0.5 hover:border-border hover:shadow-md"
+      onClick={loading ? undefined : onClick}
+      className={`group relative cursor-pointer rounded-xl border border-border-light bg-surface p-5 transition-all duration-300 hover:-translate-y-0.5 hover:border-border hover:shadow-md ${loading ? "pointer-events-none" : ""}`}
       role="button"
       tabIndex={0}
       onKeyDown={(e) => {
+        if (loading) return;
         if (e.target !== e.currentTarget) return;
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
