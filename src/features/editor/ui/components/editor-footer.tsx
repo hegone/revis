@@ -157,11 +157,11 @@ const PHASE_NOTIFICATION_LABEL: Record<PomodoroPhase, { icon: string; text: stri
 function phasePlayBackground(phase: PomodoroPhase): string {
   switch (phase) {
     case "work":
-      return "rgba(240, 98, 94, 0.08)";
+      return "color-mix(in srgb, var(--coral) 8%, transparent)";
     case "short_break":
-      return "rgba(16, 185, 129, 0.08)";
+      return "color-mix(in srgb, var(--success) 8%, transparent)";
     case "long_break":
-      return "rgba(59, 130, 246, 0.08)";
+      return "color-mix(in srgb, var(--info) 8%, transparent)";
   }
 }
 

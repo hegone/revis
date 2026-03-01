@@ -145,6 +145,8 @@ async function trimEpisodeVersionsToLimit(
   };
 
   await deleteOldestByTrigger("autosave");
+  // Legacy snapshots may still use "auto"; trim them before nullable trigger rows.
+  await deleteOldestByTrigger("auto");
   await deleteOldestByTrigger(null);
 }
 

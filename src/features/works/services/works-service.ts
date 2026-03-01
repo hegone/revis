@@ -809,6 +809,14 @@ export async function updateEpisodeStatusForUser(
       };
     }
 
+    // Skip no-op status updates to avoid redundant writes and status_change snapshots.
+    if (episode.status === input.status) {
+      return {
+        success: true,
+        data: { episode },
+      };
+    }
+
     const updatedEpisode = await episodesRepository.updateEpisodeStatusForWork(
       context.supabaseClient,
       {

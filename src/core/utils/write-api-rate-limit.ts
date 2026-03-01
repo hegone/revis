@@ -19,6 +19,7 @@ type ConsumeWriteApiRateLimitInput = {
   routeKey: string;
 };
 
+// In-memory bucket store (effective per serverless instance, not globally shared).
 const requestTimestampsByKey = new Map<string, number[]>();
 let cleanupCounter = 0;
 
