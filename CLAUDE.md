@@ -30,6 +30,20 @@ Never make the AI decide for the author. This is a "semi-automatic trust loop."
 
 ---
 
+## Code Intelligence
+
+Prefer LSP over Grep/Read for code navigation — it's faster, precise, and avoids reading entire files:
+- `workspaceSymbol` to find where something is defined
+- `findReferences` to see all usages across the codebase
+- `goToDefinition` / `goToImplementation` to jump to source
+- `hover` for type info without reading the file
+
+Use Grep only when LSP isn't available or for text/pattern searches (comments, strings, config).
+
+After writing or editing code, check LSP diagnostics and fix errors before proceeding.
+
+---
+
 ## Essential Commands
 
 ```bash
@@ -53,12 +67,13 @@ pnpm db:generate      # Generate Supabase types
 
 Invoke these skills proactively based on what you are changing (do this **before** implementing):
 
-- `$next-best-practices` — edits under `app/` or `src/app/`, `route.ts`, Server Actions, RSC boundaries, async `params/searchParams`, metadata, and edge entrypoints (`proxy.ts` in Next.js 16).
-- `$vercel-react-best-practices` — any React/Next changes that can impact waterfalls, bundle size, hydration, global event listeners, re-renders, or rendering performance.
-- `$security-best-practices` — auth/session/cookies, redirects/origin handling, security headers/CSP, rendering user-provided content, uploads, secrets/env vars, and request-facing endpoints.
-- `$supabase-postgres-best-practices` — Supabase SQL/migrations, RLS policies, indexes, query performance, connection management, and schema design.
+- `next-best-practices` — edits under `app/`, `route.ts`, Server Actions, RSC boundaries, async `params/searchParams`, metadata, and edge entrypoints (`proxy.ts` in Next.js 16).
+- `vercel-react-best-practices` — any React/Next changes that can impact waterfalls, bundle size, hydration, global event listeners, re-renders, or rendering performance.
+- `supabase-postgres-best-practices` — Supabase SQL/migrations, RLS policies, indexes, query performance, connection management, and schema design.
 
-If multiple apply, default to: `$security-best-practices` → `$next-best-practices` → `$vercel-react-best-practices` → `$supabase-postgres-best-practices`.
+Security rules are covered in the **Security — Non-Negotiable** section below and `docs/SECURITY.md`.
+
+If multiple apply, default to: `next-best-practices` → `vercel-react-best-practices` → `supabase-postgres-best-practices`.
 
 ---
 
@@ -74,36 +89,30 @@ For any Next.js 16 or Node.js 22 specific behavior (App Router/RSC boundaries, R
 ## Project Structure
 
 ```
+app/                         # Next.js App Router (root level, NOT under src/)
+├── (auth)/                  # Auth-required route group
+│   ├── dashboard/           # Work health & stats
+│   └── works/               # Work list, creation
+├── (auth-editor)/           # Editor route group (separate layout)
+│   └── editor/              # Tiptap editor
+├── (marketing)/             # Landing, pricing, docs
+├── api/                     # REST endpoints
+├── auth/                    # Auth callback handler
+└── layout.tsx
 src/
-├── app/                     # Next.js App Router pages, layouts, API routes
-│   ├── (auth)/              # Auth-required route group
-│   │   ├── works/           # Work list, creation
-│   │   ├── editor/          # Tiptap editor
-│   │   ├── codex/           # Setting database
-│   │   ├── dashboard/       # Work health & stats
-│   │   └── settings/        # User preferences
-│   ├── (marketing)/         # Landing, pricing, docs
-│   ├── api/                 # REST endpoints
-│   └── layout.tsx
 ├── features/                # Feature modules (domain-driven)
+│   ├── auth/                # Authentication logic
 │   ├── editor/              # Tiptap, autosave, versioning
-│   ├── codex/               # Setting CRUD, search, extraction
-│   ├── contradiction/       # Contradiction detection & resolution
-│   ├── foreshadowing/       # Foreshadowing lifecycle
-│   ├── proofread/           # Korean proofreading
-│   ├── dashboard/           # Stats & health dashboard
-│   ├── import-export/       # TXT/DOCX import, JSON/TXT export
-│   └── settings/            # Preferences, plan management
+│   └── works/               # Work management
 ├── core/                    # Shared infrastructure
-│   ├── types/               # Shared types, Zod schemas, enums
-│   ├── db/                  # Supabase client, RLS helpers
 │   ├── auth/                # requireAuth(), session mgmt
-│   ├── ai/                  # LLM wrapper, prompts, token counting
-│   ├── ui/                  # Design system components
+│   ├── config/              # Env vars, feature flags, plan limits
+│   ├── db/                  # Supabase client, RLS helpers
 │   ├── hooks/               # Shared React hooks
-│   ├── utils/               # Pure utilities (logger, formatting)
-│   └── config/              # Env vars, feature flags, plan limits
-└── proxy.ts
+│   ├── types/               # Shared types, Zod schemas, enums
+│   ├── ui/                  # Design system components
+│   └── utils/               # Pure utilities (logger, formatting)
+proxy.ts                     # Next.js 16 edge entrypoint
 ```
 
 Each feature module follows this internal structure:
@@ -271,46 +280,22 @@ Both fields must be updated together on every save.
 
 ## AI Pipeline
 
-All AI operations are **async jobs**:
+All AI operations are **async jobs** (POST creates → poll for status). Key constraints:
 
-```
-1. Client: POST /api/works/:workId/analysis → job created (pending)
-2. Worker: picks up job → running → calls LLM → completed/failed
-3. Client: polls GET /api/works/:workId/analysis/:jobId
-```
-
-Constraints:
-
-- Max 2 concurrent jobs per user
-- 120-second timeout, 2 retries with exponential backoff
+- Max 2 concurrent jobs per user, 120s timeout, 2 retries
 - **Every AI call must log:** job_id, type, input_length, model, token_usage, execution_time
 - Daily user token limit + monthly plan limit + ₩50,000/day global cap
+
+Full spec: `docs/revis-backend-plan.md`
 
 ---
 
 ## Design System Quick Reference
 
-**Theme:** "작가의 서재" — Ink & Coral
+**Theme:** "작가의 서재" — Ink & Coral. Primary: `--ink` (#1E293B). Accent: `--coral` (#F0625E, max 3 per screen). Background: `--bg` (#FAFAF7).
+**Never hardcode** hex colors or pixel values — use CSS custom property tokens.
 
-| Token         | Value   | Usage                                                          |
-| ------------- | ------- | -------------------------------------------------------------- |
-| `--ink`       | #1E293B | Primary text, headings, nav                                    |
-| `--ink-light` | #475569 | Body text                                                      |
-| `--ink-muted` | #94A3B8 | Secondary text, labels                                         |
-| `--coral`     | #F0625E | **Only accent.** CTA, alerts, active states (max 3 per screen) |
-| `--bg`        | #FAFAF7 | Page background (warm off-white)                               |
-| `--surface`   | #FFFFFF | Cards, modals, dropdowns                                       |
-| `--border`    | #E8E6E1 | Default borders                                                |
-| `--error`     | #DC2626 | High-severity contradictions                                   |
-| `--warning`   | #F59E0B | Medium contradictions, foreshadow reminders                    |
-| `--success`   | #10B981 | Approved, resolved, proofread pass                             |
-| `--info`      | #3B82F6 | Informational, links                                           |
-
-**Fonts:** Noto Serif KR (headings), Libre Bodoni (english display), Noto Sans KR (body), JetBrains Mono (code)
-**Grid:** 8px base. Spacing tokens: --space-1 (4px) through --space-8 (64px)
-**Never hardcode** hex colors or pixel values in components.
-
-Full reference: `docs/DESIGN.md` and `docs/DESIGN_PRINCIPLE.md`
+Full token reference: `docs/DESIGN.md` and `docs/design/`
 
 ---
 
@@ -440,11 +425,11 @@ try {
 | `docs/ARCHITECTURE.md`       | **★ Start here.** Layer model, import rules, feature structure |
 | `docs/GOLDEN_PRINCIPLES.md`  | **★ Quality bible.** All coding invariants, severity levels    |
 | `docs/DESIGN.md`             | Visual system, component hierarchy, editor layout              |
-| `docs/DESIGN_PRINCIPLE.md`   | Full color/typography/spacing token reference                  |
+| `docs/design/`               | Full color/typography/spacing token reference                  |
 | `docs/SECURITY.md`           | Secrets, data classification, LLM handling, auth               |
 | `docs/RELIABILITY.md`        | Performance targets, autosave resilience, error budgets        |
 | `docs/PRODUCT_SENSE.md`      | Product values, user persona, decision framework               |
 | `docs/QUALITY_SCORE.md`      | Per-feature quality grades                                     |
 | `docs/PLANS.md`              | How to write & manage execution plans                          |
-| `docs/product-plan.md`       | Full product specification (features, roadmap, pricing)        |
+| `docs/product_plan.md`       | Full product specification (features, roadmap, pricing)        |
 | `docs/revis-backend-plan.md` | Backend: schema, API spec, pipelines, cost control             |
