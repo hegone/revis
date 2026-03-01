@@ -1,20 +1,28 @@
 "use client";
 
-import { Archive, BookOpen, Clock, Pencil } from "lucide-react";
+import { Archive, Clock, Pencil } from "lucide-react";
 import type { Work } from "@/core/types/work";
-import { Badge } from "@/core/ui/badge";
+import type { EpisodeStatusBreakdown } from "@/core/types/episode";
 import {
   getGenreDisplayList,
   getPlatformDisplayList,
   WORK_STATUS_DISPLAY,
 } from "@/features/works/ui/constants";
-import { GenreBadge } from "@/features/works/ui/components/genre-badge";
-import { PlatformBadge } from "@/features/works/ui/components/platform-badge";
+import { EpisodeProgressBar } from "@/features/works/ui/components/episode-progress-bar";
+import { formatRelativeTime } from "@/core/utils/relative-time";
+
+const STATUS_DOT_COLORS: Record<string, string> = {
+  active: "bg-success",
+  completed: "bg-purple",
+  hiatus: "bg-warning",
+  archived: "bg-ink-muted",
+};
 
 interface WorkCardProps {
   work: Work;
   episodeCount?: number | null;
   charCount?: number | null;
+  statusBreakdown?: EpisodeStatusBreakdown | null;
   loading?: boolean;
   onClick: () => void;
   onArchive?: () => void;
@@ -25,6 +33,7 @@ export function WorkCard({
   work,
   episodeCount,
   charCount,
+  statusBreakdown,
   loading = false,
   onClick,
   onArchive,
@@ -33,8 +42,16 @@ export function WorkCard({
   const genres = getGenreDisplayList(work.genre);
   const platforms = getPlatformDisplayList(work.platform);
   const status = WORK_STATUS_DISPLAY[work.status];
-  const hasStats = episodeCount !== null && episodeCount !== undefined
-    && charCount !== null && charCount !== undefined;
+  const hasStats =
+    episodeCount !== null &&
+    episodeCount !== undefined &&
+    charCount !== null &&
+    charCount !== undefined;
+
+  const genrePlatformParts: string[] = [];
+  genres.forEach((g) => genrePlatformParts.push(g.label));
+  platforms.forEach((p) => genrePlatformParts.push(p.label));
+  const genrePlatformText = genrePlatformParts.join(" · ");
 
   return (
     <article
@@ -51,12 +68,10 @@ export function WorkCard({
         }
       }}
     >
-      {/* Top row: icon + actions + status */}
-      <div className="mb-4 flex items-start justify-between">
-        <div className="flex h-[42px] w-[42px] items-center justify-center rounded-xl bg-coral-light text-coral">
-          <BookOpen size={20} />
-        </div>
-        <div className="flex items-center gap-1">
+      {/* Top row: title + actions + status */}
+      <div className="mb-1 flex items-start justify-between gap-2">
+        <h3 className="text-base font-bold leading-snug text-ink">{work.title}</h3>
+        <div className="flex shrink-0 items-center gap-1">
           {onEdit && (
             <button
               onClick={(e) => {
@@ -81,31 +96,25 @@ export function WorkCard({
               <Archive size={14} />
             </button>
           )}
-          <Badge variant={status.variant}>{status.label}</Badge>
+          <span className="flex items-center gap-1.5 text-xs text-ink-muted">
+            <span className={`inline-block h-2 w-2 rounded-full ${STATUS_DOT_COLORS[work.status] ?? "bg-ink-muted"}`} />
+            {status.label}
+          </span>
         </div>
       </div>
 
-      {/* Title */}
-      <h3 className="mb-2 text-base font-bold leading-snug text-ink">{work.title}</h3>
+      {/* Genre + Platform */}
+      <p className="mb-4 text-sm text-ink-light">{genrePlatformText}</p>
 
-      {/* Tags */}
-      <div className="mb-4 flex flex-col gap-1.5">
-        <div className="flex flex-wrap gap-1.5">
-          {genres.map((genre, idx) => (
-            <GenreBadge key={idx} label={genre.label} color={genre.color} />
-          ))}
+      {/* Progress bar */}
+      {statusBreakdown && (
+        <div className="mb-4">
+          <EpisodeProgressBar breakdown={statusBreakdown} />
         </div>
-        {platforms.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {platforms.map((plat) => (
-              <PlatformBadge key={plat.value} label={plat.label} />
-            ))}
-          </div>
-        )}
-      </div>
+      )}
 
       {/* Footer stats */}
-      <div className="flex items-center gap-4 border-t border-border-light pt-3.5">
+      <div className="flex items-center gap-4 border-t border-border-light pt-3">
         <div className="flex items-center gap-1">
           <span className="font-mono text-sm font-bold text-ink">
             {hasStats ? episodeCount : "—"}
@@ -120,7 +129,7 @@ export function WorkCard({
         </div>
         <span className="ml-auto flex items-center gap-1 text-xs text-ink-muted">
           <Clock size={14} />
-          {work.updatedAt.slice(0, 10)}
+          {formatRelativeTime(work.updatedAt)}
         </span>
       </div>
     </article>
