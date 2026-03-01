@@ -86,8 +86,8 @@ export interface CodexRepository {
       attributes?: Record<string, unknown>;
       speechSamples?: string[];
       status?: CodexStatus;
-      firstEpisode?: number;
-      lastEpisode?: number;
+      firstEpisode?: number | null;
+      lastEpisode?: number | null;
     },
   ) => Promise<CodexEntry>;
   deleteCodexEntryForWork: (

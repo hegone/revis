@@ -62,8 +62,8 @@ type CodexRepository = {
       attributes?: Record<string, unknown>;
       speechSamples?: string[];
       status?: CodexEntry["status"];
-      firstEpisode?: number;
-      lastEpisode?: number;
+      firstEpisode?: number | null;
+      lastEpisode?: number | null;
     },
   ) => Promise<CodexEntry>;
   deleteCodexEntryForWork: (
@@ -142,8 +142,8 @@ type RelationsRepository = {
     input: {
       relationType?: string;
       description?: string;
-      startEpisode?: number;
-      endEpisode?: number;
+      startEpisode?: number | null;
+      endEpisode?: number | null;
     },
   ) => Promise<CharacterRelation | null>;
   deleteRelationForWork: (
@@ -472,8 +472,8 @@ export async function updateCodexEntryForWorkForUser(
     attributes?: Record<string, unknown>;
     speechSamples?: string[];
     status?: CodexEntry["status"];
-    firstEpisode?: number;
-    lastEpisode?: number;
+    firstEpisode?: number | null;
+    lastEpisode?: number | null;
   },
   context: Omit<CodexServiceContext, "usersRepository">,
   ): Promise<ActionResult<{ entry: CodexEntry }>> {
@@ -493,8 +493,10 @@ export async function updateCodexEntryForWorkForUser(
       };
     }
 
-    const effectiveFirstEpisode = input.firstEpisode ?? current.firstEpisode;
-    const effectiveLastEpisode = input.lastEpisode ?? current.lastEpisode;
+    const effectiveFirstEpisode =
+      input.firstEpisode === undefined ? current.firstEpisode : input.firstEpisode;
+    const effectiveLastEpisode =
+      input.lastEpisode === undefined ? current.lastEpisode : input.lastEpisode;
     if (
       effectiveFirstEpisode !== null &&
       effectiveLastEpisode !== null &&
@@ -580,7 +582,7 @@ export async function updateCodexEntryForWorkForUser(
       });
     }
 
-    if (input.firstEpisode !== undefined && input.firstEpisode !== (current.firstEpisode ?? undefined)) {
+    if (input.firstEpisode !== undefined && input.firstEpisode !== current.firstEpisode) {
       changedFields.push({
         fieldName: "first_episode",
         oldValue: current.firstEpisode,
@@ -588,7 +590,7 @@ export async function updateCodexEntryForWorkForUser(
       });
     }
 
-    if (input.lastEpisode !== undefined && input.lastEpisode !== (current.lastEpisode ?? undefined)) {
+    if (input.lastEpisode !== undefined && input.lastEpisode !== current.lastEpisode) {
       changedFields.push({
         fieldName: "last_episode",
         oldValue: current.lastEpisode,
@@ -864,8 +866,8 @@ export async function updateCharacterRelationForWorkForUser(
     relationId: string;
     relationType?: string;
     description?: string;
-    startEpisode?: number;
-    endEpisode?: number;
+    startEpisode?: number | null;
+    endEpisode?: number | null;
   },
   context: {
     supabaseClient: ServerSupabaseClient;
@@ -889,8 +891,10 @@ export async function updateCharacterRelationForWorkForUser(
       };
     }
 
-    const effectiveStartEpisode = input.startEpisode ?? currentRelation.startEpisode;
-    const effectiveEndEpisode = input.endEpisode ?? currentRelation.endEpisode;
+    const effectiveStartEpisode =
+      input.startEpisode === undefined ? currentRelation.startEpisode : input.startEpisode;
+    const effectiveEndEpisode =
+      input.endEpisode === undefined ? currentRelation.endEpisode : input.endEpisode;
     if (
       effectiveStartEpisode !== null &&
       effectiveEndEpisode !== null &&

@@ -89,6 +89,17 @@ describe("codex schemas", () => {
     expect(parsed.success).toBe(true);
   });
 
+  it("allows clearing episode bounds in updateCodexEntryInputSchema", () => {
+    const parsed = updateCodexEntryInputSchema.safeParse({
+      workId: WORK_ID,
+      entryId: ENTRY_ID,
+      firstEpisode: null,
+      lastEpisode: null,
+    });
+
+    expect(parsed.success).toBe(true);
+  });
+
   it("rejects inverted first/last episodes for updateCodexEntryInputSchema", () => {
     const parsed = updateCodexEntryInputSchema.safeParse({
       workId: WORK_ID,
@@ -152,6 +163,16 @@ describe("codex schemas", () => {
     });
 
     expect(parsed.success).toBe(false);
+  });
+
+  it("allows clearing episode bounds in updateCharacterRelationInputSchema", () => {
+    const parsed = updateCharacterRelationInputSchema.safeParse({
+      workId: WORK_ID,
+      relationId: RELATION_ID,
+      startEpisode: null,
+    });
+
+    expect(parsed.success).toBe(true);
   });
 
   it("rejects inverted start/end episodes for updateCharacterRelationInputSchema", () => {

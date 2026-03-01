@@ -62,8 +62,8 @@ export interface CharacterRelationsRepository {
     input: {
       relationType?: string;
       description?: string;
-      startEpisode?: number;
-      endEpisode?: number;
+      startEpisode?: number | null;
+      endEpisode?: number | null;
     },
   ) => Promise<CharacterRelation | null>;
   deleteRelationForWork: (

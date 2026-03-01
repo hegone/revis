@@ -467,6 +467,41 @@ describe("codex service", () => {
     expect(codexRepository.updateCodexEntryForWork).not.toHaveBeenCalled();
   });
 
+  it("allows clearing codex episode bounds with null on update", async () => {
+    vi.mocked(codexRepository.getCodexEntryByIdForWork).mockResolvedValue({
+      ...baseEntry,
+      firstEpisode: 20,
+      lastEpisode: 30,
+    });
+    vi.mocked(codexRepository.updateCodexEntryForWork).mockResolvedValue({
+      ...baseEntry,
+      firstEpisode: 20,
+      lastEpisode: null,
+    });
+
+    const result = await updateCodexEntryForWorkForUser(
+      {
+        workId: baseEntry.workId,
+        entryId: baseEntry.id,
+        lastEpisode: null,
+      },
+      {
+        supabaseClient,
+        user,
+        codexRepository,
+        changelogRepository,
+      },
+    );
+
+    expect(result.success).toBe(true);
+    expect(codexRepository.updateCodexEntryForWork).toHaveBeenCalledWith(
+      supabaseClient,
+      baseEntry.workId,
+      baseEntry.id,
+      expect.objectContaining({ lastEpisode: null }),
+    );
+  });
+
   it("does not record a changelog entry when deleting a codex entry (hard delete)", async () => {
     vi.mocked(codexRepository.getCodexEntryByIdForWork).mockResolvedValue(baseEntry);
 
@@ -680,5 +715,53 @@ describe("codex service", () => {
       },
     });
     expect(relationsRepository.updateRelationForWork).not.toHaveBeenCalled();
+  });
+
+  it("allows clearing relation episode bounds with null on update", async () => {
+    vi.mocked(relationsRepository.getRelationByIdForWork).mockResolvedValue({
+      id: "5c5b4cbb-bd15-4e09-9f12-c9c68b758b9d",
+      workId: baseEntry.workId,
+      characterAId: baseEntry.id,
+      characterBId: "8eaaf090-f0e8-4538-9f0f-7bb95d6f5588",
+      relationType: "동료",
+      description: null,
+      startEpisode: 12,
+      endEpisode: 18,
+      createdAt: "2026-03-01T00:00:00.000Z",
+      updatedAt: "2026-03-01T00:00:00.000Z",
+    });
+    vi.mocked(relationsRepository.updateRelationForWork).mockResolvedValue({
+      id: "5c5b4cbb-bd15-4e09-9f12-c9c68b758b9d",
+      workId: baseEntry.workId,
+      characterAId: baseEntry.id,
+      characterBId: "8eaaf090-f0e8-4538-9f0f-7bb95d6f5588",
+      relationType: "동료",
+      description: null,
+      startEpisode: 12,
+      endEpisode: null,
+      createdAt: "2026-03-01T00:00:00.000Z",
+      updatedAt: "2026-03-01T00:00:00.000Z",
+    });
+
+    const result = await updateCharacterRelationForWorkForUser(
+      {
+        workId: baseEntry.workId,
+        relationId: "5c5b4cbb-bd15-4e09-9f12-c9c68b758b9d",
+        endEpisode: null,
+      },
+      {
+        supabaseClient,
+        user,
+        relationsRepository,
+      },
+    );
+
+    expect(result.success).toBe(true);
+    expect(relationsRepository.updateRelationForWork).toHaveBeenCalledWith(
+      supabaseClient,
+      baseEntry.workId,
+      "5c5b4cbb-bd15-4e09-9f12-c9c68b758b9d",
+      expect.objectContaining({ endEpisode: null }),
+    );
   });
 });

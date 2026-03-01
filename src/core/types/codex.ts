@@ -42,6 +42,7 @@ const episodeRangeSchema = z
   .number()
   .int("회차 번호는 정수여야 합니다.")
   .min(1, "회차 번호는 1 이상이어야 합니다.");
+const nullableEpisodeRangeSchema = episodeRangeSchema.nullable();
 
 export const characterAttributesSchema = z
   .object({
@@ -271,8 +272,8 @@ export const updateCodexEntryInputSchema = z
     attributes: baseCodexEntryInputSchema.shape.attributes.optional(),
     speechSamples: baseCodexEntryInputSchema.shape.speechSamples.optional(),
     status: baseCodexEntryInputSchema.shape.status.optional(),
-    firstEpisode: baseCodexEntryInputSchema.shape.firstEpisode.optional(),
-    lastEpisode: baseCodexEntryInputSchema.shape.lastEpisode.optional(),
+    firstEpisode: nullableEpisodeRangeSchema.optional(),
+    lastEpisode: nullableEpisodeRangeSchema.optional(),
   })
   .refine(
     (value) =>
@@ -291,7 +292,9 @@ export const updateCodexEntryInputSchema = z
   .superRefine((value, ctx) => {
     if (
       value.firstEpisode !== undefined &&
+      value.firstEpisode !== null &&
       value.lastEpisode !== undefined &&
+      value.lastEpisode !== null &&
       value.firstEpisode > value.lastEpisode
     ) {
       ctx.addIssue({
@@ -380,8 +383,8 @@ export const updateCharacterRelationInputSchema = z
     relationId: z.string().uuid("관계 ID 형식이 올바르지 않습니다."),
     relationType: characterRelationBaseSchema.shape.relationType.optional(),
     description: characterRelationBaseSchema.shape.description.optional(),
-    startEpisode: characterRelationBaseSchema.shape.startEpisode.optional(),
-    endEpisode: characterRelationBaseSchema.shape.endEpisode.optional(),
+    startEpisode: nullableEpisodeRangeSchema.optional(),
+    endEpisode: nullableEpisodeRangeSchema.optional(),
   })
   .refine(
     (value) =>
@@ -397,7 +400,9 @@ export const updateCharacterRelationInputSchema = z
   .superRefine((value, ctx) => {
     if (
       value.startEpisode !== undefined &&
+      value.startEpisode !== null &&
       value.endEpisode !== undefined &&
+      value.endEpisode !== null &&
       value.startEpisode > value.endEpisode
     ) {
       ctx.addIssue({
