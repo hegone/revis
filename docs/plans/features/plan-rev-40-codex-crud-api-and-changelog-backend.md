@@ -1,6 +1,6 @@
 # REV-40 코덱스 CRUD API + changelog 자동 기록 (Backend)
 
-**Status:** Draft
+**Status:** Completed (verification complete, follow-up risks tracked)
 **Author:** Agent
 **Created:** 2026-03-01
 **Last Updated:** 2026-03-01
@@ -16,7 +16,7 @@
 
 - `codex_entries` CRUD + 카테고리별 `attributes` JSONB Zod 검증
 - `character_relations` CRUD (자기 참조 방지)
-- `codex_changelog` 자동 기록 (생성/수정/삭제 + 필드별 diff)
+- `codex_changelog` 자동 기록 (생성/수정 + 필드별 diff)
 - Free 플랜 50개 설정 제한 적용
 - 키워드 검색 (텍스트 기반)
 
@@ -80,12 +80,16 @@ RLS: 모든 테이블에 `works.user_id = auth.uid()` 소유권 체인 정책 �
 
 ## Steps
 
-### 1. [ ] 카테고리 정렬 DB 마이그레이션
+### 1. [x] 카테고리 + 검색 RPC DB 마이그레이션
 
 - **Affected files:**
-  - Create: `supabase/migrations/YYYYMMDDHHMMSS_rev40_align_codex_categories.sql`
+  - Create: `supabase/migrations/20260301185508_rev40_align_codex_categories.sql`
+  - Create: `supabase/migrations/20260301194000_rev40_add_codex_search_rpc.sql`
+  - Create: `supabase/migrations/20260301201500_rev40_harden_codex_search_rpc_execute.sql`
 - **Scope:**
   - DB CHECK 제약의 `faction` → `organization` 변경 (Linear 이슈, 프로토타입, 백엔드 스펙 모두 `organization` 사용)
+  - 키워드 검색 RPC `search_codex_entries_for_work` 추가 (`name/description/attributes::text` ILIKE + 정렬/필터)
+  - RPC 실행 권한 명시 (`PUBLIC` revoke, `authenticated`/`service_role` execute grant)
   - `event` → `event` 유지
   - `custom` → `custom` 유지
   - 최종 카테고리: `character | place | item | skill | organization | event | custom`
@@ -99,9 +103,10 @@ RLS: 모든 테이블에 `works.user_id = auth.uid()` 소유권 체인 정책 �
 - **Acceptance:**
   - `pnpm db:migrate` 성공
   - `pnpm db:generate` 후 generated types에 반영
+  - 검색 RPC/권한 마이그레이션이 dev/staging/prod에 모두 반영됨
   - 기존 데이터가 없으므로 데이터 마이그레이션 불필요
 
-### 2. [ ] 도메인 타입 + Zod 스키마 정의
+### 2. [x] 도메인 타입 + Zod 스키마 정의
 
 - **Affected files:**
   - Create: `src/core/types/codex.ts`
@@ -139,13 +144,15 @@ RLS: 모든 테이블에 `works.user_id = auth.uid()` 소유권 체인 정책 �
   - `as CodexCategory` 등 unsafe cast 없음
   - `pnpm typecheck` 통과
 
-### 3. [ ] 데이터 레이어 (Repository) 구현
+### 3. [x] 데이터 레이어 (Repository) 구현
 
 - **Affected files:**
   - Create: `src/features/codex/data/codex-repository.ts`
   - Create: `src/features/codex/data/character-relations-repository.ts`
   - Create: `src/features/codex/data/codex-changelog-repository.ts`
-  - Create: `src/features/codex/data/repository-error.ts` (또는 `features/works/data/repository-error.ts` 재사용)
+  - Create: `src/core/db/repository-error.ts`
+  - Create: `src/core/db/create-repository-error.ts`
+  - Create: `src/core/db/users-repository.ts`
 - **Scope:**
   - **codex-repository.ts (CodexRepository interface + impl):**
     - `countCodexEntriesForWork(client, workId)` → number
@@ -155,14 +162,15 @@ RLS: 모든 테이블에 `works.user_id = auth.uid()` 소유권 체인 정책 �
     - `updateCodexEntryForWork(client, workId, entryId, data)` → CodexEntry
     - `deleteCodexEntryForWork(client, workId, entryId)` → void
     - `searchCodexEntriesByKeyword(client, workId, query, filters?)` → CodexEntry[]
-      - name ILIKE + description ILIKE + attributes::text ILIKE 조합
+      - Postgres RPC(`search_codex_entries_for_work`)로 name ILIKE + description ILIKE + attributes::text ILIKE 조합
     - 필터: category, status, sort (name, created_at, updated_at, first_episode)
   - **character-relations-repository.ts:**
     - `listRelationsForWork(client, workId)` → CharacterRelation[]
     - `listRelationsForCharacter(client, workId, characterId)` → CharacterRelation[]
     - `createRelationForWork(client, workId, data)` → CharacterRelation
-    - `updateRelationForWork(client, workId, relationId, data)` → CharacterRelation
-    - `deleteRelationForWork(client, workId, relationId)` → void
+    - `updateRelationForWork(client, workId, relationId, data)` → CharacterRelation | null
+    - `deleteRelationForWork(client, workId, relationId)` → boolean
+      - `false`는 서비스 레이어에서 `NOT_FOUND`로 매핑
   - **codex-changelog-repository.ts:**
     - `createChangelogEntry(client, data)` → CodexChangelog
     - `listChangelogForEntry(client, entryId, limit?)` → CodexChangelog[]
@@ -174,7 +182,7 @@ RLS: 모든 테이블에 `works.user_id = auth.uid()` 소유권 체인 정책 �
   - 세션 기반 server client만 사용 (service role 금지)
   - `pnpm typecheck` 통과
 
-### 4. [ ] 서비스 레이어 (비즈니스 로직) 구현
+### 4. [x] 서비스 레이어 (비즈니스 로직) 구현
 
 - **Affected files:**
   - Create: `src/features/codex/services/codex-service.ts`
@@ -195,16 +203,17 @@ RLS: 모든 테이블에 `works.user_id = auth.uid()` 소유권 체인 정책 �
     - `deleteCodexEntryForUser(userId, workId, entryId)`:
       1. `repo.get()` → 현재 값
       2. `repo.delete()` (CASCADE로 relations, changelog, embeddings 자동 삭제)
-      3. changelog 기록: `{ change_type: 'archived', old_value: entry }`
-        - 참고: CASCADE 삭제이므로 changelog도 함께 삭제됨. 삭제 이력이 필요하면 soft delete 고려. MVP에서는 hard delete + CASCADE.
+      3. (MVP) hard delete + CASCADE 선택으로 삭제 이벤트는 changelog에 기록하지 않음
     - `searchCodexEntriesForUser(userId, workId, query, filters)` — auth → repo.search
   - **Character relations:**
     - `listRelationsForUser(userId, workId, characterId?)` — auth → repo.list
     - `createRelationForUser(userId, workId, data)`:
       1. character_a_id, character_b_id 모두 해당 work 소속 codex_entries인지 검증
-      2. 두 ID가 같지 않은지 검증 (DB CHECK도 있지만 서비스 레이어에서도 방어)
-      3. `repo.create()`
+      2. 두 엔트리의 category가 모두 `character`인지 검증
+      3. 두 ID가 같지 않은지 검증 (DB CHECK도 있지만 서비스 레이어에서도 방어)
+      4. `repo.create()`
     - `updateRelationForUser(...)`, `deleteRelationForUser(...)`
+      - relation 미존재 시 `NOT_FOUND` 반환
   - **Changelog 조회:**
     - `getChangelogForEntry(userId, workId, entryId)` — auth → repo.listChangelog
     - `getRecentChangesForWork(userId, workId)` — auth → repo.listRecentChangelog
@@ -214,31 +223,31 @@ RLS: 모든 테이블에 `works.user_id = auth.uid()` 소유권 체인 정책 �
     - **결정 필요:** `getUserPlan` 함수를 `core/auth/` 또는 `core/db/`로 승격할지, 아니면 codex-service에서 직접 users 테이블 조회할지
 - **Acceptance:**
   - Plan limit 초과 시 `PLAN_LIMIT_EXCEEDED` 에러 반환
-  - CUD 작업마다 changelog 자동 기록됨
+  - create/update 작업마다 changelog 자동 기록됨 (delete는 hard delete + CASCADE로 미기록)
   - 관계 생성 시 양쪽 캐릭터 존재 및 work 소속 검증됨
   - `pnpm typecheck` 통과
 
-### 5. [ ] Server Actions 구현 (경계 레이어)
+### 5. [x] Server Actions 구현 (경계 레이어)
 
 - **Affected files:**
   - Create: `src/features/codex/actions.ts`
 - **Scope:**
-  - 각 Action: Zod `safeParse` → `requireAuth()` → service 호출 → `ActionResult<T>` 반환
+  - 각 Action: `input: unknown` 객체를 받아 Zod `safeParse` → `requireAuth()` → service 호출 → `ActionResult<{ ... }>` 반환
   - **Codex Entry Actions:**
-    - `listCodexEntriesAction(workId, filters?)` → `ActionResult<CodexEntry[]>`
-    - `getCodexEntryAction(workId, entryId)` → `ActionResult<CodexEntry>`
-    - `createCodexEntryAction(data)` → `ActionResult<CodexEntry>`
-    - `updateCodexEntryAction(data)` → `ActionResult<CodexEntry>`
-    - `deleteCodexEntryAction(workId, entryId)` → `ActionResult<void>`
-    - `searchCodexEntriesAction(workId, query, filters?)` → `ActionResult<CodexEntry[]>`
+    - `listCodexEntriesAction(input)` → `ActionResult<{ entries: CodexEntry[] }>`
+    - `getCodexEntryAction(input)` → `ActionResult<{ entry: CodexEntry }>`
+    - `createCodexEntryAction(input)` → `ActionResult<{ entry: CodexEntry }>`
+    - `updateCodexEntryAction(input)` → `ActionResult<{ entry: CodexEntry }>`
+    - `deleteCodexEntryAction(input)` → `ActionResult<{ deleted: true }>`
+    - `searchCodexEntriesAction(input)` → `ActionResult<{ entries: CodexEntry[] }>`
   - **Changelog Actions:**
-    - `getCodexChangelogAction(workId, entryId)` → `ActionResult<CodexChangelog[]>`
-    - `getRecentChangesAction(workId)` → `ActionResult<CodexChangelog[]>`
+    - `getCodexChangelogAction(input)` → `ActionResult<{ changelog: CodexChangelog[] }>`
+    - `getRecentCodexChangesAction(input)` → `ActionResult<{ changelog: CodexChangelog[] }>`
   - **Character Relation Actions:**
-    - `listCharacterRelationsAction(workId, characterId?)` → `ActionResult<CharacterRelation[]>`
-    - `createCharacterRelationAction(data)` → `ActionResult<CharacterRelation>`
-    - `updateCharacterRelationAction(data)` → `ActionResult<CharacterRelation>`
-    - `deleteCharacterRelationAction(workId, relationId)` → `ActionResult<void>`
+    - `listCharacterRelationsAction(input)` → `ActionResult<{ relations: CharacterRelation[] }>`
+    - `createCharacterRelationAction(input)` → `ActionResult<{ relation: CharacterRelation }>`
+    - `updateCharacterRelationAction(input)` → `ActionResult<{ relation: CharacterRelation }>`
+    - `deleteCharacterRelationAction(input)` → `ActionResult<{ deleted: true }>`
   - 에러 코드 분류:
     - Zod 검증 실패 → `VALIDATION_ERROR`
     - 인증 실패 → `UNAUTHORIZED`
@@ -249,7 +258,7 @@ RLS: 모든 테이블에 `works.user_id = auth.uid()` 소유권 체인 정책 �
   - 모든 Action에 `'use server'` 선언
   - `pnpm typecheck` 통과
 
-### 6. [ ] 테스트 추가 (에러 경로 포함)
+### 6. [x] 테스트 추가 (에러 경로 포함)
 
 - **Affected files:**
   - Create: `src/features/codex/actions.test.ts`
@@ -264,7 +273,7 @@ RLS: 모든 테이블에 `works.user_id = auth.uid()` 소유권 체인 정책 �
   - **서비스 테스트:**
     - Free 플랜 50개 제한 초과 시 `PLAN_LIMIT_EXCEEDED`
     - 존재하지 않는 entry 수정/삭제 시 `NOT_FOUND`
-    - changelog 자동 기록 검증 (create 시 1건, update 시 변경 필드 수만큼, delete 시 1건)
+    - changelog 자동 기록 검증 (create 시 1건, update 시 변경 필드 수만큼)
     - 관계 생성 시 같은 캐릭터 ID → 에러
     - 관계 생성 시 다른 work 소속 캐릭터 → 에러
   - **Actions 테스트:**
@@ -275,7 +284,7 @@ RLS: 모든 테이블에 `works.user_id = auth.uid()` 소유권 체인 정책 �
   - happy-path만이 아닌 에러/엣지 케이스 포함
   - `pnpm test` 통과
 
-### 7. [ ] 검증 및 Linear 업데이트
+### 7. [x] 검증 및 Linear 업데이트
 
 - **Scope:**
   - `pnpm typecheck && pnpm lint && pnpm test` 통과 확인
@@ -287,30 +296,40 @@ RLS: 모든 테이블에 `works.user_id = auth.uid()` 소유권 체인 정책 �
 
 ## Acceptance Criteria (Overall)
 
-- [ ] `codex_entries` CRUD Server Actions가 동작하며 입력은 Zod로 검증된다.
-- [ ] 카테고리별 `attributes` JSONB가 해당 카테고리 스키마로 검증된다.
-- [ ] `character_relations` CRUD가 자기 참조(a=b)를 거부한다.
-- [ ] CUD 작업마다 `codex_changelog`에 자동 기록된다 (생성 1건, 수정은 변경 필드 수, 삭제 1건).
-- [ ] Free 플랜에서 설정 생성이 50개로 제한된다 (초과 시 `PLAN_LIMIT_EXCEEDED`).
-- [ ] 키워드 검색이 name + description + attributes 텍스트에서 동작한다.
-- [ ] RLS로 타 사용자 데이터 접근이 차단된다.
-- [ ] `pnpm typecheck`, `pnpm lint`, `pnpm test` 모두 통과한다.
+- [x] `codex_entries` CRUD Server Actions가 동작하며 입력은 Zod로 검증된다.
+- [x] 카테고리별 `attributes` JSONB가 해당 카테고리 스키마로 검증된다.
+- [x] `character_relations` CRUD가 자기 참조(a=b)를 거부한다.
+- [x] create/update 작업마다 `codex_changelog`에 자동 기록된다 (생성 1건, 수정은 변경 필드 수).
+- [x] Free 플랜에서 설정 생성이 50개로 제한된다 (초과 시 `PLAN_LIMIT_EXCEEDED`).
+- [x] 키워드 검색이 name + description + attributes 텍스트에서 동작한다.
+- [x] RLS로 타 사용자 데이터 접근이 차단된다.
+- [x] `pnpm typecheck`, `pnpm lint`, `pnpm test` 모두 통과한다.
 
 ## Decision Log
 
 | Date | Decision | Rationale |
 |------|----------|-----------|
 | 2026-03-01 | DB 카테고리 `faction` → `organization` 마이그레이션 | Linear 이슈, 프로토타입, 백엔드 스펙 모두 `organization` 사용. 한국 UX 용어 '조직'과 일치. |
-| | `getUserPlan` 함수 처리 방식 | **결정 필요:** `core/` 승격 vs codex-service 자체 구현. works-service에도 동일 함수 존재. |
+| 2026-03-01 | `getUserPlan` 함수는 `core/db/users-repository.ts`로 승격 | Codex/Works 양쪽에서 필요하고 cross-feature import를 피하기 위해 `core/`로 공유. |
+| 2026-03-01 | 삭제 changelog는 기록하지 않음 | hard delete + CASCADE 선택으로 삭제 이력은 남지 않음 (옵션 1). |
 | | 삭제 전략: hard delete + CASCADE | MVP에서는 설정 삭제 시 관련 changelog/relations/embeddings 모두 CASCADE. soft delete는 Phase 2 고려. |
 | | attributes 검증 수준: permissive | 카테고리별 필드는 optional로 느슨하게 검증. `passthrough()`로 추가 필드 허용. 엄격 검증은 Phase 2. |
+| 2026-03-01 | 키워드 검색은 SQL RPC로 구현 | in-memory filtering 대신 DB에서 `name/description/attributes::text` ILIKE 검색을 수행해 대량 데이터 스캔 부담을 줄인다. |
+| 2026-03-01 | character relation 저장소는 nullable/boolean 계약 사용 | 수정/삭제 시 미존재 자원을 서비스 레이어에서 일관되게 `NOT_FOUND`로 매핑하기 위해 `CharacterRelation \| null`, `boolean`을 채택한다. |
+| 2026-03-01 | `character_relations`는 character 카테고리만 허용 | 관계 도메인 의미를 명확히 하고 UI/서비스 계약을 일치시키기 위해 양쪽 엔트리 category를 서비스 레이어에서 검증한다. |
+| 2026-03-01 | changelog 기록은 best-effort | CRUD 성공을 changelog insert 실패로 롤백하지 않기 위해 기록 실패는 warn 로그로 남기고 주 작업 결과는 성공으로 반환한다. |
+| 2026-03-01 | changelog `field_name`은 snake_case로 통일 | API/DB 소비자 간 명세 불일치를 줄이기 위해 `speech_samples`, `first_episode` 등 DB 컬럼 네이밍을 기준으로 기록한다. |
+| 2026-03-01 | 검색 RPC 실행 권한을 명시적으로 제한 | 함수 실행을 `authenticated`/`service_role`로 제한하고 `PUBLIC` 권한을 제거해 최소 권한 원칙을 유지한다. |
 
 ## Risks & Open Questions
 
-- [ ] `getUserPlan` cross-feature 참조 문제 — `core/` 승격이 가장 깔끔하나 변경 범위 확인 필요
-- [ ] 삭제 시 CASCADE로 changelog까지 날아감 — 삭제 이력 보존이 필요하면 soft delete 또는 별도 테이블 고려
+- [x] `getUserPlan` cross-feature 참조 문제 — `core/` 승격으로 해결
+- [x] 삭제 시 CASCADE로 changelog까지 날아감 — MVP에서는 삭제 이력 미보존(옵션 1)
 - [ ] `attributes` JSONB의 카테고리별 검증 깊이 — MVP에서는 loose, 추후 strict하게 강화 가능
 - [ ] `codex_changelog` RLS가 2-hop join (changelog → entries → works) — 대량 조회 시 성능 확인 필요
+- [ ] 검색 RPC `%...% ILIKE` (`attributes::text`)는 데이터 증가 시 성능 저하 가능 — 필요 시 `pg_trgm` 인덱스 + 상한(limit) 설계
+- [ ] free 플랜 codex 개수 제한은 앱 레벨 count→insert 순서라 동시성 레이스 가능 — strict 보장이 필요하면 DB 트리거/RPC 트랜잭션으로 이동
+- [ ] changelog best-effort 실패 관측성 강화 필요 — `codex_service.changelog.best_effort_failed` 기반 알림/지표 연결
 
 ## Rollback Plan
 

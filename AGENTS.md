@@ -68,7 +68,7 @@ When a task touches the areas below, explicitly invoke the corresponding skill(s
 - `$next-best-practices` — anything under `app/` or `src/app/`, Route Handlers (`route.ts`), Server Actions, RSC boundaries (`'use client'` / `'use server'`), async `params/searchParams`, and edge entrypoints (`proxy.ts` in Next.js 16).
 - `$vercel-react-best-practices` — React/Next UI changes that can impact waterfalls, bundle size, client data fetching, global event listeners, re-renders, hydration, or perceived performance.
 - `$security-best-practices` — auth/session/cookies, redirects/origin handling, security headers/CSP, user-generated content rendering, uploads, secrets/env vars, and any request-facing endpoint.
-- `$supabase-postgres-best-practices` — Supabase SQL/migrations, RLS policies, indexes, query performance, connection/pooling considerations, and schema design.
+- `$supabase-postgres-best-practices` — use this whenever writing, reviewing, or optimizing Postgres queries, schema design, RLS policies, indexes, or connection/pooling configuration.
 
 If multiple apply, use this default order: `$security-best-practices` → `$next-best-practices` → `$vercel-react-best-practices` → `$supabase-postgres-best-practices`.
 
@@ -235,7 +235,7 @@ These are extracted from `docs/GOLDEN_PRINCIPLES.md`. Read the full document.
 type Plan = "free" | "pro" | "master";
 type WorkStatus = "active" | "completed" | "hiatus" | "archived";
 type EpisodeStatus = "draft" | "reviewing" | "proofread" | "ready" | "published";
-type CodexCategory = "character" | "place" | "item" | "skill" | "faction" | "event" | "custom";
+type CodexCategory = "character" | "place" | "item" | "skill" | "organization" | "event" | "custom";
 type Severity = "high" | "medium" | "low";
 type JobStatus = "pending" | "running" | "completed" | "failed" | "cancelled";
 type AnalysisType = "extract_settings" | "full_contradiction_scan" | "proofread" | "inline_check";

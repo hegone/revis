@@ -222,7 +222,7 @@ interface AnalysisJob { id: string; workId: string; type: AnalysisType; status: 
 type Plan = 'free' | 'pro' | 'master';
 type WorkStatus = 'active' | 'completed' | 'hiatus' | 'archived';
 type EpisodeStatus = 'draft' | 'reviewing' | 'proofread' | 'ready' | 'published';
-type CodexCategory = 'character' | 'place' | 'item' | 'skill' | 'faction' | 'event' | 'custom';
+type CodexCategory = 'character' | 'place' | 'item' | 'skill' | 'organization' | 'event' | 'custom';
 type Severity = 'high' | 'medium' | 'low';
 type JobStatus = 'pending' | 'running' | 'completed' | 'failed' | 'cancelled';
 type AnalysisType = 'extract_settings' | 'full_contradiction_scan' | 'proofread' | 'inline_check';
