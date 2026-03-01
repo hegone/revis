@@ -62,7 +62,17 @@ function createRepositoryError(
 /**
  * Represents data-layer operations for episodes.
  */
+export interface WorkEpisodeStats {
+  workId: string;
+  episodeCount: number;
+  charCount: number;
+}
+
 export interface EpisodesRepository {
+  getEpisodeStatsByWorkIds: (
+    supabaseClient: ServerSupabaseClient,
+    workIds: string[],
+  ) => Promise<WorkEpisodeStats[]>;
   listEpisodesByWorkForUser: (
     supabaseClient: ServerSupabaseClient,
     input: { workId: string },
@@ -129,6 +139,46 @@ export interface EpisodesRepository {
  * Provides repository methods for episodes CRUD.
  */
 export const episodesRepository: EpisodesRepository = {
+  async getEpisodeStatsByWorkIds(supabaseClient, workIds) {
+    if (workIds.length === 0) return [];
+
+    const { data, error } = await supabaseClient
+      .from("episodes")
+      .select("work_id, char_count")
+      .in("work_id", workIds);
+
+    if (error) {
+      throw createRepositoryError(
+        "EPISODES_STATS_QUERY_FAILED",
+        "회차 통계를 조회하지 못했습니다.",
+        error,
+      );
+    }
+
+    const statsMap = new Map<string, { episodeCount: number; charCount: number }>();
+    for (const row of data ?? []) {
+      const existing = statsMap.get(row.work_id);
+      if (existing) {
+        existing.episodeCount += 1;
+        existing.charCount += row.char_count ?? 0;
+      } else {
+        statsMap.set(row.work_id, {
+          episodeCount: 1,
+          charCount: row.char_count ?? 0,
+        });
+      }
+    }
+
+    return workIds.map((workId) => {
+      const stats = statsMap.get(workId);
+      return {
+        workId,
+        episodeCount: stats?.episodeCount ?? 0,
+        charCount: stats?.charCount ?? 0,
+      };
+    });
+  },
+
   async listEpisodesByWorkForUser(supabaseClient, { workId }) {
     const { data, error } = await supabaseClient
       .from("episodes")
