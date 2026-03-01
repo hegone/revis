@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 interface MarketingColors {
   bg: string;
+  surface: string;
   border: string;
   ink: string;
   inkLight: string;
@@ -74,7 +75,7 @@ export function MarketingNav({ colors }: MarketingNavProps) {
           left: 12,
           right: 12,
           zIndex: 1000,
-          background: scrolled ? "rgba(250,250,247,0.82)" : "transparent",
+          background: scrolled ? `color-mix(in srgb, ${colors.bg} 82%, transparent)` : "transparent",
           backdropFilter: scrolled ? "blur(20px) saturate(1.6)" : "none",
           WebkitBackdropFilter: scrolled ? "blur(20px) saturate(1.6)" : "none",
           border: scrolled ? `1px solid ${colors.border}` : "1px solid transparent",
@@ -96,7 +97,7 @@ export function MarketingNav({ colors }: MarketingNavProps) {
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              color: "#fff",
+              color: colors.surface,
               fontWeight: 700,
               fontSize: 15,
               fontFamily: "'Libre Bodoni',serif",
@@ -174,7 +175,7 @@ export function MarketingNav({ colors }: MarketingNavProps) {
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(250,250,247,0.97)",
+            background: `color-mix(in srgb, ${colors.bg} 97%, transparent)`,
             backdropFilter: "blur(20px)",
             zIndex: 999,
             display: "flex",

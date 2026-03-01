@@ -63,6 +63,14 @@ export function useAutosave({
   const onSaveErrorRef = useRef(onSaveError);
   const editorRef = useRef(editor);
   const versionRef = useRef(currentVersion);
+  const episodeKeyRef = useRef(`${workId}:${episodeId}`);
+
+  const currentEpisodeKey = `${workId}:${episodeId}`;
+  if (episodeKeyRef.current !== currentEpisodeKey) {
+    episodeKeyRef.current = currentEpisodeKey;
+    versionRef.current = initialVersion;
+    saveStateRef.current = "idle";
+  }
 
   useEffect(() => {
     autosaveFnRef.current = autosaveFn;
@@ -72,7 +80,6 @@ export function useAutosave({
     onSaveSuccessRef.current = onSaveSuccess;
     onSaveErrorRef.current = onSaveError;
     editorRef.current = editor;
-    versionRef.current = currentVersion;
   });
 
   const clearDebounce = useCallback(() => {
@@ -81,6 +88,22 @@ export function useAutosave({
       debounceTimerRef.current = null;
     }
   }, []);
+
+  // Reset autosave baseline when the active episode changes.
+  useEffect(() => {
+    clearDebounce();
+    versionRef.current = initialVersion;
+    saveStateRef.current = "idle";
+
+    const syncTimer = window.setTimeout(() => {
+      setCurrentVersion(initialVersion);
+      setSaveState("idle");
+    }, 0);
+
+    return () => {
+      window.clearTimeout(syncTimer);
+    };
+  }, [workId, episodeId, initialVersion, clearDebounce]);
 
   const executeSave = useCallback(async (snapshotTrigger: "manual" | "autosave" | null = null) => {
     const currentEditor = editorRef.current;
@@ -165,9 +188,11 @@ export function useAutosave({
   // Fire-and-forget save when leaving the page (keepalive fetch survives navigation)
   const flushOnExit = useCallback(() => {
     const currentEditor = editorRef.current;
-    const isDirty =
-      saveStateRef.current === "dirty" || debounceTimerRef.current !== null;
-    if (!currentEditor || !isDirty) return;
+    const hasUnsavedChanges =
+      saveStateRef.current === "dirty" ||
+      saveStateRef.current === "error" ||
+      debounceTimerRef.current !== null;
+    if (!currentEditor || !hasUnsavedChanges) return;
 
     const body = JSON.stringify({
       content_json: currentEditor.getJSON(),

@@ -496,4 +496,93 @@ describe("useAutosave", () => {
     expect(result.current.saveState).toBe("idle");
     expect(autosaveFn).not.toHaveBeenCalled();
   });
+
+  it("uses new initial version after switching episodes", async () => {
+    const autosaveFn = createSuccessAutosave("2026-02-28T12:00:00Z", 8);
+
+    const { rerender } = renderHook(
+      ({
+        episodeId,
+        initialVersion,
+      }: {
+        episodeId: string;
+        initialVersion: number;
+      }) =>
+        useAutosave({
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          editor: mockEditor as any,
+          workId: "w1",
+          episodeId,
+          initialVersion,
+          autosaveFn,
+          autosaveEndpoint: `/api/works/w1/episodes/${episodeId}`,
+        }),
+      {
+        initialProps: {
+          episodeId: "e1",
+          initialVersion: 7,
+        },
+      },
+    );
+
+    rerender({
+      episodeId: "e2",
+      initialVersion: 3,
+    });
+
+    act(() => {
+      mockEditor._emitUpdate();
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(AUTOSAVE_DEBOUNCE_MS);
+    });
+
+    expect(autosaveFn).toHaveBeenCalledTimes(1);
+    expect(autosaveFn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clientVersion: 3,
+      }),
+    );
+  });
+
+  it("flushes via keepalive fetch on unmount when save state is error", async () => {
+    const autosaveFn = createErrorAutosave("NETWORK_ERROR", "저장 실패");
+    const fetchSpy = vi.fn().mockResolvedValue(new Response());
+    vi.stubGlobal("fetch", fetchSpy);
+
+    const { unmount } = renderHook(() =>
+      useAutosave({
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        editor: mockEditor as any,
+        workId: "w1",
+        episodeId: "e1",
+        initialVersion: 1,
+        autosaveFn,
+        autosaveEndpoint: "/api/works/w1/episodes/e1",
+      }),
+    );
+
+    act(() => {
+      mockEditor._emitUpdate();
+    });
+
+    await act(async () => {
+      vi.advanceTimersByTime(AUTOSAVE_DEBOUNCE_MS);
+    });
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    unmount();
+
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "/api/works/w1/episodes/e1",
+      expect.objectContaining({
+        method: "PATCH",
+        keepalive: true,
+      }),
+    );
+
+    vi.unstubAllGlobals();
+  });
 });

@@ -26,6 +26,14 @@ export function InViewReveal({
     const element = ref.current;
     if (!element || visible) return;
 
+    // Keep content readable even when IntersectionObserver is unavailable.
+    if (typeof IntersectionObserver !== "function") {
+      const fallbackTimer = window.setTimeout(() => {
+        setVisible(true);
+      }, 0);
+      return () => window.clearTimeout(fallbackTimer);
+    }
+
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
