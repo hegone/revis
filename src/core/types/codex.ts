@@ -43,6 +43,8 @@ const episodeRangeSchema = z
   .int("회차 번호는 정수여야 합니다.")
   .min(1, "회차 번호는 1 이상이어야 합니다.");
 const nullableEpisodeRangeSchema = episodeRangeSchema.nullable();
+const MAX_CODEX_SPEECH_SAMPLES = 50;
+const MAX_CODEX_SPEECH_SAMPLE_LENGTH = 500;
 
 export const characterAttributesSchema = z
   .object({
@@ -209,6 +211,43 @@ export interface CodexChangelog {
   createdAt: string;
 }
 
+/**
+ * Parses `codex_embeddings` table records.
+ */
+export const codexEmbeddingRecordSchema = z.object({
+  id: z.string().uuid(),
+  codex_entry_id: z.string().uuid(),
+  work_id: z.string().uuid(),
+  text_chunk: z.string().min(1),
+  embedding: z.string().min(1),
+  created_at: z.string(),
+});
+
+/**
+ * Represents a domain codex embedding model.
+ */
+export interface CodexEmbedding {
+  id: string;
+  codexEntryId: string;
+  workId: string;
+  textChunk: string;
+  embedding: string;
+  createdAt: string;
+}
+
+/**
+ * Defines semantic search match source values.
+ */
+export const codexSearchMatchSourceSchema = z.enum(["semantic", "keyword", "both"]);
+
+/**
+ * Represents one codex semantic-search result.
+ */
+export type CodexSearchResult = CodexEntry & {
+  relevanceScore: number;
+  matchSource: z.infer<typeof codexSearchMatchSourceSchema>;
+};
+
 const baseCodexEntryInputSchema = z.object({
   workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
   category: codexCategorySchema,
@@ -223,7 +262,21 @@ const baseCodexEntryInputSchema = z.object({
     .max(2000, "설명은 2000자 이내여야 합니다.")
     .optional(),
   attributes: z.record(z.string(), z.unknown()).optional(),
-  speechSamples: z.array(z.string()).optional(),
+  speechSamples: z
+    .array(
+      z
+        .string()
+        .trim()
+        .max(
+          MAX_CODEX_SPEECH_SAMPLE_LENGTH,
+          `말투 샘플은 ${MAX_CODEX_SPEECH_SAMPLE_LENGTH}자 이내여야 합니다.`,
+        ),
+    )
+    .max(
+      MAX_CODEX_SPEECH_SAMPLES,
+      `말투 샘플은 최대 ${MAX_CODEX_SPEECH_SAMPLES}개까지 등록할 수 있습니다.`,
+    )
+    .optional(),
   status: codexStatusSchema.optional(),
   firstEpisode: episodeRangeSchema.optional(),
   lastEpisode: episodeRangeSchema.optional(),
@@ -341,6 +394,18 @@ export const searchCodexEntriesInputSchema = z.object({
   sortAscending: z.boolean().optional(),
 });
 
+/**
+ * Parses semantic-search action input payloads.
+ */
+export const semanticSearchParamsSchema = z.object({
+  workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
+  query: z.string().trim().min(1, "검색어를 입력해주세요.").max(200, "검색어가 너무 깁니다."),
+  category: codexCategorySchema.optional(),
+  status: codexStatusSchema.optional(),
+  limit: z.number().int().min(1).max(50).default(20),
+  threshold: z.number().min(0).max(1).default(0.3),
+});
+
 const characterRelationBaseSchema = z.object({
   workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
   characterAId: z.string().uuid("캐릭터 ID 형식이 올바르지 않습니다."),
@@ -442,15 +507,24 @@ export const getRecentCodexChangesInputSchema = z.object({
   limit: z.number().int().min(1).max(200).optional(),
 });
 
+/**
+ * Parses refresh-embeddings action input payloads.
+ */
+export const refreshCodexEmbeddingsInputSchema = z.object({
+  workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
+});
+
 export type CreateCodexEntryInput = z.infer<typeof createCodexEntryInputSchema>;
 export type UpdateCodexEntryInput = z.infer<typeof updateCodexEntryInputSchema>;
 export type ListCodexEntriesInput = z.infer<typeof listCodexEntriesInputSchema>;
 export type GetCodexEntryInput = z.infer<typeof getCodexEntryInputSchema>;
 export type DeleteCodexEntryInput = z.infer<typeof deleteCodexEntryInputSchema>;
 export type SearchCodexEntriesInput = z.infer<typeof searchCodexEntriesInputSchema>;
+export type SemanticSearchParams = z.infer<typeof semanticSearchParamsSchema>;
 export type CreateCharacterRelationInput = z.infer<typeof createCharacterRelationInputSchema>;
 export type UpdateCharacterRelationInput = z.infer<typeof updateCharacterRelationInputSchema>;
 export type DeleteCharacterRelationInput = z.infer<typeof deleteCharacterRelationInputSchema>;
 export type ListCharacterRelationsInput = z.infer<typeof listCharacterRelationsInputSchema>;
 export type GetCodexChangelogInput = z.infer<typeof getCodexChangelogInputSchema>;
 export type GetRecentCodexChangesInput = z.infer<typeof getRecentCodexChangesInputSchema>;
+export type RefreshCodexEmbeddingsInput = z.infer<typeof refreshCodexEmbeddingsInputSchema>;

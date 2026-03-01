@@ -6,6 +6,7 @@ import {
   getCodexChangelogInputSchema,
   getRecentCodexChangesInputSchema,
   listCharacterRelationsInputSchema,
+  semanticSearchParamsSchema,
   searchCodexEntriesInputSchema,
   updateCharacterRelationInputSchema,
   updateCodexEntryInputSchema,
@@ -39,6 +40,28 @@ describe("codex schemas", () => {
       workId: WORK_ID,
       category: "character",
       name: "",
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("rejects createCodexEntryInputSchema when speechSamples count exceeds limit", () => {
+    const parsed = createCodexEntryInputSchema.safeParse({
+      workId: WORK_ID,
+      category: "character",
+      name: "주인공",
+      speechSamples: Array.from({ length: 51 }, (_, index) => `샘플-${index}`),
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("rejects createCodexEntryInputSchema when one speech sample is too long", () => {
+    const parsed = createCodexEntryInputSchema.safeParse({
+      workId: WORK_ID,
+      category: "character",
+      name: "주인공",
+      speechSamples: ["가".repeat(501)],
     });
 
     expect(parsed.success).toBe(false);
@@ -203,5 +226,25 @@ describe("codex schemas", () => {
     expect(changelogParsed.success).toBe(true);
     expect(recentParsed.success).toBe(true);
     expect(relationListParsed.success).toBe(true);
+  });
+
+  it("applies default limit and threshold for semanticSearchParamsSchema", () => {
+    const parsed = semanticSearchParamsSchema.parse({
+      workId: WORK_ID,
+      query: "주인공의 말버릇",
+    });
+
+    expect(parsed.limit).toBe(20);
+    expect(parsed.threshold).toBe(0.3);
+  });
+
+  it("rejects invalid threshold for semanticSearchParamsSchema", () => {
+    const parsed = semanticSearchParamsSchema.safeParse({
+      workId: WORK_ID,
+      query: "주인공",
+      threshold: 1.2,
+    });
+
+    expect(parsed.success).toBe(false);
   });
 });
