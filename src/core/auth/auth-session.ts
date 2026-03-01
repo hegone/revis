@@ -8,9 +8,11 @@ type SupabaseAuthUser = {
   email?: string | null;
 };
 
-type SupabaseGetUserResult = {
+type SupabaseGetSessionResult = {
   data: {
-    user: SupabaseAuthUser | null;
+    session: {
+      user: SupabaseAuthUser;
+    } | null;
   };
   error: {
     message: string;
@@ -19,7 +21,7 @@ type SupabaseGetUserResult = {
 
 type ServerAuthClient = {
   auth: {
-    getUser: () => Promise<SupabaseGetUserResult>;
+    getSession: () => Promise<SupabaseGetSessionResult>;
   };
 };
 
@@ -93,16 +95,18 @@ async function getAuthSessionWithClientOrNull<
   try {
     const createServerClient = resolveCreateServerClient(dependencies);
     const supabaseClient = await createServerClient();
-    const { data, error } = await supabaseClient.auth.getUser();
+    // getSession() decodes the JWT locally without a network round-trip.
+    // The Supabase client still carries the JWT for RLS enforcement on queries.
+    const { data, error } = await supabaseClient.auth.getSession();
 
-    if (error || !data.user) {
+    if (error || !data.session) {
       return null;
     }
 
     return {
       user: {
-        id: data.user.id,
-        email: data.user.email ?? null,
+        id: data.session.user.id,
+        email: data.session.user.email ?? null,
       },
       supabaseClient,
     };

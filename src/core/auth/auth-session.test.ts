@@ -12,9 +12,11 @@ type FakeSupabaseUser = {
   email?: string | null;
 };
 
-type FakeGetUserResult = {
+type FakeGetSessionResult = {
   data: {
-    user: FakeSupabaseUser | null;
+    session: {
+      user: FakeSupabaseUser;
+    } | null;
   };
   error: {
     message: string;
@@ -26,11 +28,13 @@ describe("getAuthUserOrNull", () => {
     const authenticatedUser = await getAuthUserOrNull({
       createServerClient: async () => ({
         auth: {
-          getUser: async (): Promise<FakeGetUserResult> => ({
+          getSession: async (): Promise<FakeGetSessionResult> => ({
             data: {
-              user: {
-                id: "user-1",
-                email: "author@example.com",
+              session: {
+                user: {
+                  id: "user-1",
+                  email: "author@example.com",
+                },
               },
             },
             error: null,
@@ -49,9 +53,9 @@ describe("getAuthUserOrNull", () => {
     const authenticatedUser = await getAuthUserOrNull({
       createServerClient: async () => ({
         auth: {
-          getUser: async (): Promise<FakeGetUserResult> => ({
+          getSession: async (): Promise<FakeGetSessionResult> => ({
             data: {
-              user: null,
+              session: null,
             },
             error: {
               message: "missing session",
@@ -81,9 +85,9 @@ describe("requireAuth", () => {
       requireAuth({
         createServerClient: async () => ({
           auth: {
-            getUser: async (): Promise<FakeGetUserResult> => ({
+            getSession: async (): Promise<FakeGetSessionResult> => ({
               data: {
-                user: null,
+                session: null,
               },
               error: null,
             }),
@@ -99,11 +103,13 @@ describe("requireAuth", () => {
 
 describe("requireAuthWithClient", () => {
   it("returns authenticated user and reuses the created server client", async () => {
-    const getUser = vi.fn(async (): Promise<FakeGetUserResult> => ({
+    const getSession = vi.fn(async (): Promise<FakeGetSessionResult> => ({
       data: {
-        user: {
-          id: "user-2",
-          email: "writer@example.com",
+        session: {
+          user: {
+            id: "user-2",
+            email: "writer@example.com",
+          },
         },
       },
       error: null,
@@ -111,7 +117,7 @@ describe("requireAuthWithClient", () => {
 
     const fakeSupabaseClient = {
       auth: {
-        getUser,
+        getSession,
       },
     };
 
@@ -124,7 +130,7 @@ describe("requireAuthWithClient", () => {
       email: "writer@example.com",
     });
     expect(authSession.supabaseClient).toBe(fakeSupabaseClient);
-    expect(getUser).toHaveBeenCalledTimes(1);
+    expect(getSession).toHaveBeenCalledTimes(1);
   });
 });
 
