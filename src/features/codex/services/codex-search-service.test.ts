@@ -5,6 +5,7 @@ import {
   prepareTextChunkForEmbedding,
   refreshCodexEmbeddingsForWorkForUser,
   semanticSearchCodexForWorkForUser,
+  triggerEmbeddingRefreshForEntryInBackground,
 } from "@/features/codex/services/codex-search-service";
 
 describe("codex search service", () => {
@@ -271,5 +272,42 @@ describe("codex search service", () => {
     });
     expect(codexRepository.listCodexEntriesForWork).not.toHaveBeenCalled();
     expect(embeddingClient.generateEmbeddings).not.toHaveBeenCalled();
+  });
+
+  it("uses waitUntil from request context for background refresh when available", async () => {
+    vi.mocked(codexRepository.getCodexEntryByIdForWork).mockResolvedValue(baseEntry);
+    vi.mocked(embeddingClient.generateEmbedding).mockResolvedValue(
+      Array.from({ length: 1536 }, () => 0.1),
+    );
+    vi.mocked(embeddingsRepository.upsertEmbeddingForEntry).mockResolvedValue({
+      id: "f7d15931-63c7-4eb5-9f7a-7e11d8f403cf",
+    } as never);
+
+    const waitUntilSpy = vi.fn();
+    const requestContextSymbol = Symbol.for("@next/request-context");
+    Reflect.set(globalThis, requestContextSymbol, {
+      get: () => ({ waitUntil: waitUntilSpy }),
+    });
+
+    try {
+      triggerEmbeddingRefreshForEntryInBackground(
+        {
+          workId: baseEntry.workId,
+          entryId: baseEntry.id,
+        },
+        {
+          supabaseClient,
+          user,
+          codexRepository,
+          embeddingsRepository,
+          embeddingClient,
+        },
+      );
+
+      expect(waitUntilSpy).toHaveBeenCalledTimes(1);
+      await expect(waitUntilSpy.mock.calls[0][0]).resolves.toBeUndefined();
+    } finally {
+      Reflect.deleteProperty(globalThis, requestContextSymbol);
+    }
   });
 });

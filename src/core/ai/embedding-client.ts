@@ -9,9 +9,9 @@ const OPENAI_EMBEDDING_TIMEOUT_MS = 15_000;
 const MAX_EMBEDDING_BATCH_SIZE = 100;
 
 /**
- * OpenAI 임베딩 API의 토큰 제한(8,191)을 문자 단위로 보수적으로 근사한 상한.
+ * OpenAI 임베딩 API의 토큰 제한(8,191)을 고려한 보수적 문자 상한.
  */
-const MAX_EMBEDDING_INPUT_CHARACTERS = 24_000;
+const MAX_EMBEDDING_INPUT_CHARACTERS = 8_000;
 
 const embeddingResponseSchema = z.object({
   data: z
@@ -73,36 +73,56 @@ export async function generateEmbeddings(texts: string[]): Promise<number[][]> {
   }, OPENAI_EMBEDDING_TIMEOUT_MS);
 
   let response: Response;
+  let responseBody: unknown;
 
   try {
-    response = await fetch(OPENAI_EMBEDDING_ENDPOINT, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${OPENAI_API_KEY}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: OPENAI_EMBEDDING_MODEL,
-        dimensions: OPENAI_EMBEDDING_DIMENSIONS,
-        input: preparedTexts,
-        encoding_format: "float",
-      }),
-      signal: abortController.signal,
-    });
-  } catch (error: unknown) {
-    if (error instanceof Error && error.name === "AbortError") {
-      throw new Error("OPENAI_TIMEOUT");
+    try {
+      response = await fetch(OPENAI_EMBEDDING_ENDPOINT, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${OPENAI_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: OPENAI_EMBEDDING_MODEL,
+          dimensions: OPENAI_EMBEDDING_DIMENSIONS,
+          input: preparedTexts,
+          encoding_format: "float",
+        }),
+        signal: abortController.signal,
+      });
+    } catch (error: unknown) {
+      const isAbortError =
+        (error instanceof Error && error.name === "AbortError") ||
+        (typeof error === "object" &&
+          error !== null &&
+          "name" in error &&
+          error.name === "AbortError");
+      if (isAbortError) {
+        throw new Error("OPENAI_TIMEOUT");
+      }
+      throw new Error("OPENAI_REQUEST_FAILED");
     }
-    throw new Error("OPENAI_REQUEST_FAILED");
+
+    try {
+      responseBody = await response.json();
+    } catch (parseError: unknown) {
+      const isAbortError =
+        (parseError instanceof Error && parseError.name === "AbortError") ||
+        (typeof parseError === "object" &&
+          parseError !== null &&
+          "name" in parseError &&
+          parseError.name === "AbortError");
+      if (isAbortError) {
+        throw new Error("OPENAI_TIMEOUT");
+      }
+
+      const parseErrorMessage =
+        parseError instanceof Error ? parseError.message : "unknown parse error";
+      throw new Error(`OPENAI_RESPONSE_INVALID_JSON: ${parseErrorMessage}`);
+    }
   } finally {
     clearTimeout(timeoutId);
-  }
-
-  let responseBody: unknown;
-  try {
-    responseBody = await response.json();
-  } catch {
-    throw new Error("OPENAI_RESPONSE_INVALID_JSON");
   }
 
   if (!response.ok) {

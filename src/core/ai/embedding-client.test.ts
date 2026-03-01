@@ -71,7 +71,7 @@ describe("embedding client", () => {
     await generateEmbedding("가".repeat(60_000));
 
     const requestBody = JSON.parse(String(fetchMock.mock.calls[0][1]?.body));
-    expect(requestBody.input[0].length).toBeLessThan(60_000);
+    expect(requestBody.input[0].length).toBe(8_000);
   });
 
   it("throws when OpenAI returns rate-limit status", async () => {
@@ -140,5 +140,46 @@ describe("embedding client", () => {
     await expect(generateEmbedding("index out of range")).rejects.toThrow(
       "OPENAI_EMBEDDING_INDEX_OUT_OF_RANGE",
     );
+  });
+
+  it("keeps timeout guard active while parsing response body", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn().mockImplementation((_: unknown, options?: { signal?: AbortSignal }) =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          json: () =>
+            new Promise<unknown>((_, reject) => {
+              options?.signal?.addEventListener("abort", () => {
+                reject(new DOMException("The operation was aborted.", "AbortError"));
+              });
+            }),
+        } as unknown as Response),
+      );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const promise = generateEmbedding("body-timeout");
+      const assertion = expect(promise).rejects.toThrow("OPENAI_TIMEOUT");
+      await vi.advanceTimersByTimeAsync(15_001);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("includes parse error detail for invalid JSON responses", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => {
+        throw new Error("Unexpected token < in JSON at position 0");
+      },
+    } as unknown as Response);
+    vi.stubGlobal("fetch", fetchMock);
+
+    const promise = generateEmbedding("invalid json");
+    await expect(promise).rejects.toThrow("OPENAI_RESPONSE_INVALID_JSON");
+    await expect(promise).rejects.toThrow("Unexpected token < in JSON at position 0");
   });
 });

@@ -338,11 +338,31 @@ export function triggerEmbeddingRefreshForEntryInBackground(
     embeddingClient: SingleEmbeddingClient;
   },
 ): void {
-  void generateAndStoreEmbeddingForEntry(input, context).catch((error: unknown) => {
+  const refreshPromise = generateAndStoreEmbeddingForEntry(input, context).catch((error: unknown) => {
     logger.warn(
       "codex_search_service.embedding_refresh.background_failed",
       { userId: context.user.id, workId: input.workId, codexEntryId: input.entryId },
       error,
     );
   });
+
+  // In Next.js serverless runtimes, bind best-effort background work to request lifecycle when possible.
+  const requestContextSymbol = Symbol.for("@next/request-context");
+  const requestContext = Reflect.get(globalThis, requestContextSymbol) as
+    | {
+        get?: () =>
+          | {
+              waitUntil?: (promise: Promise<unknown>) => void;
+            }
+          | undefined;
+      }
+    | undefined;
+  const waitUntil = requestContext?.get?.()?.waitUntil;
+
+  if (typeof waitUntil === "function") {
+    waitUntil(refreshPromise);
+    return;
+  }
+
+  void refreshPromise;
 }
