@@ -5,14 +5,19 @@ import { getSupabaseSessionCookieOptions } from "@/core/db/supabase/cookie-optio
 
 const PROTECTED_ROUTE_PREFIXES = ["/works", "/editor", "/codex", "/dashboard", "/settings"];
 
-function buildCspHeader(nonce: string): string {
+function buildCspHeader(_nonce: string): string {
   const isDevelopment = process.env.NODE_ENV === "development";
+  // Next.js injects inline <script> tags for RSC flight data that cannot
+  // carry a nonce (especially on statically generated pages). Using
+  // 'strict-dynamic' blocks these scripts and prevents hydration.
+  // Until Next.js supports automatic nonce propagation for all internal
+  // scripts, we use 'self' + 'unsafe-inline' as the script-src policy.
   const csp = [
     "default-src 'self'",
     "base-uri 'self'",
     "frame-ancestors 'none'",
     "form-action 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDevelopment ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'unsafe-inline'${isDevelopment ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: blob:",
