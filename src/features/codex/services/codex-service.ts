@@ -598,6 +598,36 @@ export async function updateCodexEntryForWorkForUser(
       }
     }
 
+    const nameChanged = input.name !== undefined && input.name !== current.name;
+    const descriptionChanged =
+      input.description !== undefined && input.description !== (current.description ?? undefined);
+    const attributesChanged =
+      input.attributes !== undefined && !isJsonEquivalent(input.attributes, current.attributes);
+    const speechSamplesChanged =
+      input.speechSamples !== undefined &&
+      !isJsonEquivalent(input.speechSamples, current.speechSamples);
+    const statusChanged = input.status !== undefined && input.status !== current.status;
+    const firstEpisodeChanged =
+      input.firstEpisode !== undefined && input.firstEpisode !== current.firstEpisode;
+    const lastEpisodeChanged =
+      input.lastEpisode !== undefined && input.lastEpisode !== current.lastEpisode;
+
+    // Skip no-op writes to keep entry revision stable and avoid unnecessary background refresh races.
+    if (
+      !nameChanged &&
+      !descriptionChanged &&
+      !attributesChanged &&
+      !speechSamplesChanged &&
+      !statusChanged &&
+      !firstEpisodeChanged &&
+      !lastEpisodeChanged
+    ) {
+      return {
+        success: true,
+        data: { entry: current },
+      };
+    }
+
     const updated = await context.codexRepository.updateCodexEntryForWork(
       context.supabaseClient,
       input.workId,
@@ -619,11 +649,11 @@ export async function updateCodexEntryForWorkForUser(
       newValue: unknown;
     }> = [];
 
-    if (input.name !== undefined && input.name !== current.name) {
+    if (nameChanged) {
       changedFields.push({ fieldName: "name", oldValue: current.name, newValue: updated.name });
     }
 
-    if (input.description !== undefined && input.description !== (current.description ?? undefined)) {
+    if (descriptionChanged) {
       changedFields.push({
         fieldName: "description",
         oldValue: current.description,
@@ -631,7 +661,7 @@ export async function updateCodexEntryForWorkForUser(
       });
     }
 
-    if (input.attributes !== undefined && !isJsonEquivalent(input.attributes, current.attributes)) {
+    if (attributesChanged) {
       changedFields.push({
         fieldName: "attributes",
         oldValue: current.attributes,
@@ -639,7 +669,7 @@ export async function updateCodexEntryForWorkForUser(
       });
     }
 
-    if (input.speechSamples !== undefined && !isJsonEquivalent(input.speechSamples, current.speechSamples)) {
+    if (speechSamplesChanged) {
       changedFields.push({
         fieldName: "speech_samples",
         oldValue: current.speechSamples,
@@ -647,7 +677,7 @@ export async function updateCodexEntryForWorkForUser(
       });
     }
 
-    if (input.status !== undefined && input.status !== current.status) {
+    if (statusChanged) {
       changedFields.push({
         fieldName: "status",
         oldValue: current.status,
@@ -655,7 +685,7 @@ export async function updateCodexEntryForWorkForUser(
       });
     }
 
-    if (input.firstEpisode !== undefined && input.firstEpisode !== current.firstEpisode) {
+    if (firstEpisodeChanged) {
       changedFields.push({
         fieldName: "first_episode",
         oldValue: current.firstEpisode,
@@ -663,7 +693,7 @@ export async function updateCodexEntryForWorkForUser(
       });
     }
 
-    if (input.lastEpisode !== undefined && input.lastEpisode !== current.lastEpisode) {
+    if (lastEpisodeChanged) {
       changedFields.push({
         fieldName: "last_episode",
         oldValue: current.lastEpisode,

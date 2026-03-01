@@ -454,6 +454,7 @@ describe("codex service", () => {
     });
     await Promise.resolve();
     expect(changelogRepository.createChangelogEntry).not.toHaveBeenCalled();
+    expect(codexRepository.updateCodexEntryForWork).not.toHaveBeenCalled();
     expect(embeddingClient.generateEmbedding).not.toHaveBeenCalled();
     expect(
       embeddingsRepository.upsertEmbeddingForEntryIfEntryUpdatedAtMatches,
