@@ -1,9 +1,11 @@
+import { isDeepStrictEqual } from "node:util";
 import type { AuthenticatedUser } from "@/core/auth/auth-session";
 import type { ActionResult, ApiError } from "@/core/types/api-error";
 import type { CharacterRelation, CodexChangelog, CodexEntry } from "@/core/types/codex";
 import { safeParseCodexAttributes } from "@/core/types/codex";
 import type { UserPlan } from "@/core/types/work";
 import { PLAN_LIMITS } from "@/core/config/plan-limits";
+import { RepositoryError } from "@/core/db/repository-error";
 import { logger } from "@/core/utils/logger";
 
 type ServerSupabaseClient = Awaited<
@@ -166,7 +168,7 @@ function createUnexpectedError(): ApiError {
 }
 
 function isJsonEquivalent(a: unknown, b: unknown): boolean {
-  return JSON.stringify(a) === JSON.stringify(b);
+  return isDeepStrictEqual(a, b);
 }
 
 /**
@@ -285,6 +287,21 @@ export async function createCodexEntryForWorkForUser(
       data: { entry },
     };
   } catch (error: unknown) {
+    if (
+      error instanceof RepositoryError &&
+      error.code === "CODEX_CREATE_FAILED" &&
+      error.details?.hint === "PLAN_LIMIT_EXCEEDED"
+    ) {
+      return {
+        success: false,
+        error: {
+          code: "PLAN_LIMIT_EXCEEDED",
+          message: "현재 요금제의 설정 개수 제한에 도달했습니다.",
+          details: error.details,
+        },
+      };
+    }
+
     logger.error(
       "codex_service.create_entry.failed",
       { userId: context.user.id, workId: input.workId },

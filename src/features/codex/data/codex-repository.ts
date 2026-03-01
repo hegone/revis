@@ -9,6 +9,7 @@ type ServerSupabaseClient = Awaited<
 >;
 
 type CodexSortKey = "name" | "created_at" | "updated_at" | "first_episode";
+const DEFAULT_CODEX_SEARCH_LIMIT = 100;
 
 type CodexEntryListFilters = {
   category?: CodexCategory;
@@ -302,6 +303,7 @@ export const codexRepository: CodexRepository = {
         input_status: filters?.status ?? null,
         input_sort_key: filters?.sort?.key ?? "name",
         input_sort_ascending: filters?.sort?.ascending ?? true,
+        input_limit: DEFAULT_CODEX_SEARCH_LIMIT,
       },
     );
 

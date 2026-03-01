@@ -118,28 +118,10 @@ export const codexChangelogRepository: CodexChangelogRepository = {
   },
 
   async listRecentChangelogForWork(supabaseClient, workId, limit = 50) {
-    const { data: entryData, error: entryError } = await supabaseClient
-      .from("codex_entries")
-      .select("id")
-      .eq("work_id", workId);
-
-    if (entryError) {
-      throw createRepositoryError(
-        "CODEX_CHANGELOG_WORK_ENTRIES_FAILED",
-        "변경 이력을 위한 설정 목록을 조회하지 못했습니다.",
-        entryError,
-      );
-    }
-
-    const entryIds = (entryData ?? []).map((row) => row.id).filter(Boolean);
-    if (entryIds.length === 0) {
-      return [];
-    }
-
     const { data, error } = await supabaseClient
       .from("codex_changelog")
-      .select("*")
-      .in("codex_entry_id", entryIds)
+      .select("*, codex_entries!inner(work_id)")
+      .eq("codex_entries.work_id", workId)
       .order("created_at", { ascending: false })
       .limit(limit);
 

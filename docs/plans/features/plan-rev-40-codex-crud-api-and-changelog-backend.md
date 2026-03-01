@@ -80,16 +80,20 @@ RLS: 모든 테이블에 `works.user_id = auth.uid()` 소유권 체인 정책 �
 
 ## Steps
 
-### 1. [x] 카테고리 + 검색 RPC DB 마이그레이션
+### 1. [x] 카테고리 + 검색 RPC + 동시성 가드 DB 마이그레이션
 
 - **Affected files:**
   - Create: `supabase/migrations/20260301185508_rev40_align_codex_categories.sql`
   - Create: `supabase/migrations/20260301194000_rev40_add_codex_search_rpc.sql`
   - Create: `supabase/migrations/20260301201500_rev40_harden_codex_search_rpc_execute.sql`
+  - Create: `supabase/migrations/20260301213000_rev40_enforce_free_plan_codex_entry_limit.sql`
+  - Create: `supabase/migrations/20260301214000_rev40_add_codex_search_limit.sql`
 - **Scope:**
-  - DB CHECK 제약의 `faction` → `organization` 변경 (Linear 이슈, 프로토타입, 백엔드 스펙 모두 `organization` 사용)
+  - DB CHECK 제약의 `faction` → `organization` 변경 (기존 `faction` 데이터는 사전 backfill)
   - 키워드 검색 RPC `search_codex_entries_for_work` 추가 (`name/description/attributes::text` ILIKE + 정렬/필터)
+  - 검색 RPC 결과 상한(`input_limit`, max 200) 추가
   - RPC 실행 권한 명시 (`PUBLIC` revoke, `authenticated`/`service_role` execute grant)
+  - free 플랜 codex 개수 제한을 DB 트리거로 원자적 강제(동시성 레이스 방지)
   - `event` → `event` 유지
   - `custom` → `custom` 유지
   - 최종 카테고리: `character | place | item | skill | organization | event | custom`
@@ -103,8 +107,8 @@ RLS: 모든 테이블에 `works.user_id = auth.uid()` 소유권 체인 정책 �
 - **Acceptance:**
   - `pnpm db:migrate` 성공
   - `pnpm db:generate` 후 generated types에 반영
-  - 검색 RPC/권한 마이그레이션이 dev/staging/prod에 모두 반영됨
-  - 기존 데이터가 없으므로 데이터 마이그레이션 불필요
+  - 검색 RPC/권한/상한 마이그레이션이 dev/staging/prod에 모두 반영됨
+  - free 플랜 동시 생성 시 DB 레벨에서 50개 상한이 유지됨
 
 ### 2. [x] 도메인 타입 + Zod 스키마 정의
 
@@ -320,6 +324,8 @@ RLS: 모든 테이블에 `works.user_id = auth.uid()` 소유권 체인 정책 �
 | 2026-03-01 | changelog 기록은 best-effort | CRUD 성공을 changelog insert 실패로 롤백하지 않기 위해 기록 실패는 warn 로그로 남기고 주 작업 결과는 성공으로 반환한다. |
 | 2026-03-01 | changelog `field_name`은 snake_case로 통일 | API/DB 소비자 간 명세 불일치를 줄이기 위해 `speech_samples`, `first_episode` 등 DB 컬럼 네이밍을 기준으로 기록한다. |
 | 2026-03-01 | 검색 RPC 실행 권한을 명시적으로 제한 | 함수 실행을 `authenticated`/`service_role`로 제한하고 `PUBLIC` 권한을 제거해 최소 권한 원칙을 유지한다. |
+| 2026-03-01 | free 플랜 codex 상한을 DB 트리거로 강제 | 앱 레벨 count→insert 레이스를 제거하기 위해 insert 시점에 `works` row lock + count 검증으로 원자적 제한을 보장한다. |
+| 2026-03-01 | 검색 RPC에 결과 상한(limit) 추가 | 대량 work에서 검색 1회당 반환량을 제한해 응답/메모리 리스크를 줄이고 기본값 100, 최대 200으로 고정한다. |
 
 ## Risks & Open Questions
 
@@ -327,8 +333,7 @@ RLS: 모든 테이블에 `works.user_id = auth.uid()` 소유권 체인 정책 �
 - [x] 삭제 시 CASCADE로 changelog까지 날아감 — MVP에서는 삭제 이력 미보존(옵션 1)
 - [ ] `attributes` JSONB의 카테고리별 검증 깊이 — MVP에서는 loose, 추후 strict하게 강화 가능
 - [ ] `codex_changelog` RLS가 2-hop join (changelog → entries → works) — 대량 조회 시 성능 확인 필요
-- [ ] 검색 RPC `%...% ILIKE` (`attributes::text`)는 데이터 증가 시 성능 저하 가능 — 필요 시 `pg_trgm` 인덱스 + 상한(limit) 설계
-- [ ] free 플랜 codex 개수 제한은 앱 레벨 count→insert 순서라 동시성 레이스 가능 — strict 보장이 필요하면 DB 트리거/RPC 트랜잭션으로 이동
+- [ ] 검색 RPC `%...% ILIKE` (`attributes::text`)는 데이터 증가 시 성능 저하 가능 — 필요 시 `pg_trgm` 인덱스 추가 검토
 - [ ] changelog best-effort 실패 관측성 강화 필요 — `codex_service.changelog.best_effort_failed` 기반 알림/지표 연결
 
 ## Rollback Plan

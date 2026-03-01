@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CodexEntry } from "@/core/types/codex";
+import { RepositoryError } from "@/core/db/repository-error";
 import {
   createCodexEntryForWorkForUser,
   createCharacterRelationForWorkForUser,
@@ -69,6 +70,41 @@ describe("codex service", () => {
   it("returns PLAN_LIMIT_EXCEEDED when free plan already has 50 codex entries", async () => {
     vi.mocked(usersRepository.getUserPlanById).mockResolvedValue("free");
     vi.mocked(codexRepository.countCodexEntriesForWork).mockResolvedValue(50);
+
+    const result = await createCodexEntryForWorkForUser(
+      {
+        workId: baseEntry.workId,
+        category: "character",
+        name: "새 설정",
+      },
+      {
+        supabaseClient,
+        user,
+        usersRepository,
+        codexRepository,
+        changelogRepository,
+      },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: expect.objectContaining({
+        code: "PLAN_LIMIT_EXCEEDED",
+      }),
+    });
+  });
+
+  it("returns PLAN_LIMIT_EXCEEDED when DB trigger rejects concurrent free-plan insert", async () => {
+    vi.mocked(usersRepository.getUserPlanById).mockResolvedValue("free");
+    vi.mocked(codexRepository.countCodexEntriesForWork).mockResolvedValue(0);
+    vi.mocked(codexRepository.createCodexEntryForWork).mockRejectedValue(
+      new RepositoryError(
+        "CODEX_CREATE_FAILED",
+        "설정을 생성하지 못했습니다.",
+        "P0001",
+        { hint: "PLAN_LIMIT_EXCEEDED", details: "current=50 limit=50" },
+      ),
+    );
 
     const result = await createCodexEntryForWorkForUser(
       {
@@ -272,6 +308,35 @@ describe("codex service", () => {
       supabaseClient,
       expect.objectContaining({ fieldName: "attributes", changeType: "updated" }),
     );
+  });
+
+  it("does not record attributes changelog when only JSON key order differs", async () => {
+    const current = {
+      ...baseEntry,
+      attributes: { appearance: "빨간 머리", personality: "차분함" },
+    };
+    vi.mocked(codexRepository.getCodexEntryByIdForWork).mockResolvedValue(current);
+    vi.mocked(codexRepository.updateCodexEntryForWork).mockResolvedValue({
+      ...current,
+      attributes: { personality: "차분함", appearance: "빨간 머리" },
+    });
+
+    const result = await updateCodexEntryForWorkForUser(
+      {
+        workId: baseEntry.workId,
+        entryId: baseEntry.id,
+        attributes: { personality: "차분함", appearance: "빨간 머리" },
+      },
+      {
+        supabaseClient,
+        user,
+        codexRepository,
+        changelogRepository,
+      },
+    );
+
+    expect(result.success).toBe(true);
+    expect(changelogRepository.createChangelogEntry).not.toHaveBeenCalled();
   });
 
   it("uses snake_case changelog field names for updated columns", async () => {

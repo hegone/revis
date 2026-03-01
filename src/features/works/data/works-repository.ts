@@ -1,9 +1,9 @@
 import { z } from "zod";
-import type { PostgrestError } from "@supabase/supabase-js";
 import type { CreateWorkInput, UpdateWorkInput, UserPlan, Work } from "@/core/types/work";
 import {
   workRecordSchema,
 } from "@/core/types/work";
+import { createRepositoryError } from "@/core/db/create-repository-error";
 import { usersRepository } from "@/core/db/users-repository";
 import { RepositoryError } from "@/features/works/data/repository-error";
 
@@ -23,17 +23,6 @@ function mapWorkRecord(record: z.infer<typeof workRecordSchema>): Work {
     createdAt: record.created_at,
     updatedAt: record.updated_at,
   };
-}
-
-function createRepositoryError(
-  code: string,
-  message: string,
-  postgrestError: PostgrestError | null,
-): RepositoryError {
-  return new RepositoryError(code, message, postgrestError?.code, {
-    hint: postgrestError?.hint ?? undefined,
-    details: postgrestError?.details ?? undefined,
-  });
 }
 
 /**
@@ -76,18 +65,7 @@ export interface WorksRepository {
  */
 export const worksRepository: WorksRepository = {
   async getUserPlanById(supabaseClient, userId) {
-    try {
-      return await usersRepository.getUserPlanById(supabaseClient, userId);
-    } catch (error) {
-      if (error instanceof RepositoryError) {
-        throw error;
-      }
-
-      throw new RepositoryError(
-        "WORKS_USER_PLAN_QUERY_FAILED",
-        "사용자 요금제 정보를 조회하지 못했습니다.",
-      );
-    }
+    return usersRepository.getUserPlanById(supabaseClient, userId);
   },
 
   async countNonArchivedWorksForUser(supabaseClient, userId) {
