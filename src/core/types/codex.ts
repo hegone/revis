@@ -233,17 +233,27 @@ const baseCodexEntryInputSchema = z.object({
  */
 export const createCodexEntryInputSchema = baseCodexEntryInputSchema.superRefine(
   (value, ctx) => {
-    if (value.attributes === undefined) {
-      return;
+    if (value.attributes !== undefined) {
+      const parsed = safeParseCodexAttributes(value.category, value.attributes);
+      if (!parsed.success) {
+        const firstIssue = parsed.error.issues[0];
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["attributes"],
+          message: firstIssue?.message ?? "attributes 형식이 올바르지 않습니다.",
+        });
+      }
     }
 
-    const parsed = safeParseCodexAttributes(value.category, value.attributes);
-    if (!parsed.success) {
-      const firstIssue = parsed.error.issues[0];
+    if (
+      value.firstEpisode !== undefined &&
+      value.lastEpisode !== undefined &&
+      value.firstEpisode > value.lastEpisode
+    ) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ["attributes"],
-        message: firstIssue?.message ?? "attributes 형식이 올바르지 않습니다.",
+        path: ["lastEpisode"],
+        message: "첫 등장 회차는 마지막 등장 회차보다 클 수 없습니다.",
       });
     }
   },
@@ -277,7 +287,20 @@ export const updateCodexEntryInputSchema = z
       message: "수정할 항목을 하나 이상 전달해주세요.",
       path: ["entryId"],
     },
-  );
+  )
+  .superRefine((value, ctx) => {
+    if (
+      value.firstEpisode !== undefined &&
+      value.lastEpisode !== undefined &&
+      value.firstEpisode > value.lastEpisode
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["lastEpisode"],
+        message: "첫 등장 회차는 마지막 등장 회차보다 클 수 없습니다.",
+      });
+    }
+  });
 
 /**
  * Parses list-codex-entries action input payloads.
@@ -332,7 +355,21 @@ const characterRelationBaseSchema = z.object({
 /**
  * Parses create-character-relation action input payloads.
  */
-export const createCharacterRelationInputSchema = characterRelationBaseSchema;
+export const createCharacterRelationInputSchema = characterRelationBaseSchema.superRefine(
+  (value, ctx) => {
+    if (
+      value.startEpisode !== undefined &&
+      value.endEpisode !== undefined &&
+      value.startEpisode > value.endEpisode
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["endEpisode"],
+        message: "관계 시작 회차는 종료 회차보다 클 수 없습니다.",
+      });
+    }
+  },
+);
 
 /**
  * Parses update-character-relation action input payloads.
@@ -356,7 +393,20 @@ export const updateCharacterRelationInputSchema = z
       message: "수정할 항목을 하나 이상 전달해주세요.",
       path: ["relationId"],
     },
-  );
+  )
+  .superRefine((value, ctx) => {
+    if (
+      value.startEpisode !== undefined &&
+      value.endEpisode !== undefined &&
+      value.startEpisode > value.endEpisode
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["endEpisode"],
+        message: "관계 시작 회차는 종료 회차보다 클 수 없습니다.",
+      });
+    }
+  });
 
 /**
  * Parses delete-character-relation action input payloads.

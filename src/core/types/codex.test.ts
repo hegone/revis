@@ -57,6 +57,18 @@ describe("codex schemas", () => {
     expect(parsed.success).toBe(false);
   });
 
+  it("rejects inverted first/last episodes for createCodexEntryInputSchema", () => {
+    const parsed = createCodexEntryInputSchema.safeParse({
+      workId: WORK_ID,
+      category: "character",
+      name: "주인공",
+      firstEpisode: 20,
+      lastEpisode: 3,
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("requires at least one field for updateCodexEntryInputSchema", () => {
     const parsed = updateCodexEntryInputSchema.safeParse({
       workId: WORK_ID,
@@ -75,6 +87,17 @@ describe("codex schemas", () => {
     });
 
     expect(parsed.success).toBe(true);
+  });
+
+  it("rejects inverted first/last episodes for updateCodexEntryInputSchema", () => {
+    const parsed = updateCodexEntryInputSchema.safeParse({
+      workId: WORK_ID,
+      entryId: ENTRY_ID,
+      firstEpisode: 10,
+      lastEpisode: 2,
+    });
+
+    expect(parsed.success).toBe(false);
   });
 
   it("requires query for searchCodexEntriesInputSchema", () => {
@@ -109,10 +132,34 @@ describe("codex schemas", () => {
     expect(parsed.success).toBe(false);
   });
 
+  it("rejects inverted start/end episodes for createCharacterRelationInputSchema", () => {
+    const parsed = createCharacterRelationInputSchema.safeParse({
+      workId: WORK_ID,
+      characterAId: ENTRY_ID,
+      characterBId: "8eaaf090-f0e8-4538-9f0f-7bb95d6f5588",
+      relationType: "동료",
+      startEpisode: 15,
+      endEpisode: 4,
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
   it("requires at least one field for updateCharacterRelationInputSchema", () => {
     const parsed = updateCharacterRelationInputSchema.safeParse({
       workId: WORK_ID,
       relationId: RELATION_ID,
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("rejects inverted start/end episodes for updateCharacterRelationInputSchema", () => {
+    const parsed = updateCharacterRelationInputSchema.safeParse({
+      workId: WORK_ID,
+      relationId: RELATION_ID,
+      startEpisode: 9,
+      endEpisode: 5,
     });
 
     expect(parsed.success).toBe(false);
