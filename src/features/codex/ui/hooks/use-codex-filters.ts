@@ -33,7 +33,7 @@ const WORLD_FILTER_VALUES = [
 ] as const;
 const WORLD_SORT_VALUES = ["updated", "episode", "name"] as const;
 const TAB_VALUES = ["all", "characters", "world"] as const;
-const VIEW_VALUES = ["grid", "list"] as const;
+const VIEW_VALUES = ["grid", "list", "table"] as const;
 
 export type CodexTabValue = (typeof TAB_VALUES)[number];
 export type CodexViewMode = (typeof VIEW_VALUES)[number];

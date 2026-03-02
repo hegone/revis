@@ -5,6 +5,37 @@ import type { CodexEntry, CharacterRelation } from "@/core/types/codex";
 import { ToastProvider } from "@/core/ui/toast";
 import { CodexPageContent } from "@/features/codex/ui/components/codex-page-content";
 
+const mockPush = vi.fn();
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: mockPush,
+    replace: vi.fn(),
+    prefetch: vi.fn(),
+    back: vi.fn(),
+    forward: vi.fn(),
+    refresh: vi.fn(),
+  }),
+  usePathname: () => "/codex/work-1",
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+vi.mock("next/link", () => ({
+  default: ({
+    children,
+    href,
+    ...rest
+  }: {
+    children: React.ReactNode;
+    href: string;
+    [key: string]: unknown;
+  }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+
 vi.mock("@/features/codex/actions", () => ({
   createCodexEntryAction: vi.fn(),
   updateCodexEntryAction: vi.fn(),
@@ -13,14 +44,14 @@ vi.mock("@/features/codex/actions", () => ({
     success: true,
     data: { entries: [] },
   }),
-  getCodexChangelogAction: vi.fn().mockResolvedValue({
-    success: true,
-    data: { changelog: [] },
-  }),
   listCharacterRelationsAction: vi.fn().mockResolvedValue({
     success: true,
     data: { relations: [] },
   }),
+}));
+
+vi.mock("@/features/codex/ui/components/codex-table-view", () => ({
+  CodexTableView: () => <div data-testid="codex-table-view">Table View</div>,
 }));
 
 const MOCK_ENTRIES: CodexEntry[] = [
@@ -103,6 +134,10 @@ function renderPage(
 }
 
 describe("CodexPageContent", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   // --- Basic rendering ---
 
   it("renders header with entry count", () => {
@@ -196,11 +231,8 @@ describe("CodexPageContent", () => {
   it("shows all entries when 전체 status is selected", async () => {
     renderPage();
     // Status filter "전체" is a plain button (not role="tab")
-    // Tab bar also has "전체" but with role="tab", and world category filter has another
-    // Find status filter buttons specifically — they are plain buttons, not tabs
     const allPlainButtons = screen.getAllByRole("button", { name: "전체" });
     const draftButton = screen.getByRole("button", { name: "초안" });
-    // The status filter "전체" is the first plain (non-tab) button named "전체"
     const statusAllButton = allPlainButtons[0];
 
     await userEvent.click(draftButton);
@@ -216,7 +248,6 @@ describe("CodexPageContent", () => {
     renderPage();
     const epFromInput = screen.getByPlaceholderText("시작");
     await userEvent.type(epFromInput, "10");
-    // The parent container should have coral styling
     const rangeContainer = epFromInput.closest("div.flex.items-center");
     expect(rangeContainer).toHaveClass("border-coral");
   });
@@ -235,11 +266,24 @@ describe("CodexPageContent", () => {
     expect(screen.queryByText("이서연")).not.toBeInTheDocument(); // no match
   });
 
-  // --- Create modal ---
+  // --- Navigation ---
 
-  it("opens create modal when new-entry button is clicked", async () => {
+  it("navigates to /codex/[workId]/new when create button is clicked", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: /새 설정/ }));
-    expect(screen.getByText("새 설정 등록")).toBeInTheDocument();
+    expect(mockPush).toHaveBeenCalledWith("/codex/work-1/new");
+  });
+
+  it("renders character cards as links to entry pages", () => {
+    renderPage();
+    const characterLink = screen.getByText("강하늘").closest("a");
+    expect(characterLink).toHaveAttribute("href", "/codex/work-1/char-1");
+  });
+
+  // --- Table view ---
+
+  it("renders table view when view mode is table", () => {
+    renderPage({}, { view: "table" });
+    expect(screen.getByTestId("codex-table-view")).toBeInTheDocument();
   });
 });

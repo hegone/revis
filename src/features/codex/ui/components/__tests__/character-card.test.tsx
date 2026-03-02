@@ -1,7 +1,22 @@
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import type { CodexEntry } from "@/core/types/codex";
 import { CharacterCard } from "@/features/codex/ui/components/character-card";
+
+vi.mock("next/link", () => ({
+  default: ({
+    children,
+    href,
+    ...rest
+  }: {
+    children: React.ReactNode;
+    href: string;
+    [key: string]: unknown;
+  }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
 
 const MOCK_CHARACTER: CodexEntry = {
   id: "char-1",
@@ -26,12 +41,12 @@ const MOCK_CHARACTER: CodexEntry = {
 describe("CharacterCard", () => {
   const defaultProps = {
     entry: MOCK_CHARACTER,
+    workId: "work-1",
     isProtagonist: false,
     relations: [],
     recentChanges: [],
     characterNames: new Map<string, string>(),
     epRange: { from: null, to: null },
-    onClick: vi.fn(),
   };
 
   it("renders character name and grade", () => {
@@ -55,11 +70,10 @@ describe("CharacterCard", () => {
     expect(screen.getByText(/내가 지킨다/)).toBeInTheDocument();
   });
 
-  it("calls onClick when clicked", async () => {
-    const onClick = vi.fn();
-    render(<CharacterCard {...defaultProps} onClick={onClick} />);
-    await userEvent.click(screen.getByText("강하늘"));
-    expect(onClick).toHaveBeenCalled();
+  it("renders as a link to the entry page", () => {
+    render(<CharacterCard {...defaultProps} />);
+    const link = screen.getByText("강하늘").closest("a");
+    expect(link).toHaveAttribute("href", "/codex/work-1/char-1");
   });
 
   it("shows draft status badge for draft entries", () => {
@@ -76,7 +90,7 @@ describe("CharacterCard", () => {
         epRange={{ from: 1, to: 10 }}
       />,
     );
-    const button = container.querySelector("button");
-    expect(button).toHaveClass("opacity-40");
+    const link = container.querySelector("a");
+    expect(link).toHaveClass("opacity-40");
   });
 });

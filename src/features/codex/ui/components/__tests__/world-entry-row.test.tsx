@@ -1,7 +1,22 @@
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import type { CodexEntry } from "@/core/types/codex";
 import { WorldEntryRow } from "@/features/codex/ui/components/world-entry-row";
+
+vi.mock("next/link", () => ({
+  default: ({
+    children,
+    href,
+    ...rest
+  }: {
+    children: React.ReactNode;
+    href: string;
+    [key: string]: unknown;
+  }) => (
+    <a href={href} {...rest}>
+      {children}
+    </a>
+  ),
+}));
 
 const MOCK_PLACE: CodexEntry = {
   id: "place-1",
@@ -21,8 +36,8 @@ const MOCK_PLACE: CodexEntry = {
 describe("WorldEntryRow", () => {
   const defaultProps = {
     entry: MOCK_PLACE,
+    workId: "work-1",
     dimmed: false,
-    onClick: vi.fn(),
   };
 
   it("renders entry name and category label", () => {
@@ -41,17 +56,16 @@ describe("WorldEntryRow", () => {
     expect(screen.getByText("A")).toBeInTheDocument();
   });
 
-  it("calls onClick when clicked", async () => {
-    const onClick = vi.fn();
-    render(<WorldEntryRow {...defaultProps} onClick={onClick} />);
-    await userEvent.click(screen.getByText("검의 학교"));
-    expect(onClick).toHaveBeenCalled();
+  it("renders as a link to the entry page", () => {
+    render(<WorldEntryRow {...defaultProps} />);
+    const link = screen.getByText("검의 학교").closest("a");
+    expect(link).toHaveAttribute("href", "/codex/work-1/place-1");
   });
 
   it("applies dimmed styling when dimmed", () => {
     const { container } = render(<WorldEntryRow {...defaultProps} dimmed />);
-    const button = container.querySelector("button");
-    expect(button).toHaveClass("opacity-40");
+    const link = container.querySelector("a");
+    expect(link).toHaveClass("opacity-40");
   });
 
   it("shows draft badge for draft entries", () => {

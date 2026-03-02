@@ -15,6 +15,7 @@ export type WorldSortKey = "updated" | "episode" | "name";
 
 interface WorldEntryListProps {
   entries: CodexEntry[];
+  workId: string;
   recentChanges: CodexChangelog[];
   worldFilter: WorldFilterValue;
   onWorldFilterChange: (value: WorldFilterValue) => void;
@@ -22,7 +23,6 @@ interface WorldEntryListProps {
   onWorldSortChange: (value: WorldSortKey) => void;
   epRange: { from: number | null; to: number | null };
   showSectionTitle?: boolean;
-  onSelect: (entry: CodexEntry) => void;
 }
 
 const WORLD_CATEGORY_TABS: { value: WorldFilterValue; label: string }[] = [
@@ -56,6 +56,7 @@ function sortEntries(entries: CodexEntry[], sortKey: WorldSortKey): CodexEntry[]
 
 export function WorldEntryList({
   entries,
+  workId,
   recentChanges,
   worldFilter,
   onWorldFilterChange,
@@ -63,7 +64,6 @@ export function WorldEntryList({
   onWorldSortChange,
   epRange,
   showSectionTitle = true,
-  onSelect,
 }: WorldEntryListProps) {
   const aiChangeEntryIds = useMemo(() => {
     const ids = new Set<string>();
@@ -145,9 +145,9 @@ export function WorldEntryList({
             >
               <WorldEntryRow
                 entry={entry}
+                workId={workId}
                 dimmed={hasActiveRange && !isInEpRange(entry, epRange)}
                 hasAiChanges={aiChangeEntryIds.has(entry.id)}
-                onClick={() => onSelect(entry)}
               />
             </div>
           ))}

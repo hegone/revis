@@ -10,13 +10,13 @@ import type { CodexViewMode } from "@/features/codex/ui/hooks/use-codex-filters"
 
 interface CharacterCardGridProps {
   characters: CodexEntry[];
+  workId: string;
   relations: CharacterRelation[];
   recentChanges: CodexChangelog[];
   hasSearchQuery?: boolean;
   epRange: { from: number | null; to: number | null };
   viewMode?: CodexViewMode;
   showSectionTitle?: boolean;
-  onSelect: (entry: CodexEntry) => void;
 }
 
 function findProtagonistId(characters: CodexEntry[]): string | null {
@@ -40,13 +40,13 @@ function findProtagonistId(characters: CodexEntry[]): string | null {
 
 export function CharacterCardGrid({
   characters,
+  workId,
   relations,
   recentChanges,
   hasSearchQuery,
   epRange,
   viewMode = "grid",
   showSectionTitle = true,
-  onSelect,
 }: CharacterCardGridProps) {
   const protagonistId = useMemo(() => findProtagonistId(characters), [characters]);
 
@@ -122,8 +122,8 @@ export function CharacterCardGrid({
             >
               <CharacterListRow
                 entry={character}
+                workId={workId}
                 epRange={epRange}
-                onClick={() => onSelect(character)}
               />
             </div>
           ))}
@@ -138,12 +138,12 @@ export function CharacterCardGrid({
             >
               <CharacterCard
                 entry={character}
+                workId={workId}
                 isProtagonist={character.id === protagonistId}
                 relations={getRelationsForCharacter(character.id)}
                 recentChanges={getChangesForEntry(character.id)}
                 characterNames={characterNames}
                 epRange={epRange}
-                onClick={() => onSelect(character)}
               />
             </div>
           ))}

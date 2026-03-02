@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Search, Plus, Download, X, LayoutGrid, List } from "lucide-react";
+import { Search, Plus, Download, X, LayoutGrid, List, Table2 } from "lucide-react";
 import type { CodexEntry, CodexStatus } from "@/core/types/codex";
 import type { CodexTabValue, CodexViewMode } from "@/features/codex/ui/hooks/use-codex-filters";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
@@ -158,6 +158,17 @@ export function CodexHeader({
                 )}
               >
                 <List size={14} />
+              </button>
+              <button
+                type="button"
+                onClick={() => onViewModeChange("table")}
+                aria-label="테이블 보기"
+                className={cn(
+                  "rounded-md p-1.5 transition-colors",
+                  viewMode === "table" ? "bg-coral-light text-coral" : "text-ink-muted hover:text-ink",
+                )}
+              >
+                <Table2 size={14} />
               </button>
             </div>
           )}

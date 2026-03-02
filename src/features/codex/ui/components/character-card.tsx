@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { CodexEntry, CharacterRelation, CodexChangelog } from "@/core/types/codex";
 import { GradeBadge } from "@/features/codex/ui/components/grade-badge";
 import { CodexStatusBadge } from "@/features/codex/ui/components/codex-status-badge";
@@ -8,12 +9,12 @@ import { cn } from "@/core/utils/cn";
 
 interface CharacterCardProps {
   entry: CodexEntry;
+  workId: string;
   isProtagonist: boolean;
   relations: CharacterRelation[];
   recentChanges: CodexChangelog[];
   characterNames: Map<string, string>;
   epRange: { from: number | null; to: number | null };
-  onClick: () => void;
 }
 
 const GRADE_TOP_BAR_COLORS: Record<string, string> = {
@@ -35,12 +36,12 @@ function getTopBarColor(grade: string | undefined): string {
 
 export function CharacterCard({
   entry,
+  workId,
   isProtagonist,
   relations,
   recentChanges,
   characterNames,
   epRange,
-  onClick,
 }: CharacterCardProps) {
   const attrs = entry.attributes;
   const grade = typeof attrs.grade === "string" ? attrs.grade : undefined;
@@ -54,11 +55,10 @@ export function CharacterCard({
   const dimmed = hasActiveRange && !inRange;
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
+    <Link
+      href={`/codex/${workId}/${entry.id}`}
       className={cn(
-        "group relative cursor-pointer overflow-hidden rounded-xl border bg-surface text-left transition-all",
+        "group relative block cursor-pointer overflow-hidden rounded-xl border bg-surface text-left transition-all",
         entry.status === "draft"
           ? "border-dashed border-warning/50"
           : "border-border",
@@ -178,6 +178,6 @@ export function CharacterCard({
           </div>
         )}
       </div>
-    </button>
+    </Link>
   );
 }

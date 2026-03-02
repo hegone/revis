@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { CodexEntry } from "@/core/types/codex";
 import { Sparkles } from "lucide-react";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
@@ -9,19 +10,18 @@ import { cn } from "@/core/utils/cn";
 
 interface WorldEntryRowProps {
   entry: CodexEntry;
+  workId: string;
   dimmed: boolean;
   hasAiChanges?: boolean;
-  onClick: () => void;
 }
 
-export function WorldEntryRow({ entry, dimmed, hasAiChanges, onClick }: WorldEntryRowProps) {
+export function WorldEntryRow({ entry, workId, dimmed, hasAiChanges }: WorldEntryRowProps) {
   const rawGrade = entry.attributes.grade;
   const grade = typeof rawGrade === "string" ? rawGrade : undefined;
 
   return (
-    <button
-      type="button"
-      onClick={onClick}
+    <Link
+      href={`/codex/${workId}/${entry.id}`}
       className={cn(
         "group flex w-full items-center gap-3 border-b border-border px-4 py-3 text-left transition-all last:border-b-0",
         entry.status === "draft" && "border-dashed border-warning/50",
@@ -64,6 +64,6 @@ export function WorldEntryRow({ entry, dimmed, hasAiChanges, onClick }: WorldEnt
           </div>
         )}
       </div>
-    </button>
+    </Link>
   );
 }
