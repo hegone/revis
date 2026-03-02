@@ -43,3 +43,31 @@ export const CATEGORY_FIELDS: Record<CodexCategory, CategoryField[]> = {
   event: [],
   custom: [],
 };
+
+export interface CodexTemplate {
+  id: string;
+  label: string;
+  description: string;
+  defaults: {
+    grade?: string;
+    status?: "confirmed" | "draft";
+    attributes?: Record<string, unknown>;
+  };
+}
+
+export const CATEGORY_TEMPLATES: Partial<Record<CodexCategory, CodexTemplate[]>> = {
+  character: [
+    {
+      id: "protagonist",
+      label: "주인공 템플릿",
+      description: "등급 A, 확정 상태로 시작",
+      defaults: { grade: "A", status: "confirmed", attributes: {} },
+    },
+    {
+      id: "supporting",
+      label: "조연 템플릿",
+      description: "등급 C로 시작",
+      defaults: { grade: "C", status: "draft", attributes: {} },
+    },
+  ],
+};
