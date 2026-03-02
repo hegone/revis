@@ -5,12 +5,13 @@ import { Globe } from "lucide-react";
 import type { CodexCategory, CodexEntry } from "@/core/types/codex";
 import { EmptyState } from "@/core/ui/empty-state";
 import { WorldEntryRow } from "@/features/codex/ui/components/world-entry-row";
+import { isInEpRange } from "@/features/codex/ui/codex-utils";
 import { cn } from "@/core/utils/cn";
 
 type WorldCategory = Exclude<CodexCategory, "character">;
 type WorldFilterValue = WorldCategory | "all";
 
-export type WorldSortKey = "mentions" | "updated" | "episode" | "name";
+export type WorldSortKey = "updated" | "episode" | "name";
 
 interface WorldEntryListProps {
   entries: CodexEntry[];
@@ -47,23 +48,8 @@ function sortEntries(entries: CodexEntry[], sortKey: WorldSortKey): CodexEntry[]
         return (a.firstEpisode ?? Infinity) - (b.firstEpisode ?? Infinity);
       case "name":
         return a.name.localeCompare(b.name, "ko");
-      case "mentions":
-      default:
-        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
     }
   });
-}
-
-function isInEpRange(
-  entry: CodexEntry,
-  epRange: { from: number | null; to: number | null },
-): boolean {
-  if (epRange.from === null && epRange.to === null) return true;
-  const entryFirst = entry.firstEpisode ?? 1;
-  const entryLast = entry.lastEpisode ?? Infinity;
-  const rangeFrom = epRange.from ?? 1;
-  const rangeTo = epRange.to ?? Infinity;
-  return entryFirst <= rangeTo && entryLast >= rangeFrom;
 }
 
 export function WorldEntryList({

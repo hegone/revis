@@ -13,7 +13,8 @@ interface WorldEntryRowProps {
 }
 
 export function WorldEntryRow({ entry, dimmed, onClick }: WorldEntryRowProps) {
-  const grade = (entry.attributes as Record<string, unknown>).grade as string | undefined;
+  const rawGrade = entry.attributes.grade;
+  const grade = typeof rawGrade === "string" ? rawGrade : undefined;
 
   return (
     <button

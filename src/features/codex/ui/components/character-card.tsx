@@ -3,16 +3,8 @@
 import type { CodexEntry, CharacterRelation, CodexChangelog } from "@/core/types/codex";
 import { GradeBadge } from "@/features/codex/ui/components/grade-badge";
 import { CodexStatusBadge } from "@/features/codex/ui/components/codex-status-badge";
+import { isInEpRange } from "@/features/codex/ui/codex-utils";
 import { cn } from "@/core/utils/cn";
-
-interface CharacterAttributes {
-  appearance?: string;
-  age?: string;
-  personality?: string;
-  affiliation?: string;
-  grade?: string;
-  skills?: string[];
-}
 
 interface CharacterCardProps {
   entry: CodexEntry;
@@ -40,18 +32,6 @@ function getTopBarColor(grade: string | undefined): string {
   return GRADE_TOP_BAR_COLORS[grade] ?? "bg-border";
 }
 
-function isInEpRange(
-  entry: CodexEntry,
-  epRange: { from: number | null; to: number | null },
-): boolean {
-  if (epRange.from === null && epRange.to === null) return true;
-  const entryFirst = entry.firstEpisode ?? 1;
-  const entryLast = entry.lastEpisode ?? Infinity;
-  const rangeFrom = epRange.from ?? 1;
-  const rangeTo = epRange.to ?? Infinity;
-  return entryFirst <= rangeTo && entryLast >= rangeFrom;
-}
-
 export function CharacterCard({
   entry,
   isProtagonist,
@@ -60,8 +40,11 @@ export function CharacterCard({
   epRange,
   onClick,
 }: CharacterCardProps) {
-  const attrs = entry.attributes as CharacterAttributes;
-  const grade = attrs.grade;
+  const attrs = entry.attributes;
+  const grade = typeof attrs.grade === "string" ? attrs.grade : undefined;
+  const appearance = typeof attrs.appearance === "string" ? attrs.appearance : undefined;
+  const affiliation = typeof attrs.affiliation === "string" ? attrs.affiliation : undefined;
+  const skills = Array.isArray(attrs.skills) ? (attrs.skills as string[]) : undefined;
   const inRange = isInEpRange(entry, epRange);
   const hasActiveRange = epRange.from !== null || epRange.to !== null;
   const dimmed = hasActiveRange && !inRange;
@@ -91,21 +74,21 @@ export function CharacterCard({
               {entry.name}
             </span>
             <GradeBadge grade={grade} />
-            {attrs.affiliation && (
-              <span className="truncate text-xs text-ink-muted">{attrs.affiliation}</span>
+            {affiliation && (
+              <span className="truncate text-xs text-ink-muted">{affiliation}</span>
             )}
             {entry.status === "draft" && <CodexStatusBadge status="draft" />}
           </div>
 
           {/* Appearance */}
-          {attrs.appearance && (
-            <p className="mb-1.5 line-clamp-1 text-xs text-ink-light">{attrs.appearance}</p>
+          {appearance && (
+            <p className="mb-1.5 line-clamp-1 text-xs text-ink-light">{appearance}</p>
           )}
 
           {/* Skills + Episode range + Mention count */}
           <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
-            {attrs.skills && attrs.skills.length > 0 && (
-              <span>{attrs.skills.join(" · ")}</span>
+            {skills && skills.length > 0 && (
+              <span>{skills.join(" · ")}</span>
             )}
             {(entry.firstEpisode || entry.lastEpisode) && (
               <span>

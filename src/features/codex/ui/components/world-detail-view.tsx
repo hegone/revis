@@ -4,21 +4,11 @@ import type { CodexEntry, CodexChangelog } from "@/core/types/codex";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
 import { GradeBadge } from "@/features/codex/ui/components/grade-badge";
 import { CodexStatusBadge } from "@/features/codex/ui/components/codex-status-badge";
+import { DetailSection } from "@/features/codex/ui/components/detail-section";
 
 interface WorldDetailViewProps {
   entry: CodexEntry;
   changelog: CodexChangelog[];
-}
-
-function DetailSection({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="mb-5">
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
-        {title}
-      </h3>
-      {children}
-    </div>
-  );
 }
 
 export function WorldDetailView({ entry, changelog }: WorldDetailViewProps) {

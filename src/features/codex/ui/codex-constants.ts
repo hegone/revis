@@ -1,0 +1,40 @@
+import type { CodexCategory } from "@/core/types/codex";
+
+export const GRADE_OPTIONS = ["F", "E", "D", "C", "B", "A", "S", "SS", "SSS", "?"] as const;
+
+export const CATEGORY_FIELDS: Record<
+  CodexCategory,
+  { key: string; label: string; multiline?: boolean }[]
+> = {
+  character: [
+    { key: "appearance", label: "외모" },
+    { key: "age", label: "나이" },
+    { key: "personality", label: "성격" },
+    { key: "affiliation", label: "소속" },
+    { key: "skills", label: "스킬 (쉼표 구분)", multiline: true },
+  ],
+  place: [
+    { key: "location", label: "위치" },
+    { key: "feature", label: "특징" },
+    { key: "atmosphere", label: "분위기" },
+  ],
+  item: [
+    { key: "ability", label: "능력" },
+    { key: "origin", label: "유래" },
+    { key: "sideEffect", label: "부작용" },
+  ],
+  skill: [
+    { key: "user", label: "사용자" },
+    { key: "effect", label: "효과" },
+    { key: "condition", label: "발동 조건" },
+    { key: "cooldown", label: "쿨타임" },
+  ],
+  organization: [
+    { key: "leader", label: "수장" },
+    { key: "scale", label: "규모" },
+    { key: "feature", label: "특징" },
+    { key: "base", label: "근거지" },
+  ],
+  event: [],
+  custom: [],
+};

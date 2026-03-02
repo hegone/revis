@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import type { CodexEntry, CodexCategory } from "@/core/types/codex";
+import type { CodexEntry } from "@/core/types/codex";
 import { Modal } from "@/core/ui/modal";
 import { Button } from "@/core/ui/button";
 import { useToast } from "@/core/ui/toast";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
 import { updateCodexEntryAction } from "@/features/codex/actions";
+import { CATEGORY_FIELDS, GRADE_OPTIONS } from "@/features/codex/ui/codex-constants";
 import { cn } from "@/core/utils/cn";
 
 interface CodexEditModalProps {
@@ -16,42 +17,6 @@ interface CodexEditModalProps {
   entry: CodexEntry;
   workId: string;
 }
-
-const GRADE_OPTIONS = ["F", "E", "D", "C", "B", "A", "S", "SS", "SSS", "?"];
-
-const CATEGORY_FIELDS: Record<CodexCategory, { key: string; label: string; multiline?: boolean }[]> = {
-  character: [
-    { key: "appearance", label: "외모" },
-    { key: "age", label: "나이" },
-    { key: "personality", label: "성격" },
-    { key: "affiliation", label: "소속" },
-    { key: "skills", label: "스킬 (쉼표 구분)", multiline: true },
-  ],
-  place: [
-    { key: "location", label: "위치" },
-    { key: "feature", label: "특징" },
-    { key: "atmosphere", label: "분위기" },
-  ],
-  item: [
-    { key: "ability", label: "능력" },
-    { key: "origin", label: "유래" },
-    { key: "sideEffect", label: "부작용" },
-  ],
-  skill: [
-    { key: "user", label: "사용자" },
-    { key: "effect", label: "효과" },
-    { key: "condition", label: "발동 조건" },
-    { key: "cooldown", label: "쿨타임" },
-  ],
-  organization: [
-    { key: "leader", label: "수장" },
-    { key: "scale", label: "규모" },
-    { key: "feature", label: "특징" },
-    { key: "base", label: "근거지" },
-  ],
-  event: [],
-  custom: [],
-};
 
 function getFieldValue(attrs: Record<string, unknown>, key: string): string {
   const val = attrs[key];

@@ -3,6 +3,7 @@
 import type { CodexEntry, CharacterRelation, CodexChangelog } from "@/core/types/codex";
 import { GradeBadge } from "@/features/codex/ui/components/grade-badge";
 import { CodexStatusBadge } from "@/features/codex/ui/components/codex-status-badge";
+import { DetailSection } from "@/features/codex/ui/components/detail-section";
 
 interface CharacterAttributes {
   appearance?: string;
@@ -20,17 +21,6 @@ interface CharacterDetailViewProps {
   changelog: CodexChangelog[];
   characterNames: Map<string, string>;
   onRelationClick: (characterId: string) => void;
-}
-
-function DetailSection({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="mb-5">
-      <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
-        {title}
-      </h3>
-      {children}
-    </div>
-  );
 }
 
 export function CharacterDetailView({
