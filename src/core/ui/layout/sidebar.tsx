@@ -24,11 +24,14 @@ interface NavItem {
   readonly disabled?: boolean;
 }
 
-const WORK_ID_PATTERN = /^\/works\/([^/]+)/;
+const WORK_ID_PATTERNS = [/^\/works\/([^/]+)/, /^\/codex\/([^/]+)/];
 
 function extractWorkId(pathname: string): string | null {
-  const match = WORK_ID_PATTERN.exec(pathname);
-  return match?.[1] ?? null;
+  for (const pattern of WORK_ID_PATTERNS) {
+    const match = pattern.exec(pathname);
+    if (match?.[1]) return match[1];
+  }
+  return null;
 }
 
 function buildNavItems(workId: string | null): readonly NavItem[] {
@@ -37,7 +40,7 @@ function buildNavItems(workId: string | null): readonly NavItem[] {
     { href: "/works", label: "내 작품", icon: BookOpen },
     { href: "/editor", label: "에디터", icon: PenTool, disabled: true },
     {
-      href: workId ? `/works/${workId}/codex` : "/codex",
+      href: workId ? `/codex/${workId}` : "/codex",
       label: "코덱스",
       icon: Layers,
       disabled: !workId,
