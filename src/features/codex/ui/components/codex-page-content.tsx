@@ -1,7 +1,9 @@
 "use client";
 
 import { useState, useCallback, useMemo } from "react";
+import { Search } from "lucide-react";
 import type { CodexEntry, CharacterRelation, CodexChangelog } from "@/core/types/codex";
+import { EmptyState } from "@/core/ui/empty-state";
 import { CodexHeader } from "@/features/codex/ui/components/codex-header";
 import { CharacterCardGrid } from "@/features/codex/ui/components/character-card-grid";
 import { WorldEntryList } from "@/features/codex/ui/components/world-entry-list";
@@ -164,6 +166,17 @@ export function CodexPageContent({
         onCreateClick={() => setShowCreateModal(true)}
         entryCount={entries.length}
       />
+
+      {/* Empty search results */}
+      {filters.search.trim() &&
+        filters.filteredCharacters.length === 0 &&
+        filters.filteredWorldEntries.length === 0 && (
+          <EmptyState
+            icon={<Search size={24} />}
+            title="검색 결과가 없습니다"
+            description={`"${filters.search.trim()}"에 해당하는 설정을 찾지 못했습니다.`}
+          />
+        )}
 
       <CharacterCardGrid
         characters={filters.filteredCharacters}

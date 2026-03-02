@@ -157,6 +157,9 @@ export function CharacterDetailView({
                   {change.fieldName && (
                     <span className="text-ink-light">{change.fieldName}</span>
                   )}
+                  {!change.confirmedByAuthor && (
+                    <span className="rounded bg-info/10 px-1.5 py-0.5 text-info">AI</span>
+                  )}
                   <span className="ml-auto text-ink-muted">
                     {new Date(change.createdAt).toLocaleDateString("ko-KR")}
                   </span>
