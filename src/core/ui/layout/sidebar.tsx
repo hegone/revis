@@ -24,20 +24,36 @@ interface NavItem {
   readonly disabled?: boolean;
 }
 
-const NAV_ITEMS: readonly NavItem[] = [
-  { href: "/dashboard", label: "대시보드", icon: Home },
-  { href: "/works", label: "내 작품", icon: BookOpen },
-  { href: "/editor", label: "에디터", icon: PenTool, disabled: true },
-  { href: "/codex", label: "코덱스", icon: Layers, disabled: true },
-  { href: "/contradictions", label: "모순 리포트", icon: AlertTriangle, disabled: true },
-  { href: "/foreshadowing", label: "복선 트래커", icon: Bookmark, disabled: true },
-  { href: "/relations", label: "관계도", icon: Network, disabled: true },
-  { href: "/calendar", label: "연재 캘린더", icon: Calendar, disabled: true },
-  { href: "/stats", label: "집필 통계", icon: BarChart3, disabled: true },
-];
+const WORK_ID_PATTERN = /^\/works\/([^/]+)/;
+
+function extractWorkId(pathname: string): string | null {
+  const match = WORK_ID_PATTERN.exec(pathname);
+  return match?.[1] ?? null;
+}
+
+function buildNavItems(workId: string | null): readonly NavItem[] {
+  return [
+    { href: "/dashboard", label: "대시보드", icon: Home },
+    { href: "/works", label: "내 작품", icon: BookOpen },
+    { href: "/editor", label: "에디터", icon: PenTool, disabled: true },
+    {
+      href: workId ? `/works/${workId}/codex` : "/codex",
+      label: "코덱스",
+      icon: Layers,
+      disabled: !workId,
+    },
+    { href: "/contradictions", label: "모순 리포트", icon: AlertTriangle, disabled: true },
+    { href: "/foreshadowing", label: "복선 트래커", icon: Bookmark, disabled: true },
+    { href: "/relations", label: "관계도", icon: Network, disabled: true },
+    { href: "/calendar", label: "연재 캘린더", icon: Calendar, disabled: true },
+    { href: "/stats", label: "집필 통계", icon: BarChart3, disabled: true },
+  ];
+}
 
 export function Sidebar() {
   const pathname = usePathname();
+  const workId = extractWorkId(pathname);
+  const navItems = buildNavItems(workId);
 
   return (
     <aside className="sticky top-0 hidden h-screen w-[230px] min-w-[230px] flex-col border-r border-border-light bg-surface p-5 md:flex">
@@ -51,7 +67,7 @@ export function Sidebar() {
 
       {/* Navigation */}
       <nav className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto">
-        {NAV_ITEMS.map((navItem) => {
+        {navItems.map((navItem) => {
           const active = !navItem.disabled && pathname.startsWith(navItem.href);
           const Icon = navItem.icon;
           const baseClassName = cn(
