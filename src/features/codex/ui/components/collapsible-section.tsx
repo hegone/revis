@@ -52,7 +52,8 @@ export function CollapsibleSection({
       <button
         type="button"
         onClick={toggle}
-        className="mb-2 flex w-full items-center gap-1.5 text-left"
+        aria-expanded={open}
+        className="mb-2 flex w-full items-center gap-1.5 text-left transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50 focus-visible:rounded-md"
       >
         <ChevronRight
           size={14}

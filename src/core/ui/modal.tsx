@@ -2,21 +2,23 @@
 
 import { useEffect, useCallback, useRef } from "react";
 import { cn } from "@/core/utils/cn";
+import { useSidebarOptional } from "@/core/ui/layout/sidebar-context";
 
 interface ModalProps {
   open: boolean;
   onClose: () => void;
   children: React.ReactNode;
-  maxWidth?: "sm" | "md" | "lg";
+  maxWidth?: "sm" | "md" | "lg" | "xl";
   className?: string;
   ariaLabel?: string;
 }
 
-const MAX_WIDTH_MAP = {
+const MAX_WIDTH_MAP: Record<NonNullable<ModalProps["maxWidth"]>, string> = {
   sm: "max-w-sm",
   md: "max-w-md",
   lg: "max-w-lg",
-} as const;
+  xl: "max-w-xl",
+};
 
 export function Modal({
   open,
@@ -100,13 +102,20 @@ export function Modal({
     };
   }, [open, handleKeyDown, getFocusableElements]);
 
+  // Offset modal centering to account for sidebar — safe outside SidebarProvider
+  const sidebar = useSidebarOptional();
+  const sidebarCollapsed = sidebar?.collapsed ?? false;
+
   if (!open) return null;
 
   return (
     <div
       data-testid="modal-backdrop"
       ref={overlayRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/15"
+      className={cn(
+        "fixed inset-0 z-50 flex items-center justify-center bg-ink/40 backdrop-blur-[2px] animate-fade-in transition-[padding] duration-300",
+        sidebarCollapsed ? "md:pl-[68px]" : "md:pl-[230px]",
+      )}
       onClick={(event) => {
         if (event.target === overlayRef.current) onClose();
       }}
@@ -116,7 +125,7 @@ export function Modal({
         aria-modal="true"
         aria-label={ariaLabel}
         className={cn(
-          "w-full rounded-lg bg-surface shadow-lg",
+          "w-full rounded-xl border border-border bg-surface shadow-2xl animate-dialog-in",
           MAX_WIDTH_MAP[maxWidth],
           className,
         )}

@@ -1,10 +1,22 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState, useEffect, useCallback } from "react";
 import { Globe } from "lucide-react";
+import {
+  DndContext,
+  closestCenter,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+} from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import type { CodexCategory, CodexEntry, CodexChangelog } from "@/core/types/codex";
 import { EmptyState } from "@/core/ui/empty-state";
 import { WorldEntryRow } from "@/features/codex/ui/components/world-entry-row";
+import { SortableItem } from "@/features/codex/ui/components/sortable-item";
+import { SortPills } from "@/features/codex/ui/components/sort-pills";
+import { useEntrySortOrder } from "@/features/codex/ui/hooks/use-entry-sort-order";
 import { isInEpRange } from "@/features/codex/ui/codex-utils";
 import { cn } from "@/core/utils/cn";
 
@@ -23,6 +35,7 @@ interface WorldEntryListProps {
   onWorldSortChange: (value: WorldSortKey) => void;
   epRange: { from: number | null; to: number | null };
   showSectionTitle?: boolean;
+  onCreateClick?: () => void;
 }
 
 const WORLD_CATEGORY_TABS: { value: WorldFilterValue; label: string }[] = [
@@ -32,7 +45,12 @@ const WORLD_CATEGORY_TABS: { value: WorldFilterValue; label: string }[] = [
   { value: "skill", label: "스킬" },
   { value: "organization", label: "조직" },
   { value: "event", label: "이벤트" },
-  { value: "custom", label: "커스텀" },
+  { value: "faction", label: "세력" },
+  { value: "race", label: "종족" },
+  { value: "rule", label: "법칙" },
+  { value: "timeline", label: "시간선" },
+  { value: "quest", label: "퀘스트" },
+  { value: "title", label: "칭호" },
 ];
 
 const SORT_OPTIONS: { value: WorldSortKey; label: string }[] = [
@@ -41,16 +59,33 @@ const SORT_OPTIONS: { value: WorldSortKey; label: string }[] = [
   { value: "name", label: "이름순" },
 ];
 
-function sortEntries(entries: CodexEntry[], sortKey: WorldSortKey): CodexEntry[] {
+/** Default sort direction per key (e.g. "updated" → newest first) */
+const DEFAULT_SORT_DIR: Record<WorldSortKey, "asc" | "desc"> = {
+  updated: "desc",
+  episode: "asc",
+  name: "asc",
+};
+
+function sortEntries(
+  entries: CodexEntry[],
+  sortKey: WorldSortKey,
+  direction: "asc" | "desc",
+): CodexEntry[] {
+  const dir = direction === "desc" ? -1 : 1;
   return [...entries].sort((a, b) => {
+    let cmp = 0;
     switch (sortKey) {
       case "updated":
-        return new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+        cmp = new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime();
+        break;
       case "episode":
-        return (a.firstEpisode ?? Infinity) - (b.firstEpisode ?? Infinity);
+        cmp = (a.firstEpisode ?? Infinity) - (b.firstEpisode ?? Infinity);
+        break;
       case "name":
-        return a.name.localeCompare(b.name, "ko");
+        cmp = a.name.localeCompare(b.name, "ko");
+        break;
     }
+    return cmp * dir;
   });
 }
 
@@ -64,7 +99,30 @@ export function WorldEntryList({
   onWorldSortChange,
   epRange,
   showSectionTitle = true,
+  onCreateClick,
 }: WorldEntryListProps) {
+  // Direction state — reset to default when sort key changes
+  const [sortDir, setSortDir] = useState<"asc" | "desc">(DEFAULT_SORT_DIR[worldSort]);
+  const [prevWorldSort, setPrevWorldSort] = useState(worldSort);
+  if (prevWorldSort !== worldSort) {
+    setPrevWorldSort(worldSort);
+    setSortDir(DEFAULT_SORT_DIR[worldSort]);
+  }
+
+  const handleDirectionToggle = useCallback(() => {
+    setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
+  }, []);
+
+  // Compute algorithmic sort first so DnD baseline matches visual order
+  const algorithmicSorted = useMemo(
+    () => sortEntries(entries, worldSort, sortDir),
+    [entries, worldSort, sortDir],
+  );
+
+  // Per-section DnD order — pass sorted entries so first drag preserves visual order
+  const { orderedEntries: dndOrdered, handleReorder, hasCustomOrder, clearCustomOrder } =
+    useEntrySortOrder(workId, algorithmicSorted, "world");
+
   const aiChangeEntryIds = useMemo(() => {
     const ids = new Set<string>();
     for (const change of recentChanges) {
@@ -74,13 +132,12 @@ export function WorldEntryList({
     }
     return ids;
   }, [recentChanges]);
+
   const filtered = useMemo(() => {
-    const byCategory =
-      worldFilter === "all"
-        ? entries
-        : entries.filter((e) => e.category === worldFilter);
-    return sortEntries(byCategory, worldSort);
-  }, [entries, worldFilter, worldSort]);
+    const source = hasCustomOrder ? dndOrdered : algorithmicSorted;
+    if (worldFilter === "all") return source;
+    return source.filter((e) => e.category === worldFilter);
+  }, [algorithmicSorted, dndOrdered, worldFilter, hasCustomOrder]);
 
   // Only animate on initial mount — skip stagger on filter/search changes
   const [hasAnimated, setHasAnimated] = useState(false);
@@ -91,76 +148,110 @@ export function WorldEntryList({
 
   const hasActiveRange = epRange.from !== null || epRange.to !== null;
 
+  const filteredIds = useMemo(() => filtered.map((e) => e.id), [filtered]);
+
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+  );
+
+  const handleDragEnd = useCallback(
+    (event: DragEndEvent) => {
+      const { active, over } = event;
+      if (over && active.id !== over.id) {
+        handleReorder(active.id as string, over.id as string);
+      }
+    },
+    [handleReorder],
+  );
+
   return (
     <div>
-      <div className="mb-3 flex items-center justify-between">
-        {showSectionTitle ? (
-          <h2 className="font-serif text-xl font-bold text-ink">세계관</h2>
-        ) : (
-          <div />
-        )}
+      {/* Title row */}
+      {showSectionTitle && (
+        <h2 className="mb-3 font-serif text-xl font-bold text-ink">세계관</h2>
+      )}
 
-        {/* Sort dropdown */}
-        <select
-          value={worldSort}
-          onChange={(e) => onWorldSortChange(e.target.value as WorldSortKey)}
-          aria-label="세계관 정렬 기준"
-          className="rounded-md border border-border bg-surface px-2 py-1 text-xs text-ink-muted focus:border-coral focus:outline-none focus:ring-2 focus:ring-coral/20"
-        >
-          {SORT_OPTIONS.map((opt) => (
-            <option key={opt.value} value={opt.value}>
-              {opt.label}
-            </option>
+      {/* Category tabs + sort — single row */}
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <div role="tablist" aria-label="세계관 카테고리 필터" className="flex items-center overflow-x-auto rounded-lg border border-border bg-surface p-0.5">
+          {WORLD_CATEGORY_TABS.map((tab) => (
+            <button
+              key={tab.value}
+              type="button"
+              role="tab"
+              aria-selected={worldFilter === tab.value}
+              onClick={() => onWorldFilterChange(tab.value)}
+              className={cn(
+                "shrink-0 rounded-md px-4 py-2 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50",
+                worldFilter === tab.value
+                  ? "bg-coral-light text-coral shadow-sm"
+                  : "text-ink-muted hover:text-ink",
+              )}
+            >
+              {tab.label}
+            </button>
           ))}
-        </select>
-      </div>
+        </div>
 
-      {/* Category filter tabs */}
-      <div className="mb-3 flex gap-1 overflow-x-auto">
-        {WORLD_CATEGORY_TABS.map((tab) => (
-          <button
-            key={tab.value}
-            type="button"
-            onClick={() => onWorldFilterChange(tab.value)}
-            className={cn(
-              "shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-              worldFilter === tab.value
-                ? "bg-coral-light text-coral font-bold"
-                : "text-ink-muted hover:bg-bg-alt hover:text-ink",
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
+        {/* Sort pills */}
+        <SortPills
+          options={SORT_OPTIONS}
+          value={worldSort}
+          onChange={(value) => {
+            clearCustomOrder();
+            setSortDir(DEFAULT_SORT_DIR[value]);
+            onWorldSortChange(value);
+          }}
+          customActive={hasCustomOrder}
+          direction={sortDir}
+          onDirectionToggle={handleDirectionToggle}
+        />
       </div>
 
       {/* Entries */}
       {filtered.length > 0 ? (
-        <div className="flex flex-col">
-          {filtered.map((entry, index) => (
-            <div
-              key={entry.id}
-              className={hasAnimated ? undefined : "animate-card-enter"}
-              style={hasAnimated ? undefined : { animationDelay: `${index * 60}ms` }}
-            >
-              <WorldEntryRow
-                entry={entry}
-                workId={workId}
-                dimmed={hasActiveRange && !isInEpRange(entry, epRange)}
-                hasAiChanges={aiChangeEntryIds.has(entry.id)}
-              />
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <SortableContext items={filteredIds} strategy={verticalListSortingStrategy}>
+            <div className="flex flex-col">
+              {filtered.map((entry, index) => (
+                <SortableItem key={entry.id} id={entry.id}>
+                  <div
+                    className={hasAnimated ? undefined : "animate-card-enter"}
+                    style={hasAnimated ? undefined : { animationDelay: `${index * 60}ms` }}
+                  >
+                    <WorldEntryRow
+                      entry={entry}
+                      workId={workId}
+                      dimmed={hasActiveRange && !isInEpRange(entry, epRange)}
+                      hasAiChanges={aiChangeEntryIds.has(entry.id)}
+                    />
+                  </div>
+                </SortableItem>
+              ))}
             </div>
-          ))}
-        </div>
+          </SortableContext>
+        </DndContext>
       ) : (
         <EmptyState
-          icon={<Globe size={24} />}
+          icon={<Globe size={32} />}
           title={
             worldFilter !== "all"
               ? "해당 카테고리의 설정이 없습니다"
               : "등록된 세계관 설정이 없습니다"
           }
-          description="새 설정에서 장소, 아이템 등을 추가해보세요."
+          description="장소, 아이템, 스킬 등을 추가하여 세계관을 구축해보세요."
+          action={
+            onCreateClick && (
+              <button
+                type="button"
+                onClick={onCreateClick}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-coral px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-coral-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50 focus-visible:ring-offset-2"
+              >
+                <Globe size={16} />
+                세계관 설정 추가
+              </button>
+            )
+          }
         />
       )}
     </div>

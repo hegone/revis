@@ -56,7 +56,7 @@ function makeEntry(overrides: Partial<CodexEntry> = {}): CodexEntry {
     category: "character",
     name: "강해린",
     description: "주인공의 동료",
-    attributes: { grade: "A", skills: ["검술", "마법"] },
+    attributes: { grade: "A", traits: ["검술", "마법"] },
     speechSamples: [],
     status: "confirmed",
     firstEpisode: 1,
@@ -86,10 +86,11 @@ describe("CodexTableView", () => {
     expect(screen.getByText("이름")).toBeInTheDocument();
     expect(screen.getByText("유형")).toBeInTheDocument();
     expect(screen.getByText("등급")).toBeInTheDocument();
-    expect(screen.getByText("상태")).toBeInTheDocument();
+    // "상태" appears in column header; category names in the inline create dropdown
+    expect(screen.getAllByText("상태").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("등장 회차")).toBeInTheDocument();
     expect(screen.getByText("연결 수")).toBeInTheDocument();
-    expect(screen.getByText("스킬")).toBeInTheDocument();
+    expect(screen.getAllByText("특징").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("설명")).toBeInTheDocument();
   });
 
@@ -98,7 +99,8 @@ describe("CodexTableView", () => {
     render(<CodexTableView entries={[entry]} {...defaultProps} />);
 
     expect(screen.getByText("강해린")).toBeInTheDocument();
-    expect(screen.getByText("인물")).toBeInTheDocument();
+    // "등장인물" appears in the data row and the inline create row's category button
+    expect(screen.getAllByText("등장인물").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("A")).toBeInTheDocument();
     expect(screen.getByText("확정")).toBeInTheDocument();
     expect(screen.getByText("주인공의 동료")).toBeInTheDocument();
@@ -199,7 +201,7 @@ describe("CodexTableView", () => {
     const user = userEvent.setup();
     render(<CodexTableView entries={[]} {...defaultProps} />);
 
-    const createInput = screen.getByPlaceholderText("새 항목 추가...");
+    const createInput = screen.getByPlaceholderText(/새 항목 이름을 입력하세요/);
     await user.type(createInput, "새 캐릭터{Enter}");
 
     expect(createCodexEntryAction).toHaveBeenCalledWith(
@@ -226,8 +228,9 @@ describe("CodexTableView", () => {
     ];
     render(<CodexTableView entries={entries} {...defaultProps} />);
 
-    expect(screen.getByText("인물")).toBeInTheDocument();
-    expect(screen.getByText("장소")).toBeInTheDocument();
-    expect(screen.getByText("아이템")).toBeInTheDocument();
+    // Category names appear in both data rows and the inline create dropdown
+    expect(screen.getAllByText("등장인물").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("장소").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("아이템").length).toBeGreaterThanOrEqual(1);
   });
 });

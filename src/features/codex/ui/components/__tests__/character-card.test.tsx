@@ -27,7 +27,7 @@ const MOCK_CHARACTER: CodexEntry = {
   attributes: {
     appearance: "검은 머리, 키 180cm",
     grade: "S",
-    skills: ["검술", "마법"],
+    traits: ["검술", "마법"],
     affiliation: "검의 학교",
   },
   speechSamples: ["내가 지킨다."],
@@ -62,7 +62,8 @@ describe("CharacterCard", () => {
 
   it("renders skills", () => {
     render(<CharacterCard {...defaultProps} />);
-    expect(screen.getByText("검술 · 마법")).toBeInTheDocument();
+    expect(screen.getByText("검술")).toBeInTheDocument();
+    expect(screen.getByText("마법")).toBeInTheDocument();
   });
 
   it("renders speech sample", () => {

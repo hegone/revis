@@ -309,11 +309,12 @@ export type Database = {
       codex_entry_links: {
         Row: {
           created_at: string
-          description: string | null
           end_episode: number | null
           from_entry_id: string
           id: string
-          link_type: string
+          meta: Json
+          note: string | null
+          preset_id: string
           source: string
           start_episode: number | null
           suggestion_id: string | null
@@ -323,11 +324,12 @@ export type Database = {
         }
         Insert: {
           created_at?: string
-          description?: string | null
           end_episode?: number | null
           from_entry_id: string
           id?: string
-          link_type: string
+          meta?: Json
+          note?: string | null
+          preset_id: string
           source: string
           start_episode?: number | null
           suggestion_id?: string | null
@@ -337,11 +339,12 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          description?: string | null
           end_episode?: number | null
           from_entry_id?: string
           id?: string
-          link_type?: string
+          meta?: Json
+          note?: string | null
+          preset_id?: string
           source?: string
           start_episode?: number | null
           suggestion_id?: string | null
@@ -355,6 +358,13 @@ export type Database = {
             columns: ["from_entry_id"]
             isOneToOne: false
             referencedRelation: "codex_entries"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "codex_entry_links_preset_id_fkey"
+            columns: ["preset_id"]
+            isOneToOne: false
+            referencedRelation: "relationship_presets"
             referencedColumns: ["id"]
           },
           {
@@ -699,6 +709,45 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      relationship_presets: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          label: string
+          meta_schema: Json
+          reverse_label: string
+          slug: string
+          sort_order: number
+          source_category: string
+          target_category: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          label: string
+          meta_schema?: Json
+          reverse_label: string
+          slug: string
+          sort_order?: number
+          source_category: string
+          target_category: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          label?: string
+          meta_schema?: Json
+          reverse_label?: string
+          slug?: string
+          sort_order?: number
+          source_category?: string
+          target_category?: string
+        }
+        Relationships: []
       }
       usage_counters: {
         Row: {

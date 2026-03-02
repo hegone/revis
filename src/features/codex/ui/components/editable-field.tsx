@@ -85,9 +85,17 @@ export function EditableText({
 
   return (
     <Tag
+      role="button"
+      tabIndex={0}
       onClick={enterEditMode}
+      onKeyDown={(e: React.KeyboardEvent) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          enterEditMode();
+        }
+      }}
       className={cn(
-        "cursor-text rounded-md px-2 py-1 transition-colors hover:bg-bg-alt",
+        "cursor-text rounded-md px-2 py-1 transition-colors duration-150 hover:bg-bg-alt hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50",
         !value && "text-ink-muted italic",
         className,
       )}
@@ -185,9 +193,17 @@ export function EditableTextarea({
 
   return (
     <p
+      role="button"
+      tabIndex={0}
       onClick={enterEditMode}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          enterEditMode();
+        }
+      }}
       className={cn(
-        "cursor-text whitespace-pre-wrap rounded-md px-2.5 py-1.5 text-sm leading-relaxed text-ink-light transition-colors hover:bg-bg-alt",
+        "cursor-text whitespace-pre-wrap rounded-md px-2.5 py-1.5 text-sm leading-relaxed text-ink-light transition-colors duration-150 hover:bg-bg-alt hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50",
         !value && "text-ink-muted italic",
         className,
       )}
@@ -241,24 +257,26 @@ export function EditableSelect({
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="rounded-md px-2 py-0.5 text-sm font-medium transition-colors hover:bg-bg-alt"
+        className="rounded-md px-2 py-0.5 text-sm font-medium transition-colors duration-150 hover:bg-bg-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
       >
         <span>{currentLabel}</span>
         <span aria-hidden="true"> ▾</span>
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-20 mt-1 min-w-[120px] rounded-lg border border-border bg-surface py-1 shadow-md">
+        <div role="listbox" className="absolute left-0 top-full z-20 mt-1 min-w-[120px] rounded-lg border border-border bg-surface py-1 shadow-md">
           {options.map((option) => (
             <button
               key={option.value}
               type="button"
+              role="option"
+              aria-selected={option.value === value}
               onClick={() => {
                 onChange(option.value);
                 setOpen(false);
               }}
               className={cn(
-                "flex w-full px-3 py-1.5 text-left text-sm hover:bg-bg-alt",
-                option.value === value && "font-medium text-coral",
+                "flex w-full px-3 py-1.5 text-left text-sm transition-colors duration-150 hover:bg-bg-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50 focus-visible:ring-inset",
+                option.value === value && "bg-coral-light font-medium text-coral",
               )}
             >
               {option.label}

@@ -1,32 +1,29 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Trash2, ArrowLeft, Check, X, Plus } from "lucide-react";
+import { Trash2, X, Plus, Check, Quote } from "lucide-react";
 import type {
+  CodexCategory,
   CodexEntry,
   CodexChangelog,
   CodexEntryLink,
+  CodexEntryLinkWithDetails,
   CodexSuggestion,
+  RelationshipPreset,
 } from "@/core/types/codex";
 import { cn } from "@/core/utils/cn";
-import {
-  useCodexAutoSave,
-  type CodexSaveState,
-} from "@/features/codex/ui/hooks/use-codex-auto-save";
-import { EditableText, EditableTextarea, EditableSelect } from "./editable-field";
+import { useCodexAutoSave } from "@/features/codex/ui/hooks/use-codex-auto-save";
+import { EditableText, EditableTextarea } from "./editable-field";
 import { CollapsibleSection } from "./collapsible-section";
 import { PillInput } from "./pill-input";
-import {
-  CategoryIcon,
-  getCategoryLabel,
-} from "./category-icon";
+import { EntryHero } from "./entry-hero";
+import { EntrySidebar } from "./entry-sidebar";
 import { EntryLinksSection } from "./entry-links-section";
 import { LinkSuggestionsSection } from "./link-suggestions-section";
+import { QuickCreateModal } from "./quick-create-modal";
 import {
   CATEGORY_FIELDS,
-  GRADE_OPTIONS,
 } from "@/features/codex/ui/codex-constants";
 import {
   updateCodexEntryFieldAction,
@@ -38,9 +35,10 @@ import {
 interface CodexEntryPageContentProps {
   entry: CodexEntry;
   changelog: CodexChangelog[];
-  entryLinks: CodexEntryLink[];
+  entryLinks: CodexEntryLinkWithDetails[];
   allEntries: CodexEntry[];
   workId: string;
+  presets: RelationshipPreset[];
   pendingSuggestions?: CodexSuggestion[];
 }
 
@@ -53,44 +51,6 @@ type EntryFieldUpdate = {
   lastEpisode?: number | null;
   status?: "confirmed" | "draft";
 };
-
-const GRADE_SELECT_OPTIONS = GRADE_OPTIONS.map((g) => ({
-  value: g,
-  label: g,
-}));
-
-const STATUS_OPTIONS = [
-  { value: "confirmed", label: "확정" },
-  { value: "draft", label: "초안" },
-];
-
-// ─── Save Status Indicator ──────────────────────────────────────────
-
-function SaveStatusIndicator({ saveState }: { saveState: CodexSaveState }) {
-  if (saveState === "idle") return null;
-
-  const label: Record<CodexSaveState, string> = {
-    idle: "",
-    dirty: "변경됨",
-    saving: "저장 중...",
-    saved: "저장됨",
-    error: "오류",
-  };
-
-  return (
-    <span
-      className={cn(
-        "text-xs",
-        saveState === "saved" && "text-success",
-        saveState === "saving" && "text-ink-muted",
-        saveState === "dirty" && "text-warning",
-        saveState === "error" && "text-error",
-      )}
-    >
-      {label[saveState]}
-    </span>
-  );
-}
 
 // ─── Changelog Timeline ─────────────────────────────────────────────
 
@@ -142,24 +102,54 @@ function ChangelogTimeline({ changelog }: { changelog: CodexChangelog[] }) {
   );
 }
 
+// ─── Attribute Card ─────────────────────────────────────────────────
+
+function AttributeCard({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-xl border border-border bg-surface p-5">
+      <div className="mb-3 flex items-center gap-2">
+        <span className="text-sm font-semibold text-ink">{label}</span>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 // ─── Main Component ─────────────────────────────────────────────────
 
 export function CodexEntryPageContent({
   entry: initialEntry,
   changelog,
   entryLinks: initialLinks,
-  allEntries,
+  allEntries: initialAllEntries,
   workId,
+  presets,
   pendingSuggestions = [],
 }: CodexEntryPageContentProps) {
   const router = useRouter();
 
   // Local optimistic state
   const [localEntry, setLocalEntry] = useState<CodexEntry>(initialEntry);
-  const [links, setLinks] = useState<CodexEntryLink[]>(initialLinks);
+  const [links, setLinks] = useState<CodexEntryLinkWithDetails[]>(initialLinks);
+  const [allEntries, setAllEntries] = useState<CodexEntry[]>(initialAllEntries);
   const [suggestions, setSuggestions] = useState<CodexSuggestion[]>(pendingSuggestions);
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Quick-create modal state
+  const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const [quickCreateCategory, setQuickCreateCategory] = useState<CodexCategory | null>(null);
+
+  const handleQuickCreate = useCallback((targetCategory: CodexCategory) => {
+    setQuickCreateCategory(targetCategory);
+    setQuickCreateOpen(true);
+  }, []);
 
   // Auto-save hook
   const { saveState, queueSave } = useCodexAutoSave({
@@ -242,7 +232,8 @@ export function CodexEntryPageContent({
     ) => {
       setSuggestions((prev) => prev.filter((s) => s.id !== suggestionId));
       if (newLink) {
-        setLinks((prev) => [newLink, ...prev]);
+        // The server action returns full link details; cast to match state type
+        setLinks((prev) => [newLink as CodexEntryLinkWithDetails, ...prev]);
       }
     },
     [],
@@ -252,303 +243,213 @@ export function CodexEntryPageContent({
 
   const categoryFields = CATEGORY_FIELDS[localEntry.category] ?? [];
   const isCharacter = localEntry.category === "character";
-  const grade = (localEntry.attributes.grade as string) ?? "?";
-  const skills = (localEntry.attributes.skills as string[]) ?? [];
 
   return (
-    <main className="mx-auto max-w-3xl p-7">
-      {/* ─── Breadcrumb Bar ─────────────────────────────────── */}
-      <div className="mb-6 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <Link
-            href={`/codex/${workId}`}
-            className="flex items-center gap-1 text-sm text-ink-muted transition-colors hover:text-ink"
-          >
-            <ArrowLeft size={14} />
-            <span>코덱스</span>
-          </Link>
-          <SaveStatusIndicator saveState={saveState} />
-        </div>
-
-        <button
-          type="button"
-          onClick={() => setDeleteConfirm(true)}
-          className="rounded-md p-1.5 text-ink-muted transition-colors hover:bg-error/10 hover:text-error"
-          aria-label="삭제"
-        >
-          <Trash2 size={16} />
-        </button>
-      </div>
-
-      {/* ─── Delete Confirmation Bar ────────────────────────── */}
-      {deleteConfirm && (
-        <div className="mb-6 flex items-center gap-3 rounded-lg border border-error/30 bg-error/5 px-4 py-3">
-          <p className="flex-1 text-sm text-error">
-            <strong>{localEntry.name}</strong>을(를) 정말 삭제하시겠습니까?
-          </p>
-          <button
-            type="button"
-            onClick={() => setDeleteConfirm(false)}
-            className="flex items-center gap-1 rounded-md px-3 py-1.5 text-xs text-ink-muted hover:bg-surface"
-          >
-            <X size={12} />
-            취소
-          </button>
-          <button
-            type="button"
-            onClick={handleDelete}
-            disabled={isDeleting}
-            className="flex items-center gap-1 rounded-md bg-error px-3 py-1.5 text-xs text-white hover:bg-error/90 disabled:opacity-50"
-          >
-            <Trash2 size={12} />
-            삭제
-          </button>
-        </div>
-      )}
-
-      {/* ─── Entry Header ───────────────────────────────────── */}
-      <div className="mb-6">
-        {/* Category chip */}
-        <div className="mb-2 flex items-center gap-2">
-          <CategoryIcon
-            category={localEntry.category}
-            size={14}
-            showBackground
-          />
-          <span className="text-xs font-medium text-ink-muted">
-            {getCategoryLabel(localEntry.category)}
-          </span>
-        </div>
-
-        {/* Name */}
-        <EditableText
-          value={localEntry.name}
-          onChange={(name) => updateField({ name })}
-          as="h1"
-          className="text-2xl font-bold"
-          placeholder="항목 이름..."
-        />
-
-        {/* Meta row: grade, status, episode range */}
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <EditableSelect
-            value={grade}
-            options={GRADE_SELECT_OPTIONS}
-            onChange={(gradeValue) => updateAttribute("grade", gradeValue)}
-          />
-
-          <EditableSelect
-            value={localEntry.status}
-            options={STATUS_OPTIONS}
-            onChange={(status) =>
-              updateField({ status: status as "confirmed" | "draft" })
+    <main className="flex min-h-0 flex-1">
+      {/* Main column */}
+      <div className="min-w-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-4xl px-8 py-6">
+          {/* ─── Entry Hero ───────────────────────────────── */}
+          <EntryHero
+            entry={localEntry}
+            workId={workId}
+            saveState={saveState}
+            onNameChange={(name) => updateField({ name })}
+            onGradeChange={(gradeValue) => updateAttribute("grade", gradeValue)}
+            onStatusChange={(status) => updateField({ status })}
+            onDescriptionChange={(description) => updateField({ description })}
+            onEpisodeRangeChange={(first, last) =>
+              updateField({ firstEpisode: first, lastEpisode: last })
             }
+            onDeleteClick={() => setDeleteConfirm(true)}
           />
 
-          <div className="flex items-center gap-1 text-xs text-ink-muted">
-            <span>등장:</span>
-            <input
-              type="number"
-              value={localEntry.firstEpisode ?? ""}
-              onChange={(e) =>
-                updateField({
-                  firstEpisode: e.target.value
-                    ? Number(e.target.value)
-                    : null,
-                })
-              }
-              placeholder="시작"
-              className="w-16 rounded border border-border bg-surface px-1.5 py-0.5 text-center text-xs text-ink focus:border-coral focus:outline-none"
-            />
-            <span>–</span>
-            <input
-              type="number"
-              value={localEntry.lastEpisode ?? ""}
-              onChange={(e) =>
-                updateField({
-                  lastEpisode: e.target.value
-                    ? Number(e.target.value)
-                    : null,
-                })
-              }
-              placeholder="끝"
-              className="w-16 rounded border border-border bg-surface px-1.5 py-0.5 text-center text-xs text-ink focus:border-coral focus:outline-none"
-            />
-            <span>화</span>
+          {/* ─── Delete Confirmation Bar ──────────────────── */}
+          {deleteConfirm && (
+            <div className="mb-6 flex items-center gap-3 rounded-lg border border-error/50 bg-error/10 px-4 py-3 animate-slide-up">
+              <p className="flex-1 text-sm text-error">
+                <strong>{localEntry.name}</strong>을(를) 정말 삭제하시겠습니까?
+              </p>
+              <button
+                type="button"
+                onClick={() => setDeleteConfirm(false)}
+                className="flex items-center gap-1 rounded-md px-3 py-1.5 text-xs text-ink-muted hover:bg-surface"
+              >
+                <X size={12} />
+                취소
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={isDeleting}
+                className="flex items-center gap-1 rounded-md bg-error px-3 py-1.5 text-xs text-white hover:bg-error/90 disabled:opacity-50"
+              >
+                <Trash2 size={12} />
+                삭제
+              </button>
+            </div>
+          )}
+
+          {/* ─── Attribute Cards ──────────────────────────── */}
+          <div className={cn(
+            "gap-4 mb-6",
+            isCharacter ? "grid grid-cols-1 md:grid-cols-2" : "space-y-4",
+          )}>
+            {categoryFields.map((field) => {
+                const fieldValue = localEntry.attributes[field.key];
+
+                if (field.pills) {
+                  const pillValues = Array.isArray(fieldValue)
+                    ? (fieldValue as string[])
+                    : typeof fieldValue === "string"
+                      ? fieldValue
+                          .split(",")
+                          .map((s) => s.trim())
+                          .filter(Boolean)
+                      : [];
+
+                  return (
+                    <AttributeCard key={field.key} label={field.label}>
+                      <PillInput
+                        values={pillValues}
+                        onChange={(values) =>
+                          updateAttribute(field.key, values)
+                        }
+                        placeholder={field.placeholder}
+                      />
+                    </AttributeCard>
+                  );
+                }
+
+                if (field.multiline) {
+                  return (
+                    <AttributeCard key={field.key} label={field.label}>
+                      <EditableTextarea
+                        value={(fieldValue as string) ?? ""}
+                        onChange={(val) => updateAttribute(field.key, val)}
+                        placeholder={field.placeholder ?? `${field.label}을(를) 입력하세요...`}
+                      />
+                    </AttributeCard>
+                  );
+                }
+
+                return (
+                  <AttributeCard key={field.key} label={field.label}>
+                    <EditableText
+                      value={(fieldValue as string) ?? ""}
+                      onChange={(val) => updateAttribute(field.key, val)}
+                      placeholder={field.placeholder ?? `${field.label}을(를) 입력하세요...`}
+                    />
+                  </AttributeCard>
+                );
+              })}
           </div>
-        </div>
-      </div>
 
-      {/* ─── Description Section ────────────────────────────── */}
-      <CollapsibleSection
-        title="설명"
-        sectionKey="description"
-        storagePrefix={localEntry.id}
-      >
-        <EditableTextarea
-          value={localEntry.description ?? ""}
-          onChange={(description) => updateField({ description })}
-          placeholder="설명을 입력하세요..."
-          rows={4}
-        />
-      </CollapsibleSection>
-
-      {/* ─── Category-Specific Attribute Sections ───────────── */}
-      {categoryFields
-        .filter((field) => field.key !== "skills")
-        .map((field) => {
-          const fieldValue = localEntry.attributes[field.key];
-
-          if (field.pills) {
-            const pillValues = Array.isArray(fieldValue)
-              ? (fieldValue as string[])
-              : typeof fieldValue === "string"
-                ? fieldValue
-                    .split(",")
-                    .map((s) => s.trim())
-                    .filter(Boolean)
-                : [];
-
-            return (
-              <CollapsibleSection
-                key={field.key}
-                title={field.label}
-                sectionKey={field.key}
-                storagePrefix={localEntry.id}
-              >
-                <PillInput
-                  values={pillValues}
-                  onChange={(values) =>
-                    updateAttribute(field.key, values)
-                  }
-                  placeholder={field.placeholder}
-                />
-              </CollapsibleSection>
-            );
-          }
-
-          if (field.multiline) {
-            return (
-              <CollapsibleSection
-                key={field.key}
-                title={field.label}
-                sectionKey={field.key}
-                storagePrefix={localEntry.id}
-              >
-                <EditableTextarea
-                  value={(fieldValue as string) ?? ""}
-                  onChange={(val) => updateAttribute(field.key, val)}
-                  placeholder={field.placeholder ?? `${field.label}을(를) 입력하세요...`}
-                />
-              </CollapsibleSection>
-            );
-          }
-
-          return (
-            <CollapsibleSection
-              key={field.key}
-              title={field.label}
-              sectionKey={field.key}
-              storagePrefix={localEntry.id}
-            >
-              <EditableText
-                value={(fieldValue as string) ?? ""}
-                onChange={(val) => updateAttribute(field.key, val)}
-                placeholder={field.placeholder ?? `${field.label}을(를) 입력하세요...`}
-              />
-            </CollapsibleSection>
-          );
-        })}
-
-      {/* ─── Skills Section (Character only) ────────────────── */}
-      {isCharacter && (
-        <CollapsibleSection
-          title="스킬"
-          sectionKey="skills"
-          storagePrefix={localEntry.id}
-          count={skills.length}
-        >
-          <PillInput
-            values={skills}
-            onChange={(values) => updateAttribute("skills", values)}
-            placeholder="Enter로 추가"
-          />
-        </CollapsibleSection>
-      )}
-
-      {/* ─── Speech Samples Section (Character only) ────────── */}
-      {isCharacter && (
-        <CollapsibleSection
-          title="대사 샘플"
-          sectionKey="speechSamples"
-          storagePrefix={localEntry.id}
-          count={localEntry.speechSamples.length}
-        >
-          <div className="space-y-2">
-            {localEntry.speechSamples.map((sample, index) => (
-              <div key={index} className="group flex items-start gap-2">
-                <div className="flex-1">
-                  <EditableTextarea
-                    value={sample}
-                    onChange={(val) => updateSpeechSample(index, val)}
-                    placeholder="대사를 입력하세요..."
-                    rows={2}
-                  />
-                </div>
+          {/* ─── Speech Samples Section (Character only) ─── */}
+          {isCharacter && (
+            <div className="mt-6 mb-6">
+              <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink">
+                <Quote size={16} className="text-coral/60" />
+                대사 샘플
+                {localEntry.speechSamples.length > 0 && (
+                  <span className="rounded-full bg-bg-alt px-2 py-0.5 text-xs font-normal text-ink-muted">
+                    {localEntry.speechSamples.length}
+                  </span>
+                )}
+              </h3>
+              <div className="space-y-3">
+                {localEntry.speechSamples.map((sample, index) => (
+                  <div key={index} className="group flex items-start gap-2">
+                    <div className="flex-1 border-l-[3px] border-coral/30 pl-5">
+                      <EditableTextarea
+                        value={sample}
+                        onChange={(val) => updateSpeechSample(index, val)}
+                        placeholder="대사를 입력하세요..."
+                        rows={2}
+                        className="text-base italic leading-relaxed"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeSpeechSample(index)}
+                      className="mt-1.5 rounded p-1 text-ink-muted opacity-0 transition-opacity hover:bg-error/10 hover:text-error group-hover:opacity-100"
+                      aria-label="대사 삭제"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ))}
                 <button
                   type="button"
-                  onClick={() => removeSpeechSample(index)}
-                  className="mt-1.5 rounded p-1 text-ink-muted opacity-0 transition-opacity hover:bg-error/10 hover:text-error group-hover:opacity-100"
-                  aria-label="대사 삭제"
+                  onClick={addSpeechSample}
+                  className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-border py-3 text-sm text-ink-muted transition-colors duration-150 hover:border-coral hover:text-coral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
                 >
-                  <X size={14} />
+                  <Plus size={16} />
+                  대사 추가
                 </button>
               </div>
-            ))}
-            <button
-              type="button"
-              onClick={addSpeechSample}
-              className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-ink-muted transition-colors hover:bg-bg-alt hover:text-ink"
-            >
-              <Plus size={14} />
-              대사 추가
-            </button>
-          </div>
-        </CollapsibleSection>
-      )}
+            </div>
+          )}
 
-      {/* ─── Entry Links Section ────────────────────────────── */}
-      <EntryLinksSection
+          {/* ─── Entry Links Section ─────────────────────── */}
+          <EntryLinksSection
+            entry={localEntry}
+            links={links}
+            allEntries={allEntries}
+            workId={workId}
+            presets={presets}
+            onLinksChange={setLinks}
+            onEntryClick={(entryId) =>
+              router.push(`/codex/${workId}/${entryId}`)
+            }
+            onQuickCreate={handleQuickCreate}
+          />
+
+          {/* ─── Link Suggestions Section ────────────────── */}
+          {suggestions.length > 0 && (
+            <LinkSuggestionsSection
+              suggestions={suggestions}
+              allEntries={allEntries}
+              presets={presets}
+              workId={workId}
+              onSuggestionResolved={handleSuggestionResolved}
+            />
+          )}
+
+          {/* ─── Changelog Section (collapsible, default closed) */}
+          <CollapsibleSection
+            title="변경 이력"
+            sectionKey="changelog"
+            storagePrefix={localEntry.id}
+            defaultOpen={false}
+            count={changelog.length}
+          >
+            <ChangelogTimeline changelog={changelog} />
+          </CollapsibleSection>
+        </div>
+      </div>
+
+      {/* Sidebar — desktop only */}
+      <EntrySidebar
         entry={localEntry}
         links={links}
         allEntries={allEntries}
-        workId={workId}
-        onLinksChange={setLinks}
-        onEntryClick={(entryId) =>
-          router.push(`/codex/${workId}/${entryId}`)
-        }
+        onEntryClick={(entryId) => router.push(`/codex/${workId}/${entryId}`)}
       />
 
-      {/* ─── Link Suggestions Section ───────────────────────── */}
-      {suggestions.length > 0 && (
-        <LinkSuggestionsSection
-          suggestions={suggestions}
-          allEntries={allEntries}
-          workId={workId}
-          onSuggestionResolved={handleSuggestionResolved}
-        />
-      )}
-
-      {/* ─── Changelog Section ──────────────────────────────── */}
-      <CollapsibleSection
-        title="변경 이력"
-        sectionKey="changelog"
-        storagePrefix={localEntry.id}
-        defaultOpen={false}
-        count={changelog.length}
-      >
-        <ChangelogTimeline changelog={changelog} />
-      </CollapsibleSection>
+      {/* Quick-create modal for preset-based link flow */}
+      <QuickCreateModal
+        open={quickCreateOpen}
+        onClose={() => {
+          setQuickCreateOpen(false);
+          setQuickCreateCategory(null);
+        }}
+        workId={workId}
+        defaultCategory={quickCreateCategory ?? undefined}
+        onCreated={(newEntry) => {
+          setAllEntries((prev) => [newEntry, ...prev]);
+        }}
+      />
     </main>
   );
 }

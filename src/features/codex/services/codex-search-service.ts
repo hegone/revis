@@ -1,6 +1,12 @@
 import type { AuthenticatedUser } from "@/core/auth/auth-session";
 import type { ActionResult, ApiError } from "@/core/types/api-error";
-import type { CodexCategory, CodexEntry, CodexSearchResult, CodexStatus } from "@/core/types/codex";
+import type {
+  CodexCategory,
+  CodexEntry,
+  CodexEntryLinkWithDetails,
+  CodexSearchResult,
+  CodexStatus,
+} from "@/core/types/codex";
 import { logger } from "@/core/utils/logger";
 
 type ServerSupabaseClient = Awaited<
@@ -17,6 +23,14 @@ type CodexEntryReadRepository = {
     workId: string,
     entryId: string,
   ) => Promise<CodexEntry | null>;
+};
+
+type CodexEntryLinksReadRepository = {
+  listForEntryWithDetails: (
+    supabaseClient: ServerSupabaseClient,
+    workId: string,
+    entryId: string,
+  ) => Promise<CodexEntryLinkWithDetails[]>;
 };
 
 type CodexEntryListRepository = {
@@ -90,7 +104,10 @@ function createEmbeddingRefreshLimitExceededError(): ApiError {
 /**
  * Prepares one embedding text chunk from a codex entry.
  */
-export function prepareTextChunkForEmbedding(entry: CodexEntry): string {
+export function prepareTextChunkForEmbedding(
+  entry: CodexEntry,
+  links?: CodexEntryLinkWithDetails[],
+): string {
   let chunk = "";
   let remainingCharacters = MAX_TEXT_CHUNK_CHARACTERS;
 
@@ -165,6 +182,29 @@ export function prepareTextChunkForEmbedding(entry: CodexEntry): string {
     }
   }
 
+  if (links && links.length > 0) {
+    for (const link of links) {
+      const isOutgoing = link.fromEntryId === entry.id;
+      const targetName = isOutgoing ? link.toEntry.name : link.fromEntry.name;
+      const label = isOutgoing ? link.preset.label : link.preset.reverseLabel;
+
+      let sentence = `${entry.name}의 ${label}: ${targetName}`;
+
+      const metaParts: string[] = [];
+      for (const field of link.preset.metaSchema) {
+        const value = link.meta[field.key];
+        if (value !== undefined && value !== null) {
+          metaParts.push(`${field.label}: ${String(value)}`);
+        }
+      }
+      if (metaParts.length > 0) {
+        sentence += ` (${metaParts.join(", ")})`;
+      }
+
+      if (!appendLine(sentence)) break;
+    }
+  }
+
   return chunk;
 }
 
@@ -180,6 +220,7 @@ export async function generateAndStoreEmbeddingForEntry(
     supabaseClient: ServerSupabaseClient;
     user: AuthenticatedUser;
     codexRepository: CodexEntryReadRepository;
+    entryLinksRepository?: CodexEntryLinksReadRepository;
     embeddingsRepository: CodexEmbeddingsWriteRepository;
     embeddingClient: SingleEmbeddingClient;
   },
@@ -194,7 +235,15 @@ export async function generateAndStoreEmbeddingForEntry(
     throw new Error("CODEX_ENTRY_NOT_FOUND_FOR_EMBEDDING");
   }
 
-  const textChunk = prepareTextChunkForEmbedding(entrySnapshot);
+  const links = context.entryLinksRepository
+    ? await context.entryLinksRepository.listForEntryWithDetails(
+        context.supabaseClient,
+        input.workId,
+        input.entryId,
+      )
+    : undefined;
+
+  const textChunk = prepareTextChunkForEmbedding(entrySnapshot, links);
   const embedding = await context.embeddingClient.generateEmbedding(textChunk);
 
   // Guard against out-of-order background refreshes overwriting newer entry revisions.
@@ -328,7 +377,9 @@ export async function refreshCodexEmbeddingsForWorkForUser(
         startIndex,
         startIndex + EMBEDDING_REFRESH_BATCH_SIZE,
       );
-      const batchTextChunks = batchEntries.map(prepareTextChunkForEmbedding);
+      // Batch refresh omits link data to avoid N+1 queries per entry.
+      // Individual link CUD operations trigger per-entry refresh with links included.
+      const batchTextChunks = batchEntries.map((entry) => prepareTextChunkForEmbedding(entry));
       const batchEmbeddings = await context.embeddingClient.generateEmbeddings(
         batchTextChunks,
       );
@@ -421,6 +472,7 @@ export function triggerEmbeddingRefreshForEntryInBackground(
     supabaseClient: ServerSupabaseClient;
     user: AuthenticatedUser;
     codexRepository: CodexEntryReadRepository;
+    entryLinksRepository?: CodexEntryLinksReadRepository;
     embeddingsRepository: CodexEmbeddingsWriteRepository;
     embeddingClient: SingleEmbeddingClient;
   },

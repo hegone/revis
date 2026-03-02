@@ -76,7 +76,7 @@ export function PillInput({ values, onChange, placeholder, className }: PillInpu
               e.stopPropagation();
               removeValue(index);
             }}
-            className="inline-flex cursor-pointer items-center rounded-full p-0.5 text-coral/60 transition-colors hover:bg-coral/10 hover:text-coral"
+            className="inline-flex cursor-pointer items-center rounded-full p-0.5 text-coral/60 transition-colors duration-150 hover:bg-coral/10 hover:text-coral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
           >
             <X size={12} />
           </button>

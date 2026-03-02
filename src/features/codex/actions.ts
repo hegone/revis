@@ -5,6 +5,7 @@ import { generateEmbedding, generateEmbeddings } from "@/core/ai/embedding-clien
 import { AuthError, requireAuth } from "@/core/auth/auth-session";
 import { createServerSupabaseClient } from "@/core/db/supabase/server";
 import { usersRepository } from "@/core/db/users-repository";
+import type { RelationshipPreset } from "@/core/types/codex";
 import {
   createCharacterRelationInputSchema,
   createCodexEntryInputSchema,
@@ -19,6 +20,8 @@ import {
   listCodexEntriesInputSchema,
   listEntryLinksInputSchema,
   listPendingSuggestionsInputSchema,
+  listPresetsInputSchema,
+  quickCreateEntryInputSchema,
   refreshCodexEmbeddingsInputSchema,
   resolveSuggestionInputSchema,
   semanticSearchParamsSchema,
@@ -52,6 +55,11 @@ import { codexChangelogRepository } from "@/features/codex/data/codex-changelog-
 import { characterRelationsRepository } from "@/features/codex/data/character-relations-repository";
 import { codexEntryLinksRepository } from "@/features/codex/data/codex-entry-links-repository";
 import { codexSuggestionsRepository } from "@/features/codex/data/codex-suggestions-repository";
+import { relationshipPresetsRepository } from "@/features/codex/data/relationship-presets-repository";
+import {
+  listAllPresetsForUser,
+  listPresetsForCategoryForUser,
+} from "@/features/codex/services/relationship-presets-service";
 import {
   createEntryLinkForWorkForUser,
   deleteEntryLinkForWorkForUser,
@@ -525,6 +533,10 @@ function buildLinkServiceContext(ctx: ServiceContext) {
     codexRepository,
     entryLinksRepository: codexEntryLinksRepository,
     suggestionsRepository: codexSuggestionsRepository,
+    presetsRepository: relationshipPresetsRepository,
+    embeddingsRepository: codexEmbeddingsRepository,
+    embeddingClient: { generateEmbedding },
+    entryLinksWithDetailsRepository: codexEntryLinksRepository,
   };
 }
 
@@ -611,6 +623,61 @@ export async function resolveLinkSuggestionAction(
   if (!contextResult.success) return contextResult;
 
   return resolveLinkSuggestionForWorkForUser(parsedInput.data, buildLinkServiceContext(contextResult.data));
+}
+
+// ---------------------------------------------------------------------------
+// Relationship Presets (REV-43)
+// ---------------------------------------------------------------------------
+
+export async function listPresetsAction(
+  input: unknown,
+): Promise<{ success: true; data: { presets: RelationshipPreset[] } } | { success: false; error: { code: string; message: string } }> {
+  const parsedInput = await parseInputOrValidationError(listPresetsInputSchema, input);
+  if (!parsedInput.success) return parsedInput;
+
+  const contextResult = await createContextOrActionError();
+  if (!contextResult.success) return contextResult;
+
+  const presetsContext = {
+    supabaseClient: contextResult.data.supabaseClient,
+    presetsRepository: relationshipPresetsRepository,
+  };
+
+  if (parsedInput.data.sourceCategory) {
+    return listPresetsForCategoryForUser(
+      { sourceCategory: parsedInput.data.sourceCategory },
+      presetsContext,
+    );
+  }
+  return listAllPresetsForUser(presetsContext);
+}
+
+export async function quickCreateEntryAction(
+  input: unknown,
+): Promise<Awaited<ReturnType<typeof createCodexEntryForWorkForUser>>> {
+  const parsedInput = await parseInputOrValidationError(quickCreateEntryInputSchema, input);
+  if (!parsedInput.success) return parsedInput;
+
+  const contextResult = await createContextOrActionError();
+  if (!contextResult.success) return contextResult;
+
+  return createCodexEntryForWorkForUser(
+    {
+      workId: parsedInput.data.workId,
+      category: parsedInput.data.category,
+      name: parsedInput.data.name,
+      attributes: {},
+    },
+    {
+      supabaseClient: contextResult.data.supabaseClient,
+      user: contextResult.data.user,
+      usersRepository,
+      codexRepository,
+      changelogRepository: codexChangelogRepository,
+      embeddingsRepository: codexEmbeddingsRepository,
+      embeddingClient: { generateEmbedding },
+    },
+  );
 }
 
 // ---------------------------------------------------------------------------

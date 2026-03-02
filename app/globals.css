@@ -271,6 +271,13 @@ body {
   animation: scale-in 0.15s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* Skeleton shimmer effect — reuses auth-shimmer keyframe */
+.shimmer {
+  background: linear-gradient(90deg, transparent 0%, rgba(240, 98, 94, 0.06) 50%, transparent 100%) var(--bg-alt);
+  background-size: 200% 100%;
+  animation: auth-shimmer 1.8s ease-in-out infinite;
+}
+
 /* Skip link — visually hidden until focused */
 .skip-link {
   position: absolute;

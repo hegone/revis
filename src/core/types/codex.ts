@@ -10,7 +10,12 @@ export const codexCategorySchema = z.enum([
   "skill",
   "organization",
   "event",
-  "custom",
+  "faction",
+  "race",
+  "rule",
+  "timeline",
+  "quest",
+  "title",
 ]);
 
 /**
@@ -100,7 +105,54 @@ export const organizationAttributesSchema = z
   .passthrough();
 
 export const eventAttributesSchema = z.record(z.string(), z.unknown());
-export const customAttributesSchema = z.record(z.string(), z.unknown());
+
+export const factionAttributesSchema = z
+  .object({
+    leader: z.string().trim().max(200).optional(),
+    territory: z.string().trim().max(500).optional(),
+    scale: z.string().trim().max(200).optional(),
+    ideology: z.string().trim().max(500).optional(),
+  })
+  .passthrough();
+
+export const raceAttributesSchema = z
+  .object({
+    lifespan: z.string().trim().max(200).optional(),
+    habitat: z.string().trim().max(500).optional(),
+    ability: z.string().trim().max(500).optional(),
+  })
+  .passthrough();
+
+export const ruleAttributesSchema = z
+  .object({
+    scope: z.string().trim().max(500).optional(),
+    condition: z.string().trim().max(500).optional(),
+    exception: z.string().trim().max(500).optional(),
+  })
+  .passthrough();
+
+export const timelineAttributesSchema = z
+  .object({
+    period: z.string().trim().max(500).optional(),
+    keyEvent: z.string().trim().max(500).optional(),
+  })
+  .passthrough();
+
+export const questAttributesSchema = z
+  .object({
+    objective: z.string().trim().max(500).optional(),
+    reward: z.string().trim().max(500).optional(),
+    condition: z.string().trim().max(500).optional(),
+  })
+  .passthrough();
+
+export const titleAttributesSchema = z
+  .object({
+    rank: z.string().trim().max(200).optional(),
+    requirement: z.string().trim().max(500).optional(),
+    holder: z.string().trim().max(200).optional(),
+  })
+  .passthrough();
 
 const attributesSchemasByCategory: Record<CodexCategory, z.ZodTypeAny> = {
   character: characterAttributesSchema,
@@ -109,7 +161,12 @@ const attributesSchemasByCategory: Record<CodexCategory, z.ZodTypeAny> = {
   skill: skillAttributesSchema,
   organization: organizationAttributesSchema,
   event: eventAttributesSchema,
-  custom: customAttributesSchema,
+  faction: factionAttributesSchema,
+  race: raceAttributesSchema,
+  rule: ruleAttributesSchema,
+  timeline: timelineAttributesSchema,
+  quest: questAttributesSchema,
+  title: titleAttributesSchema,
 };
 
 /**
@@ -242,22 +299,65 @@ export interface CodexEmbedding {
 }
 
 // ---------------------------------------------------------------------------
-// Entry Links (unified cross-category link model — REV-38)
+// Meta Field Schema Types (for relationship presets)
+// ---------------------------------------------------------------------------
+
+export const metaFieldTypeSchema = z.enum(["text", "number", "select"]);
+export type MetaFieldType = z.infer<typeof metaFieldTypeSchema>;
+
+export const metaFieldDefinitionSchema = z.object({
+  key: z.string().min(1),
+  label: z.string().min(1),
+  type: metaFieldTypeSchema,
+  options: z.array(z.string()).optional(),
+});
+export type MetaFieldDefinition = z.infer<typeof metaFieldDefinitionSchema>;
+
+// ---------------------------------------------------------------------------
+// Relationship Presets
+// ---------------------------------------------------------------------------
+
+export const relationshipPresetRecordSchema = z.object({
+  id: z.string().uuid(),
+  slug: z.string().min(1),
+  source_category: z.string().min(1),
+  target_category: z.string().min(1),
+  label: z.string().min(1),
+  reverse_label: z.string().min(1),
+  meta_schema: z.array(metaFieldDefinitionSchema),
+  sort_order: z.number().int(),
+  is_active: z.boolean(),
+  created_at: z.string(),
+});
+
+export interface RelationshipPreset {
+  id: string;
+  slug: string;
+  sourceCategory: string;
+  targetCategory: string;
+  label: string;
+  reverseLabel: string;
+  metaSchema: MetaFieldDefinition[];
+  sortOrder: number;
+  isActive: boolean;
+  createdAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Entry Links (unified cross-category link model — REV-43)
 // ---------------------------------------------------------------------------
 
 export const entryLinkSourceSchema = z.enum(["author", "ai"]);
 export type EntryLinkSource = z.infer<typeof entryLinkSourceSchema>;
 
-/**
- * Parses `codex_entry_links` table records.
- */
 export const codexEntryLinkRecordSchema = z.object({
   id: z.string().uuid(),
   work_id: z.string().uuid(),
+  preset_id: z.string().uuid(),
   from_entry_id: z.string().uuid(),
   to_entry_id: z.string().uuid(),
-  link_type: z.string().min(1),
-  description: z.string().nullable(),
+  meta: z.record(z.string(), z.unknown()).default({}),
+  note: z.string().nullable(),
   start_episode: z.number().int().nullable(),
   end_episode: z.number().int().nullable(),
   source: entryLinkSourceSchema,
@@ -266,22 +366,26 @@ export const codexEntryLinkRecordSchema = z.object({
   updated_at: z.string(),
 });
 
-/**
- * Domain model for a unified codex entry link.
- */
 export interface CodexEntryLink {
   id: string;
   workId: string;
+  presetId: string;
   fromEntryId: string;
   toEntryId: string;
-  linkType: string;
-  description: string | null;
+  meta: Record<string, unknown>;
+  note: string | null;
   startEpisode: number | null;
   endEpisode: number | null;
   source: EntryLinkSource;
   suggestionId: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface CodexEntryLinkWithDetails extends CodexEntryLink {
+  preset: RelationshipPreset;
+  fromEntry: { id: string; name: string; category: CodexCategory };
+  toEntry: { id: string; name: string; category: CodexCategory };
 }
 
 // ---------------------------------------------------------------------------
@@ -335,8 +439,9 @@ export interface CodexSuggestion {
  */
 export const linkSuggestionPayloadSchema = z.object({
   toEntryId: z.string().uuid(),
-  linkType: z.string().min(1).max(100),
-  description: z.string().max(2000).optional(),
+  presetSlug: z.string().min(1).max(100),
+  meta: z.record(z.string(), z.unknown()).optional(),
+  note: z.string().max(2000).optional(),
   startEpisode: z.number().int().min(1).optional(),
   endEpisode: z.number().int().min(1).optional(),
 });
@@ -647,12 +752,9 @@ const entryLinkBaseSchema = z.object({
   workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
   fromEntryId: z.string().uuid("시작 항목 ID 형식이 올바르지 않습니다."),
   toEntryId: z.string().uuid("대상 항목 ID 형식이 올바르지 않습니다."),
-  linkType: z
-    .string()
-    .trim()
-    .min(1, "연결 유형을 입력해주세요.")
-    .max(100, "연결 유형은 100자 이내여야 합니다."),
-  description: z.string().trim().max(2000, "설명은 2000자 이내여야 합니다.").optional(),
+  presetId: z.string().uuid("프리셋 ID 형식이 올바르지 않습니다."),
+  meta: z.record(z.string(), z.unknown()).optional().default({}),
+  note: z.string().trim().max(2000, "메모는 2000자 이내여야 합니다.").optional(),
   startEpisode: episodeRangeSchema.optional(),
   endEpisode: episodeRangeSchema.optional(),
 });
@@ -682,15 +784,17 @@ export const updateEntryLinkInputSchema = z
   .object({
     workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
     linkId: z.string().uuid("연결 ID 형식이 올바르지 않습니다."),
-    linkType: entryLinkBaseSchema.shape.linkType.optional(),
-    description: entryLinkBaseSchema.shape.description.optional(),
+    presetId: z.string().uuid("프리셋 ID 형식이 올바르지 않습니다.").optional(),
+    meta: z.record(z.string(), z.unknown()).optional(),
+    note: z.string().trim().max(2000, "메모는 2000자 이내여야 합니다.").nullable().optional(),
     startEpisode: nullableEpisodeRangeSchema.optional(),
     endEpisode: nullableEpisodeRangeSchema.optional(),
   })
   .refine(
     (value) =>
-      value.linkType !== undefined ||
-      value.description !== undefined ||
+      value.presetId !== undefined ||
+      value.meta !== undefined ||
+      value.note !== undefined ||
       value.startEpisode !== undefined ||
       value.endEpisode !== undefined,
     {
@@ -724,6 +828,17 @@ export const listEntryLinksInputSchema = z.object({
   entryId: z.string().uuid("항목 ID 형식이 올바르지 않습니다.").optional(),
 });
 
+// Preset-related input schemas
+export const listPresetsInputSchema = z.object({
+  sourceCategory: codexCategorySchema.optional(),
+});
+
+export const quickCreateEntryInputSchema = z.object({
+  workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
+  name: z.string().trim().min(1, "이름을 입력해주세요.").max(200, "이름은 200자 이내여야 합니다."),
+  category: codexCategorySchema,
+});
+
 // ---------------------------------------------------------------------------
 // Suggestion resolution action input schemas
 // ---------------------------------------------------------------------------
@@ -744,5 +859,7 @@ export type CreateEntryLinkInput = z.infer<typeof createEntryLinkInputSchema>;
 export type UpdateEntryLinkInput = z.infer<typeof updateEntryLinkInputSchema>;
 export type DeleteEntryLinkInput = z.infer<typeof deleteEntryLinkInputSchema>;
 export type ListEntryLinksInput = z.infer<typeof listEntryLinksInputSchema>;
+export type ListPresetsInput = z.infer<typeof listPresetsInputSchema>;
+export type QuickCreateEntryInput = z.infer<typeof quickCreateEntryInputSchema>;
 export type ListPendingSuggestionsInput = z.infer<typeof listPendingSuggestionsInputSchema>;
 export type ResolveSuggestionInput = z.infer<typeof resolveSuggestionInputSchema>;

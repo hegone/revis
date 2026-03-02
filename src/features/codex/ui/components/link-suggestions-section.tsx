@@ -1,8 +1,13 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { Sparkles, Check, X, Pencil } from "lucide-react";
-import type { CodexEntry, CodexSuggestion, CodexEntryLink } from "@/core/types/codex";
+import type {
+  CodexEntry,
+  CodexSuggestion,
+  CodexEntryLink,
+  RelationshipPreset,
+} from "@/core/types/codex";
 import { linkSuggestionPayloadSchema } from "@/core/types/codex";
 import { Button } from "@/core/ui/button";
 import { CategoryIcon } from "@/features/codex/ui/components/category-icon";
@@ -13,6 +18,7 @@ import { resolveLinkSuggestionAction } from "@/features/codex/actions";
 interface LinkSuggestionsSectionProps {
   suggestions: CodexSuggestion[];
   allEntries: CodexEntry[];
+  presets: RelationshipPreset[];
   workId: string;
   onSuggestionResolved: (
     suggestionId: string,
@@ -24,6 +30,7 @@ interface LinkSuggestionsSectionProps {
 export function LinkSuggestionsSection({
   suggestions,
   allEntries,
+  presets,
   workId,
   onSuggestionResolved,
 }: LinkSuggestionsSectionProps) {
@@ -31,6 +38,16 @@ export function LinkSuggestionsSection({
   const [resolvingIds, setResolvingIds] = useState<Set<string>>(new Set());
 
   const entryMap = new Map(allEntries.map((e) => [e.id, e]));
+
+  const presetBySlug = useMemo(
+    () => new Map(presets.map((p) => [p.slug, p])),
+    [presets],
+  );
+
+  const resolvePresetLabel = useCallback(
+    (slug: string): string => presetBySlug.get(slug)?.label ?? slug,
+    [presetBySlug],
+  );
 
   const handleResolve = useCallback(
     async (
@@ -62,10 +79,12 @@ export function LinkSuggestionsSection({
     async (
       suggestionId: string,
       formData: {
-        linkType?: string;
-        description?: string;
-        startEpisode?: number | null;
-        endEpisode?: number | null;
+        presetId: string;
+        toEntryId: string;
+        meta: Record<string, unknown>;
+        note?: string;
+        startEpisode?: number;
+        endEpisode?: number;
       },
     ) => {
       // Find the suggestion to get the original payload
@@ -75,6 +94,10 @@ export function LinkSuggestionsSection({
       const originalPayload = linkSuggestionPayloadSchema.safeParse(suggestion.suggestedData);
       if (!originalPayload.success) return;
 
+      // Resolve preset slug from the submitted presetId
+      const matchedPreset = presets.find((p) => p.id === formData.presetId);
+      const newPresetSlug = matchedPreset?.slug ?? originalPayload.data.presetSlug;
+
       setResolvingIds((prev) => new Set(prev).add(suggestionId));
       try {
         const result = await resolveLinkSuggestionAction({
@@ -82,17 +105,12 @@ export function LinkSuggestionsSection({
           suggestionId,
           resolution: "modified",
           modifiedPayload: {
-            toEntryId: originalPayload.data.toEntryId,
-            linkType: formData.linkType ?? originalPayload.data.linkType,
-            description: formData.description ?? originalPayload.data.description,
-            startEpisode:
-              formData.startEpisode === null
-                ? undefined
-                : (formData.startEpisode ?? originalPayload.data.startEpisode),
-            endEpisode:
-              formData.endEpisode === null
-                ? undefined
-                : (formData.endEpisode ?? originalPayload.data.endEpisode),
+            toEntryId: formData.toEntryId || originalPayload.data.toEntryId,
+            presetSlug: newPresetSlug,
+            meta: formData.meta,
+            note: formData.note,
+            startEpisode: formData.startEpisode,
+            endEpisode: formData.endEpisode,
           },
         });
         if (result.success) {
@@ -107,7 +125,7 @@ export function LinkSuggestionsSection({
         });
       }
     },
-    [workId, suggestions, onSuggestionResolved],
+    [workId, suggestions, presets, onSuggestionResolved],
   );
 
   const pendingRelationSuggestions = suggestions.filter(
@@ -128,6 +146,7 @@ export function LinkSuggestionsSection({
             : undefined;
           const toEntry = entryMap.get(payload.data.toEntryId);
           const isResolving = resolvingIds.has(suggestion.id);
+          const matchedPreset = presetBySlug.get(payload.data.presetSlug);
 
           if (modifyingId === suggestion.id) {
             return (
@@ -138,15 +157,24 @@ export function LinkSuggestionsSection({
                 </div>
                 <EntryLinkForm
                   mode="edit"
+                  currentEntryCategory={fromEntry?.category ?? "character"}
+                  presets={presets}
+                  availableEntries={allEntries.map((e) => ({
+                    id: e.id,
+                    name: e.name,
+                    category: e.category,
+                  }))}
                   initialData={{
-                    linkType: payload.data.linkType,
-                    description: payload.data.description,
-                    startEpisode: payload.data.startEpisode,
-                    endEpisode: payload.data.endEpisode,
+                    presetId: matchedPreset?.id,
+                    toEntryId: payload.data.toEntryId,
+                    meta: payload.data.meta ?? {},
+                    note: payload.data.note ?? null,
+                    startEpisode: payload.data.startEpisode ?? null,
+                    endEpisode: payload.data.endEpisode ?? null,
+                    preset: matchedPreset,
                   }}
                   onSubmit={(formData) => handleModifySubmit(suggestion.id, formData)}
                   onCancel={() => setModifyingId(null)}
-                  isSubmitting={isResolving}
                 />
               </div>
             );
@@ -155,7 +183,9 @@ export function LinkSuggestionsSection({
           return (
             <div
               key={suggestion.id}
-              className="rounded-lg border border-info/20 bg-info/5 p-3"
+              role="region"
+              aria-label={`AI 연결 제안: ${fromEntry?.name ?? "알 수 없음"} → ${toEntry?.name ?? "알 수 없음"}`}
+              className="animate-fade-in rounded-lg border border-info/20 bg-info/5 p-3"
             >
               <div className="mb-2 flex items-center gap-1 text-xs text-info">
                 <Sparkles size={12} />
@@ -180,10 +210,10 @@ export function LinkSuggestionsSection({
 
               <div className="mb-2 text-xs text-ink-muted">
                 <span className="rounded bg-surface px-1.5 py-0.5 font-medium">
-                  {payload.data.linkType}
+                  {resolvePresetLabel(payload.data.presetSlug)}
                 </span>
-                {payload.data.description && (
-                  <span className="ml-2">{payload.data.description}</span>
+                {payload.data.note && (
+                  <span className="ml-2">{payload.data.note}</span>
                 )}
               </div>
 
@@ -199,7 +229,8 @@ export function LinkSuggestionsSection({
                   size="sm"
                   onClick={() => handleResolve(suggestion.id, "approved")}
                   disabled={isResolving}
-                  className="gap-1 text-xs text-success"
+                  className="gap-1 text-xs text-success transition-colors duration-150 hover:bg-success/10"
+                  aria-label={`${toEntry?.name ?? "항목"} 연결 승인`}
                 >
                   <Check size={12} />
                   승인
@@ -209,7 +240,8 @@ export function LinkSuggestionsSection({
                   size="sm"
                   onClick={() => handleResolve(suggestion.id, "rejected")}
                   disabled={isResolving}
-                  className="gap-1 text-xs text-error"
+                  className="gap-1 text-xs text-error transition-colors duration-150 hover:bg-error/10"
+                  aria-label={`${toEntry?.name ?? "항목"} 연결 거부`}
                 >
                   <X size={12} />
                   거부
@@ -219,7 +251,8 @@ export function LinkSuggestionsSection({
                   size="sm"
                   onClick={() => setModifyingId(suggestion.id)}
                   disabled={isResolving}
-                  className="gap-1 text-xs text-info"
+                  className="gap-1 text-xs text-info transition-colors duration-150 hover:bg-info/10"
+                  aria-label={`${toEntry?.name ?? "항목"} 연결 수정`}
                 >
                   <Pencil size={12} />
                   수정

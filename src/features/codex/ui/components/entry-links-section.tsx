@@ -1,11 +1,16 @@
 "use client";
 
 import { useState, useCallback, useMemo } from "react";
-import { Plus, Pencil, Trash2, ArrowRight } from "lucide-react";
-import type { CodexEntry, CodexEntryLink } from "@/core/types/codex";
+import { Plus, Pencil, Trash2 } from "lucide-react";
+import type {
+  CodexCategory,
+  CodexEntry,
+  CodexEntryLinkWithDetails,
+  RelationshipPreset,
+} from "@/core/types/codex";
 import { Button } from "@/core/ui/button";
 import { CategoryIcon } from "@/features/codex/ui/components/category-icon";
-import { DetailSection } from "@/features/codex/ui/components/detail-section";
+import { CollapsibleSection } from "@/features/codex/ui/components/collapsible-section";
 import { EntryLinkForm } from "@/features/codex/ui/components/entry-link-form";
 import {
   createEntryLinkAction,
@@ -15,110 +20,167 @@ import {
 
 interface EntryLinksSectionProps {
   entry: CodexEntry;
-  links: CodexEntryLink[];
-  allEntries: CodexEntry[];
+  links: CodexEntryLinkWithDetails[];
+  presets: RelationshipPreset[];
+  allEntries: Array<{ id: string; name: string; category: CodexCategory }>;
   workId: string;
-  onLinksChange: (links: CodexEntryLink[]) => void;
+  onLinksChange: (links: CodexEntryLinkWithDetails[]) => void;
   onEntryClick: (entryId: string) => void;
+  onQuickCreate: (targetCategory: CodexCategory) => void;
 }
 
 function formatEpisodeRange(start: number | null, end: number | null): string | null {
   if (!start && !end) return null;
-  if (start && end) return `${start}–${end}화`;
+  if (start && end) return `${start}--${end}화`;
   if (start) return `${start}화~`;
   return `~${end}화`;
+}
+
+/** Renders inline meta values, e.g. "직책: 두목" */
+function renderMetaValues(
+  meta: Record<string, unknown>,
+  preset: RelationshipPreset,
+): React.ReactNode[] {
+  const chips: React.ReactNode[] = [];
+
+  for (const field of preset.metaSchema) {
+    const value = meta[field.key];
+    if (value === undefined || value === null || value === "") continue;
+    chips.push(
+      <span
+        key={field.key}
+        className="inline-flex items-center rounded bg-bg-alt px-1.5 py-0.5 text-[10px] text-ink-muted"
+      >
+        {field.label}: {String(value)}
+      </span>,
+    );
+  }
+
+  return chips;
 }
 
 export function EntryLinksSection({
   entry,
   links,
+  presets,
   allEntries,
   workId,
   onLinksChange,
   onEntryClick,
+  onQuickCreate,
 }: EntryLinksSectionProps) {
   const [showForm, setShowForm] = useState(false);
-  const [editingLink, setEditingLink] = useState<CodexEntryLink | null>(null);
+  const [editingLink, setEditingLink] = useState<CodexEntryLinkWithDetails | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const entryMap = useMemo(
-    () => new Map(allEntries.map((e) => [e.id, e])),
-    [allEntries],
-  );
+  // Group links by preset
+  const groupedLinks = useMemo(() => {
+    const groups = new Map<
+      string,
+      { preset: RelationshipPreset; links: CodexEntryLinkWithDetails[] }
+    >();
 
-  const outgoing = links.filter((l) => l.fromEntryId === entry.id);
-  const incoming = links.filter((l) => l.toEntryId === entry.id);
+    for (const link of links) {
+      const existing = groups.get(link.presetId);
+      if (existing) {
+        existing.links.push(link);
+      } else {
+        groups.set(link.presetId, { preset: link.preset, links: [link] });
+      }
+    }
 
-  const getOtherEntry = useCallback(
-    (link: CodexEntryLink) => {
-      const otherId = link.fromEntryId === entry.id ? link.toEntryId : link.fromEntryId;
-      return entryMap.get(otherId);
-    },
-    [entry.id, entryMap],
-  );
+    return Array.from(groups.values());
+  }, [links]);
 
   const handleCreate = useCallback(
     async (formData: {
       toEntryId: string;
-      linkType: string;
-      description?: string;
+      presetId: string;
+      meta?: Record<string, unknown>;
+      note?: string;
       startEpisode?: number;
       endEpisode?: number;
     }) => {
       setIsSubmitting(true);
       try {
-        const result = await createEntryLinkAction({
+        const actionResult = await createEntryLinkAction({
           workId,
           fromEntryId: entry.id,
           toEntryId: formData.toEntryId,
-          linkType: formData.linkType,
-          description: formData.description,
+          presetId: formData.presetId,
+          meta: formData.meta ?? {},
+          note: formData.note,
           startEpisode: formData.startEpisode,
           endEpisode: formData.endEpisode,
         });
-        if (result.success) {
-          onLinksChange([result.data.link, ...links]);
+        if (actionResult.success) {
+          const matchedPreset = presets.find((p) => p.id === formData.presetId);
+          const targetEntry = allEntries.find((e) => e.id === formData.toEntryId);
+          if (matchedPreset && targetEntry) {
+            const fullLink: CodexEntryLinkWithDetails = {
+              ...actionResult.data.link,
+              preset: matchedPreset,
+              fromEntry: { id: entry.id, name: entry.name, category: entry.category },
+              toEntry: { id: targetEntry.id, name: targetEntry.name, category: targetEntry.category },
+            };
+            onLinksChange([fullLink, ...links]);
+          }
           setShowForm(false);
         }
       } finally {
         setIsSubmitting(false);
       }
     },
-    [workId, entry.id, links, onLinksChange],
+    [workId, entry, links, presets, allEntries, onLinksChange],
   );
 
   const handleUpdate = useCallback(
     async (formData: {
-      linkType?: string;
-      description?: string;
+      presetId?: string;
+      meta?: Record<string, unknown>;
+      note?: string | null;
       startEpisode?: number | null;
       endEpisode?: number | null;
     }) => {
       if (!editingLink) return;
       setIsSubmitting(true);
       try {
-        const result = await updateEntryLinkAction({
+        const actionResult = await updateEntryLinkAction({
           workId,
           linkId: editingLink.id,
           ...formData,
         });
-        if (result.success) {
-          onLinksChange(links.map((l) => (l.id === editingLink.id ? result.data.link : l)));
+        if (actionResult.success) {
+          const updatedPreset = formData.presetId
+            ? presets.find((p) => p.id === formData.presetId) ?? editingLink.preset
+            : editingLink.preset;
+          const fullLink: CodexEntryLinkWithDetails = {
+            ...actionResult.data.link,
+            preset: updatedPreset,
+            fromEntry: editingLink.fromEntry,
+            toEntry: editingLink.toEntry,
+          };
+          onLinksChange(
+            links.map((l) => (l.id === editingLink.id ? fullLink : l)),
+          );
           setEditingLink(null);
         }
       } finally {
         setIsSubmitting(false);
       }
     },
-    [workId, editingLink, links, onLinksChange],
+    [workId, editingLink, links, presets, onLinksChange],
   );
 
   const handleDelete = useCallback(
     async (linkId: string) => {
+      const confirmed = window.confirm("이 관계를 삭제하시겠습니까?");
+      if (!confirmed) return;
+
       setIsSubmitting(true);
       try {
-        const result = await deleteEntryLinkAction({ workId, linkId });
-        if (result.success) {
+        const actionResult = await deleteEntryLinkAction({ workId, linkId });
+        if (actionResult.success) {
           onLinksChange(links.filter((l) => l.id !== linkId));
         }
       } finally {
@@ -128,28 +190,43 @@ export function EntryLinksSection({
     [workId, links, onLinksChange],
   );
 
-  const renderLinkRow = (link: CodexEntryLink) => {
-    const otherEntry = getOtherEntry(link);
-    if (!otherEntry) return null;
+  /** Resolve direction-aware display label and the other entry's info */
+  const resolveDirection = (link: CodexEntryLinkWithDetails) => {
+    const isOutgoing = link.fromEntryId === entry.id;
+    return {
+      label: isOutgoing ? link.preset.label : link.preset.reverseLabel,
+      otherEntry: isOutgoing ? link.toEntry : link.fromEntry,
+    };
+  };
 
+  const renderLinkRow = (link: CodexEntryLinkWithDetails) => {
+    const { label, otherEntry } = resolveDirection(link);
     const episodeRange = formatEpisodeRange(link.startEpisode, link.endEpisode);
+    const metaChips = renderMetaValues(link.meta, link.preset);
 
     return (
       <div
         key={link.id}
-        className="group flex items-center gap-2 rounded-lg px-3 py-2 transition-colors hover:bg-bg-alt"
+        className="group flex items-center gap-2 rounded-lg px-3 py-2 transition-colors duration-150 hover:bg-bg-alt"
       >
         <button
           type="button"
           onClick={() => onEntryClick(otherEntry.id)}
-          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+          className="flex min-w-0 flex-1 items-center gap-2 rounded text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
         >
-          <CategoryIcon category={otherEntry.category} size={14} />
+          <CategoryIcon category={otherEntry.category} size={14} showBackground />
+          <span className="shrink-0 text-[10px] font-medium text-ink-muted">
+            {label}
+          </span>
           <span className="truncate text-sm font-medium text-ink">
             {otherEntry.name}
           </span>
-          <span className="shrink-0 text-xs text-ink-muted">— {link.linkType}</span>
         </button>
+
+        {/* Inline meta values */}
+        {metaChips.length > 0 && (
+          <div className="flex shrink-0 items-center gap-1">{metaChips}</div>
+        )}
 
         {episodeRange && (
           <span className="shrink-0 text-[10px] text-ink-muted">{episodeRange}</span>
@@ -161,12 +238,12 @@ export function EntryLinksSection({
           </span>
         )}
 
-        <div className="flex shrink-0 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+        <div className="flex shrink-0 gap-0.5 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
           <button
             type="button"
             onClick={() => setEditingLink(link)}
-            className="rounded p-1 text-ink-muted hover:bg-surface hover:text-ink"
-            aria-label="연결 편집"
+            className="rounded p-1 text-ink-muted transition-colors duration-150 hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
+            aria-label="관계 편집"
           >
             <Pencil size={12} />
           </button>
@@ -174,8 +251,8 @@ export function EntryLinksSection({
             type="button"
             onClick={() => handleDelete(link.id)}
             disabled={isSubmitting}
-            className="rounded p-1 text-ink-muted hover:bg-error/10 hover:text-error"
-            aria-label="연결 삭제"
+            className="rounded p-1 text-ink-muted transition-colors duration-150 hover:bg-error/10 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
+            aria-label="관계 삭제"
           >
             <Trash2 size={12} />
           </button>
@@ -184,56 +261,59 @@ export function EntryLinksSection({
     );
   };
 
-  const hasLinks = outgoing.length > 0 || incoming.length > 0;
+  const hasLinks = links.length > 0;
 
   return (
-    <DetailSection title="연결">
+    <CollapsibleSection
+      title="관계"
+      sectionKey="entry-links"
+      count={links.length}
+      defaultOpen
+    >
       {hasLinks ? (
-        <div className="space-y-3">
-          {outgoing.length > 0 && (
-            <div>
-              <div className="mb-1 flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-                <ArrowRight size={10} />
-                <span>나가는 연결</span>
+        <div className="space-y-4">
+          {groupedLinks.map(({ preset, links: groupLinks }) => (
+            <div key={preset.id}>
+              <div className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                {preset.label} / {preset.reverseLabel}
               </div>
-              <div className="space-y-0.5">{outgoing.map(renderLinkRow)}</div>
-            </div>
-          )}
-          {incoming.length > 0 && (
-            <div>
-              <div className="mb-1 flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-ink-muted">
-                <ArrowRight size={10} className="rotate-180" />
-                <span>들어오는 연결</span>
+              <div className="space-y-0.5">
+                {groupLinks.map(renderLinkRow)}
               </div>
-              <div className="space-y-0.5">{incoming.map(renderLinkRow)}</div>
             </div>
-          )}
+          ))}
         </div>
       ) : (
-        <p className="text-xs text-ink-muted">연결된 항목이 없습니다.</p>
+        <p className="px-3 text-xs text-ink-muted">관계가 없습니다.</p>
       )}
 
       {/* Add / Edit form */}
       {editingLink ? (
         <EntryLinkForm
           mode="edit"
+          currentEntryCategory={entry.category}
+          availableEntries={allEntries.filter((e) => e.id !== entry.id)}
           initialData={{
-            linkType: editingLink.linkType,
-            description: editingLink.description ?? undefined,
+            presetId: editingLink.presetId,
+            preset: editingLink.preset,
+            meta: editingLink.meta,
+            note: editingLink.note ?? undefined,
             startEpisode: editingLink.startEpisode ?? undefined,
             endEpisode: editingLink.endEpisode ?? undefined,
           }}
+          presets={presets}
           onSubmit={handleUpdate}
           onCancel={() => setEditingLink(null)}
-          isSubmitting={isSubmitting}
         />
       ) : showForm ? (
         <EntryLinkForm
           mode="create"
+          currentEntryCategory={entry.category}
           availableEntries={allEntries.filter((e) => e.id !== entry.id)}
+          presets={presets}
           onSubmit={handleCreate}
           onCancel={() => setShowForm(false)}
-          isSubmitting={isSubmitting}
+          onQuickCreate={onQuickCreate}
         />
       ) : (
         <Button
@@ -243,9 +323,9 @@ export function EntryLinksSection({
           className="mt-2 gap-1 text-xs"
         >
           <Plus size={14} />
-          연결 추가
+          관계 추가
         </Button>
       )}
-    </DetailSection>
+    </CollapsibleSection>
   );
 }

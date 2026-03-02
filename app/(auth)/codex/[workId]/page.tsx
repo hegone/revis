@@ -7,6 +7,7 @@ import {
 } from "@/features/codex/services/codex-service";
 import { codexRepository } from "@/features/codex/data/codex-repository";
 import { characterRelationsRepository } from "@/features/codex/data/character-relations-repository";
+import { codexEntryLinksRepository } from "@/features/codex/data/codex-entry-links-repository";
 import { CodexPageContent } from "@/features/codex/ui/components/codex-page-content";
 import CodexLoading from "./loading";
 
@@ -23,7 +24,7 @@ export default async function CodexPage({ params }: CodexPageProps) {
   const { user, supabaseClient } = await requireAuthWithClient();
   const serviceContext = { supabaseClient, user };
 
-  const [entriesResult, relationsResult] = await Promise.all([
+  const [entriesResult, relationsResult, entryLinks] = await Promise.all([
     listCodexEntriesForWorkForUser({ workId }, {
       ...serviceContext,
       codexRepository,
@@ -32,6 +33,7 @@ export default async function CodexPage({ params }: CodexPageProps) {
       ...serviceContext,
       relationsRepository: characterRelationsRepository,
     }),
+    codexEntryLinksRepository.listForWork(supabaseClient, workId).catch(() => []),
   ]);
 
   if (!entriesResult.success) {
@@ -47,6 +49,7 @@ export default async function CodexPage({ params }: CodexPageProps) {
         workId={workId}
         initialEntries={entries}
         initialRelations={relations}
+        initialEntryLinks={entryLinks}
       />
     </Suspense>
   );

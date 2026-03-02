@@ -140,10 +140,10 @@ describe("CodexPageContent", () => {
 
   // --- Basic rendering ---
 
-  it("renders header with entry count", () => {
+  it("renders header with search and create button", () => {
     renderPage();
-    expect(screen.getByText("코덱스")).toBeInTheDocument();
-    expect(screen.getByText("설정 4개")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText(/설정 검색/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /새 설정/ })).toBeInTheDocument();
   });
 
   it("renders character section with character entries", () => {
@@ -160,8 +160,7 @@ describe("CodexPageContent", () => {
 
   it("renders empty state with no entries", () => {
     renderPage({ initialEntries: [] });
-    expect(screen.getByText("설정 0개")).toBeInTheDocument();
-    expect(screen.getByText("등록된 인물이 없습니다")).toBeInTheDocument();
+    expect(screen.getByText("등록된 등장인물이 없습니다")).toBeInTheDocument();
   });
 
   // --- Search filtering ---
@@ -230,26 +229,25 @@ describe("CodexPageContent", () => {
 
   it("shows all entries when 전체 status is selected", async () => {
     renderPage();
-    // Status filter "전체" is a plain button (not role="tab")
-    const allPlainButtons = screen.getAllByRole("button", { name: "전체" });
-    const draftButton = screen.getByRole("button", { name: "초안" });
-    const statusAllButton = allPlainButtons[0];
-
-    await userEvent.click(draftButton);
+    await userEvent.click(screen.getByRole("button", { name: "초안" }));
     expect(screen.queryByText("강하늘")).not.toBeInTheDocument();
-    await userEvent.click(statusAllButton);
+    // Click 전체 to show all
+    await userEvent.click(screen.getByRole("button", { name: "전체" }));
     expect(screen.getByText("강하늘")).toBeInTheDocument();
     expect(screen.getByText("이서연")).toBeInTheDocument();
   });
 
   // --- Episode range ---
 
-  it("activates coral border on episode range inputs", async () => {
+  it("activates coral style on episode range trigger when range is set", async () => {
     renderPage();
+    // Open popover first
+    const epTrigger = screen.getByRole("button", { name: /회차/ });
+    await userEvent.click(epTrigger);
     const epFromInput = screen.getByPlaceholderText("시작");
     await userEvent.type(epFromInput, "10");
-    const rangeContainer = epFromInput.closest("div.flex.items-center");
-    expect(rangeContainer).toHaveClass("border-coral");
+    // Trigger button should now reflect active state
+    expect(epTrigger).toHaveClass("border-coral");
   });
 
   // --- Combined: search + status ---
@@ -268,7 +266,7 @@ describe("CodexPageContent", () => {
 
   // --- Navigation ---
 
-  it("navigates to /codex/[workId]/new when create button is clicked", async () => {
+  it("navigates to new entry page when create button is clicked", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: /새 설정/ }));
     expect(mockPush).toHaveBeenCalledWith("/codex/work-1/new");

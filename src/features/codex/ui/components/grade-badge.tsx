@@ -8,19 +8,28 @@ const GRADE_STYLES: Record<string, { bg: string; text: string }> = {
   B: { bg: "bg-purple/10", text: "text-purple" },
   A: { bg: "bg-warning/10", text: "text-warning" },
   S: { bg: "bg-coral-light", text: "text-coral" },
-  SS: { bg: "bg-coral-light", text: "text-coral-dark" },
-  SSS: { bg: "bg-coral-light", text: "text-coral-dark" },
+  SS: { bg: "bg-warning/15", text: "text-warning" },
+  SSS: { bg: "bg-coral/15", text: "text-coral-dark" },
   "?": { bg: "bg-bg-alt", text: "text-ink-muted" },
 };
 
 const DEFAULT_STYLE = { bg: "bg-bg-alt", text: "text-ink-muted" };
 
+type GradeBadgeSize = "sm" | "md" | "lg";
+
+const SIZE_STYLES: Record<GradeBadgeSize, string> = {
+  sm: "px-1.5 py-0.5 text-xs",
+  md: "px-2 py-0.5 text-sm",
+  lg: "px-3 py-1 text-base",
+};
+
 interface GradeBadgeProps {
   grade: string | undefined;
+  size?: GradeBadgeSize;
   className?: string;
 }
 
-export function GradeBadge({ grade, className }: GradeBadgeProps) {
+export function GradeBadge({ grade, size = "sm", className }: GradeBadgeProps) {
   if (!grade) return null;
 
   const style = GRADE_STYLES[grade] ?? DEFAULT_STYLE;
@@ -28,7 +37,8 @@ export function GradeBadge({ grade, className }: GradeBadgeProps) {
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-xs font-bold",
+        "inline-flex items-center rounded-md font-mono font-bold",
+        SIZE_STYLES[size],
         style.bg,
         style.text,
         className,

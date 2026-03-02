@@ -2,23 +2,33 @@ import {
   User,
   Map,
   Sword,
-  Zap,
+  Flame,
   Building,
   CalendarDays,
-  Box,
+  Swords,
+  Dna,
+  Scale,
+  Clock,
+  Target,
+  Award,
   type LucideIcon,
 } from "lucide-react";
 import type { CodexCategory } from "@/core/types/codex";
 import { cn } from "@/core/utils/cn";
 
 const CATEGORY_CONFIG: Record<CodexCategory, { icon: LucideIcon; bg: string; text: string; label: string }> = {
-  character: { icon: User, bg: "bg-purple/10", text: "text-purple", label: "인물" },
-  place: { icon: Map, bg: "bg-success/10", text: "text-success", label: "장소" },
-  item: { icon: Sword, bg: "bg-warning/10", text: "text-warning", label: "아이템" },
-  skill: { icon: Zap, bg: "bg-info/10", text: "text-info", label: "스킬" },
-  organization: { icon: Building, bg: "bg-coral-light", text: "text-coral", label: "조직" },
-  event: { icon: CalendarDays, bg: "bg-ink-muted/10", text: "text-ink-light", label: "이벤트" },
-  custom: { icon: Box, bg: "bg-bg-alt", text: "text-ink-light", label: "커스텀" },
+  character: { icon: User, bg: "bg-violet-500/10", text: "text-violet-500", label: "등장인물" },
+  place: { icon: Map, bg: "bg-green-500/10", text: "text-green-600", label: "장소" },
+  item: { icon: Sword, bg: "bg-slate-500/10", text: "text-slate-600", label: "아이템" },
+  skill: { icon: Flame, bg: "bg-blue-500/10", text: "text-blue-500", label: "스킬" },
+  organization: { icon: Building, bg: "bg-red-500/10", text: "text-red-500", label: "조직" },
+  event: { icon: CalendarDays, bg: "bg-pink-500/10", text: "text-pink-500", label: "이벤트" },
+  faction: { icon: Swords, bg: "bg-rose-500/10", text: "text-rose-500", label: "세력" },
+  race: { icon: Dna, bg: "bg-cyan-500/10", text: "text-cyan-600", label: "종족" },
+  rule: { icon: Scale, bg: "bg-amber-500/10", text: "text-amber-600", label: "법칙" },
+  timeline: { icon: Clock, bg: "bg-indigo-500/10", text: "text-indigo-500", label: "시간선" },
+  quest: { icon: Target, bg: "bg-emerald-500/10", text: "text-emerald-600", label: "퀘스트" },
+  title: { icon: Award, bg: "bg-orange-500/10", text: "text-orange-500", label: "칭호" },
 };
 
 interface CategoryIconProps {
@@ -46,7 +56,7 @@ export function CategoryIcon({
           config.text,
           className,
         )}
-        style={{ width: size + 12, height: size + 12 }}
+        style={{ width: size + (size < 24 ? 16 : 20), height: size + (size < 24 ? 16 : 20) }}
       >
         <Icon size={size} />
       </span>

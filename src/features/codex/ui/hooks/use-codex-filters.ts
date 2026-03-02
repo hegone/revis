@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useCallback, useRef } from "react";
+import { useState, useMemo, useCallback, useRef, useEffect } from "react";
 import {
   useQueryState,
   parseAsString,
@@ -29,14 +29,21 @@ const WORLD_FILTER_VALUES = [
   "skill",
   "organization",
   "event",
-  "custom",
+  "faction",
+  "race",
+  "rule",
+  "timeline",
+  "quest",
+  "title",
 ] as const;
+const CHARACTER_SORT_VALUES = ["updated", "episode", "name", "grade"] as const;
 const WORLD_SORT_VALUES = ["updated", "episode", "name"] as const;
 const TAB_VALUES = ["all", "characters", "world"] as const;
 const VIEW_VALUES = ["grid", "list", "table"] as const;
 
 export type CodexTabValue = (typeof TAB_VALUES)[number];
 export type CodexViewMode = (typeof VIEW_VALUES)[number];
+export type CharacterSortKey = (typeof CHARACTER_SORT_VALUES)[number];
 
 interface UseCodexFiltersReturn {
   search: string;
@@ -52,6 +59,8 @@ interface UseCodexFiltersReturn {
   setWorldFilter: (value: WorldFilterValue) => void;
   worldSort: WorldSortKey;
   setWorldSort: (value: WorldSortKey) => void;
+  characterSort: CharacterSortKey;
+  setCharacterSort: (value: CharacterSortKey) => void;
   epFrom: string;
   setEpFrom: (value: string) => void;
   epTo: string;
@@ -100,6 +109,11 @@ export function useCodexFilters(
   const [worldSort, setWorldSortUrl] = useQueryState(
     "sort",
     parseAsStringLiteral(WORLD_SORT_VALUES).withDefault("updated").withOptions({ shallow: true }),
+  );
+
+  const [characterSort, setCharacterSortUrl] = useQueryState(
+    "csort",
+    parseAsStringLiteral(CHARACTER_SORT_VALUES).withDefault("updated").withOptions({ shallow: true }),
   );
 
   const [epFrom, setEpFromUrl] = useQueryState(
@@ -186,6 +200,13 @@ export function useCodexFilters(
     [setWorldSortUrl],
   );
 
+  const setCharacterSort = useCallback(
+    (value: CharacterSortKey) => {
+      void setCharacterSortUrl(value === "updated" ? null : value);
+    },
+    [setCharacterSortUrl],
+  );
+
   const setEpFrom = useCallback(
     (value: string) => {
       void setEpFromUrl(value || null);
@@ -207,9 +228,23 @@ export function useCodexFilters(
     [setTabUrl],
   );
 
+  // Restore saved view mode from localStorage on mount (when URL has no explicit ?view= param)
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.has("view")) return;
+    try {
+      const saved = localStorage.getItem("codex-view-mode") as CodexViewMode | null;
+      if (saved && (VIEW_VALUES as readonly string[]).includes(saved)) {
+        void setViewModeUrl(saved === "grid" ? null : saved);
+      }
+    } catch { /* localStorage unavailable */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only
+  }, []);
+
   const setViewMode = useCallback(
     (value: CodexViewMode) => {
       void setViewModeUrl(value === "grid" ? null : value);
+      try { localStorage.setItem("codex-view-mode", value); } catch { /* localStorage unavailable */ }
     },
     [setViewModeUrl],
   );
@@ -263,6 +298,8 @@ export function useCodexFilters(
     setWorldFilter,
     worldSort,
     setWorldSort,
+    characterSort,
+    setCharacterSort,
     epFrom,
     setEpFrom,
     epTo,
