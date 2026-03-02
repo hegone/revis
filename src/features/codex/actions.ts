@@ -612,3 +612,47 @@ export async function resolveLinkSuggestionAction(
 
   return resolveLinkSuggestionForWorkForUser(parsedInput.data, buildLinkServiceContext(contextResult.data));
 }
+
+// ---------------------------------------------------------------------------
+// Field-Level Update for Inline Editing (Codex UX Overhaul)
+// ---------------------------------------------------------------------------
+
+/**
+ * Updates individual fields of a codex entry for inline auto-save.
+ * Accepts a partial set of fields and delegates to the existing update service.
+ */
+export async function updateCodexEntryFieldAction(input: {
+  workId: string;
+  entryId: string;
+  fields: {
+    name?: string;
+    description?: string | null;
+    attributes?: Record<string, unknown>;
+    speechSamples?: string[];
+    firstEpisode?: number | null;
+    lastEpisode?: number | null;
+    status?: "confirmed" | "draft";
+  };
+}): Promise<Awaited<ReturnType<typeof updateCodexEntryForWorkForUser>>> {
+  const parsedInput = await parseInputOrValidationError(
+    updateCodexEntryInputSchema,
+    { workId: input.workId, entryId: input.entryId, ...input.fields },
+  );
+  if (!parsedInput.success) {
+    return parsedInput;
+  }
+
+  const contextResult = await createContextOrActionError();
+  if (!contextResult.success) {
+    return contextResult;
+  }
+
+  return updateCodexEntryForWorkForUser(parsedInput.data, {
+    supabaseClient: contextResult.data.supabaseClient,
+    user: contextResult.data.user,
+    codexRepository,
+    changelogRepository: codexChangelogRepository,
+    embeddingsRepository: codexEmbeddingsRepository,
+    embeddingClient: { generateEmbedding },
+  });
+}
