@@ -254,7 +254,7 @@ export function AuthCard({ redirectPath, errorCode }: AuthCardProps) {
               key={tab.key}
               type="button"
               className={cn(
-                "auth-animated flex-1 cursor-pointer rounded-[10px] border-none bg-none px-0 py-2.5 font-sans text-sm transition-all duration-250",
+                "auth-animated flex-1 cursor-pointer rounded-[10px] border-none bg-none px-0 py-2.5 font-sans text-sm transition-all duration-250 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50 focus-visible:ring-offset-2",
                 mode === tab.key
                   ? "bg-surface font-semibold text-foreground shadow-sm"
                   : "font-normal text-ink-muted",
@@ -342,27 +342,21 @@ export function AuthCard({ redirectPath, errorCode }: AuthCardProps) {
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               rightElement={
-                <span
+                <button
+                  type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="flex"
-                  role="button"
-                  tabIndex={0}
+                  className="flex cursor-pointer border-none bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50 focus-visible:rounded"
                   aria-label={showPassword ? "비밀번호 숨기기" : "비밀번호 보기"}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      setShowPassword(!showPassword);
-                    }
-                  }}
                 >
                   {showPassword ? <EyeOffIcon /> : <EyeIcon />}
-                </span>
+                </button>
               }
             />
 
             <div className="-mt-1.5 mb-[22px] text-right">
               <button
                 type="button"
-                className="auth-animated bg-none border-none cursor-pointer text-xs font-medium text-coral transition-all duration-200 hover:text-coral-dark"
+                className="auth-animated bg-none border-none cursor-pointer text-xs font-medium text-coral transition-all duration-200 hover:text-coral-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50 focus-visible:rounded"
                 style={{
                   background:
                     "linear-gradient(var(--coral), var(--coral)) no-repeat 0 100% / 0 1px",
@@ -405,7 +399,7 @@ export function AuthCard({ redirectPath, errorCode }: AuthCardProps) {
             아직 계정이 없으신가요?{" "}
             <button
               type="button"
-              className="auth-animated border-none bg-none cursor-pointer text-[13px] font-medium text-coral transition-all duration-200 hover:text-coral-dark"
+              className="auth-animated border-none bg-none cursor-pointer text-[13px] font-medium text-coral transition-all duration-200 hover:text-coral-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50 focus-visible:rounded"
               onClick={() => switchMode("signup")}
             >
               회원가입
@@ -471,20 +465,14 @@ export function AuthCard({ redirectPath, errorCode }: AuthCardProps) {
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               rightElement={
-                <span
+                <button
+                  type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="flex"
-                  role="button"
-                  tabIndex={0}
+                  className="flex cursor-pointer border-none bg-transparent p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50 focus-visible:rounded"
                   aria-label={showPassword ? "비밀번호 숨기기" : "비밀번호 보기"}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") {
-                      setShowPassword(!showPassword);
-                    }
-                  }}
                 >
                   {showPassword ? <EyeOffIcon /> : <EyeIcon />}
-                </span>
+                </button>
               }
             />
 
@@ -494,7 +482,7 @@ export function AuthCard({ redirectPath, errorCode }: AuthCardProps) {
               <button
                 type="button"
                 className={cn(
-                  "auth-animated mt-px flex h-[18px] w-[18px] flex-shrink-0 cursor-pointer items-center justify-center rounded-[5px] border-[1.5px] transition-all duration-200",
+                  "auth-animated mt-px flex h-[18px] w-[18px] flex-shrink-0 cursor-pointer items-center justify-center rounded-[5px] border-[1.5px] transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50 focus-visible:ring-offset-2",
                   agreedToTerms
                     ? "scale-[1.08] border-coral bg-coral"
                     : "border-border bg-surface",
@@ -514,19 +502,21 @@ export function AuthCard({ redirectPath, errorCode }: AuthCardProps) {
                 )}
               </button>
               <span className="text-xs font-light leading-relaxed text-ink-light">
-                <button
-                  type="button"
-                  className="border-none bg-none cursor-pointer text-xs font-medium text-coral hover:text-coral-dark"
+                <a
+                  href="/terms"
+                  target="_blank"
+                  className="text-xs font-medium text-coral hover:text-coral-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50 focus-visible:rounded"
                 >
                   이용약관
-                </button>
+                </a>
                 과{" "}
-                <button
-                  type="button"
-                  className="border-none bg-none cursor-pointer text-xs font-medium text-coral hover:text-coral-dark"
+                <a
+                  href="/privacy"
+                  target="_blank"
+                  className="text-xs font-medium text-coral hover:text-coral-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50 focus-visible:rounded"
                 >
                   개인정보처리방침
-                </button>
+                </a>
                 에 동의합니다.
               </span>
             </div>
@@ -557,7 +547,7 @@ export function AuthCard({ redirectPath, errorCode }: AuthCardProps) {
             이미 계정이 있으신가요?{" "}
             <button
               type="button"
-              className="auth-animated border-none bg-none cursor-pointer text-[13px] font-medium text-coral transition-all duration-200 hover:text-coral-dark"
+              className="auth-animated border-none bg-none cursor-pointer text-[13px] font-medium text-coral transition-all duration-200 hover:text-coral-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50 focus-visible:rounded"
               onClick={() => switchMode("login")}
             >
               로그인
@@ -617,7 +607,7 @@ export function AuthCard({ redirectPath, errorCode }: AuthCardProps) {
           <p className="mt-[22px] text-center text-[13px] font-light text-ink-muted">
             <button
               type="button"
-              className="auth-animated border-none bg-none cursor-pointer text-[13px] font-medium text-coral transition-all duration-200 hover:text-coral-dark"
+              className="auth-animated border-none bg-none cursor-pointer text-[13px] font-medium text-coral transition-all duration-200 hover:text-coral-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50 focus-visible:rounded"
               onClick={() => switchMode("login")}
             >
               &larr; 로그인으로 돌아가기

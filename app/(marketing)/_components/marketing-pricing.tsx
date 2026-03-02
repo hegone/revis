@@ -67,6 +67,7 @@ export function MarketingPricing({ plans, colors }: MarketingPricingProps) {
               key={String(value)}
               type="button"
               onClick={() => setAnnual(value)}
+              aria-pressed={annual === value}
               style={{
                 padding: "8px 20px",
                 borderRadius: 100,
@@ -76,7 +77,7 @@ export function MarketingPricing({ plans, colors }: MarketingPricingProps) {
                 color: annual === value ? colors.ink : colors.inkMuted,
                 background: annual === value ? colors.surface : "transparent",
                 boxShadow: annual === value ? "0 1px 4px rgba(0,0,0,0.06)" : "none",
-                transition: "all .25s",
+                transition: "color .25s, background .25s, box-shadow .25s",
                 display: "flex",
                 alignItems: "center",
                 gap: 6,

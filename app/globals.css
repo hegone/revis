@@ -122,8 +122,16 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .auth-animated {
+  .auth-animated,
+  .animate-card-enter,
+  .animate-slide-in-right,
+  .animate-shake-subtle,
+  .animate-dialog-in,
+  .animate-scale-in,
+  .animate-slide-up,
+  .animate-fade-in {
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
   }
 }
@@ -187,6 +195,11 @@ body {
 
 .animate-slide-up {
   animation: slide-up 0.2s ease-out;
+}
+
+/* Stagger card entrance animation */
+.animate-card-enter {
+  animation: slide-up 0.3s ease-out backwards;
 }
 
 /* Delete-target card: gentle shake once */
@@ -256,5 +269,32 @@ body {
 
 .animate-scale-in {
   animation: scale-in 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Skip link — visually hidden until focused */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: auto;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  z-index: -1;
+}
+
+.skip-link:focus {
+  left: 16px;
+  top: 16px;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  z-index: 9999;
+  padding: 8px 16px;
+  background: var(--coral);
+  color: white;
+  border-radius: var(--radius);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
 }
 

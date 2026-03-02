@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { NuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { CodexEntry, CharacterRelation } from "@/core/types/codex";
 import { ToastProvider } from "@/core/ui/toast";
 import { CodexPageContent } from "@/features/codex/ui/components/codex-page-content";
@@ -83,16 +84,21 @@ const MOCK_ENTRIES: CodexEntry[] = [
 
 const MOCK_RELATIONS: CharacterRelation[] = [];
 
-function renderPage(overrides: Partial<React.ComponentProps<typeof CodexPageContent>> = {}) {
+function renderPage(
+  overrides: Partial<React.ComponentProps<typeof CodexPageContent>> = {},
+  searchParams: Record<string, string> = {},
+) {
   return render(
-    <ToastProvider>
-      <CodexPageContent
-        workId="work-1"
-        initialEntries={MOCK_ENTRIES}
-        initialRelations={MOCK_RELATIONS}
-        {...overrides}
-      />
-    </ToastProvider>,
+    <NuqsTestingAdapter searchParams={searchParams}>
+      <ToastProvider>
+        <CodexPageContent
+          workId="work-1"
+          initialEntries={MOCK_ENTRIES}
+          initialRelations={MOCK_RELATIONS}
+          {...overrides}
+        />
+      </ToastProvider>
+    </NuqsTestingAdapter>,
   );
 }
 
@@ -129,7 +135,9 @@ describe("CodexPageContent", () => {
     renderPage();
     const searchInput = screen.getByPlaceholderText(/설정 검색/);
     await userEvent.type(searchInput, "강하늘");
-    expect(screen.getByText("강하늘")).toBeInTheDocument();
+    // Matching entry present (may appear in list + dropdown)
+    expect(screen.getAllByText("강하늘").length).toBeGreaterThanOrEqual(1);
+    // Non-matching entries absent from both list and dropdown
     expect(screen.queryByText("이서연")).not.toBeInTheDocument();
     expect(screen.queryByText("검의 학교")).not.toBeInTheDocument();
     expect(screen.queryByText("성검")).not.toBeInTheDocument();
@@ -139,9 +147,9 @@ describe("CodexPageContent", () => {
     renderPage();
     const searchInput = screen.getByPlaceholderText(/설정 검색/);
     await userEvent.type(searchInput, "검");
-    // "검의 학교" and "성검" match, "검" also not in character names except partial
-    expect(screen.getByText("검의 학교")).toBeInTheDocument();
-    expect(screen.getByText("성검")).toBeInTheDocument();
+    // Matching entries present (may appear in list + dropdown)
+    expect(screen.getAllByText("검의 학교").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("성검").length).toBeGreaterThanOrEqual(1);
   });
 
   it("restores all entries when search is cleared", async () => {
@@ -187,11 +195,13 @@ describe("CodexPageContent", () => {
 
   it("shows all entries when 전체 status is selected", async () => {
     renderPage();
-    // Use the status filter segment buttons (in the header filter bar)
-    const statusButtons = screen.getAllByRole("button", { name: "전체" });
+    // Status filter "전체" is a plain button (not role="tab")
+    // Tab bar also has "전체" but with role="tab", and world category filter has another
+    // Find status filter buttons specifically — they are plain buttons, not tabs
+    const allPlainButtons = screen.getAllByRole("button", { name: "전체" });
     const draftButton = screen.getByRole("button", { name: "초안" });
-    // The first "전체" is the status filter in header
-    const statusAllButton = statusButtons[0];
+    // The status filter "전체" is the first plain (non-tab) button named "전체"
+    const statusAllButton = allPlainButtons[0];
 
     await userEvent.click(draftButton);
     expect(screen.queryByText("강하늘")).not.toBeInTheDocument();
@@ -218,8 +228,8 @@ describe("CodexPageContent", () => {
     await userEvent.click(screen.getByRole("button", { name: "초안" }));
     const searchInput = screen.getByPlaceholderText(/설정 검색/);
     await userEvent.type(searchInput, "성검");
-    // Only draft entry matching "성검"
-    expect(screen.getByText("성검")).toBeInTheDocument();
+    // Matching entry present (may appear in list + dropdown)
+    expect(screen.getAllByText("성검").length).toBeGreaterThanOrEqual(1);
     expect(screen.queryByText("검의 학교")).not.toBeInTheDocument(); // confirmed
     expect(screen.queryByText("강하늘")).not.toBeInTheDocument(); // confirmed
     expect(screen.queryByText("이서연")).not.toBeInTheDocument(); // no match

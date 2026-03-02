@@ -11,6 +11,7 @@ interface CharacterCardProps {
   isProtagonist: boolean;
   relations: CharacterRelation[];
   recentChanges: CodexChangelog[];
+  characterNames: Map<string, string>;
   epRange: { from: number | null; to: number | null };
   onClick: () => void;
 }
@@ -18,10 +19,10 @@ interface CharacterCardProps {
 const GRADE_TOP_BAR_COLORS: Record<string, string> = {
   F: "bg-ink-muted/30",
   E: "bg-info/40",
-  D: "bg-info/50",
-  C: "bg-success/50",
-  B: "bg-warning/50",
-  A: "bg-purple/50",
+  D: "bg-success/50",
+  C: "bg-info/50",
+  B: "bg-purple/50",
+  A: "bg-warning/50",
   S: "bg-coral/60",
   SS: "bg-coral/70",
   SSS: "bg-coral/80",
@@ -37,14 +38,17 @@ export function CharacterCard({
   isProtagonist,
   relations,
   recentChanges,
+  characterNames,
   epRange,
   onClick,
 }: CharacterCardProps) {
   const attrs = entry.attributes;
   const grade = typeof attrs.grade === "string" ? attrs.grade : undefined;
+  const role = typeof attrs.role === "string" ? attrs.role : undefined;
   const appearance = typeof attrs.appearance === "string" ? attrs.appearance : undefined;
   const affiliation = typeof attrs.affiliation === "string" ? attrs.affiliation : undefined;
   const skills = Array.isArray(attrs.skills) ? (attrs.skills as string[]) : undefined;
+  const mentionCount = recentChanges.length;
   const inRange = isInEpRange(entry, epRange);
   const hasActiveRange = epRange.from !== null || epRange.to !== null;
   const dimmed = hasActiveRange && !inRange;
@@ -74,6 +78,9 @@ export function CharacterCard({
               {entry.name}
             </span>
             <GradeBadge grade={grade} />
+            {role && (
+              <span className="truncate text-xs text-ink-muted">{role}</span>
+            )}
             {affiliation && (
               <span className="truncate text-xs text-ink-muted">{affiliation}</span>
             )}
@@ -95,6 +102,9 @@ export function CharacterCard({
                 {entry.firstEpisode ?? "?"}–{entry.lastEpisode ?? "?"}화
               </span>
             )}
+            {mentionCount > 0 && (
+              <span className="font-mono">{mentionCount}회</span>
+            )}
           </div>
 
           {/* Speech sample */}
@@ -104,10 +114,10 @@ export function CharacterCard({
                 <div
                   key={i}
                   className={cn(
-                    "rounded-lg px-3 py-1.5 text-xs italic text-ink-light",
+                    "px-3 py-1.5 text-xs italic text-ink-light",
                     isProtagonist
-                      ? "bg-coral-light border border-coral/10"
-                      : "bg-bg-alt",
+                      ? "rounded-[2px_10px_10px_10px] bg-coral-light border border-coral/10"
+                      : "border-l-2 border-coral/30 bg-bg-alt rounded-r-lg",
                   )}
                 >
                   &ldquo;{sample}&rdquo;
@@ -125,12 +135,17 @@ export function CharacterCard({
               <div className="mb-3">
                 <p className="mb-1.5 text-xs font-medium text-ink-muted">관계</p>
                 <div className="space-y-1">
-                  {relations.slice(0, 4).map((rel) => (
-                    <div key={rel.id} className="flex items-center gap-1.5 text-xs text-ink-light">
-                      <span className="h-1 w-1 rounded-full bg-coral/40" />
-                      <span className="truncate">{rel.relationType}</span>
-                    </div>
-                  ))}
+                  {relations.slice(0, 4).map((rel) => {
+                    const otherId = rel.characterAId === entry.id ? rel.characterBId : rel.characterAId;
+                    const otherName = characterNames.get(otherId) ?? "알 수 없음";
+                    return (
+                      <div key={rel.id} className="flex items-center gap-1.5 text-xs text-ink-light">
+                        <span className="h-1 w-1 rounded-full bg-coral/40" />
+                        <span className="truncate font-medium text-ink">{otherName}</span>
+                        <span className="truncate text-ink-muted">{rel.relationType}</span>
+                      </div>
+                    );
+                  })}
                   {relations.length > 4 && (
                     <p className="text-xs text-ink-muted">+{relations.length - 4}개</p>
                   )}
@@ -148,6 +163,13 @@ export function CharacterCard({
                       <span className="font-medium text-ink-light">
                         {change.fieldName ?? change.changeType}
                       </span>
+                      {change.oldValue != null && change.newValue != null && (
+                        <span className="ml-1">
+                          <span className="line-through opacity-50">{String(change.oldValue).slice(0, 20)}</span>
+                          <span className="mx-0.5">→</span>
+                          <span>{String(change.newValue).slice(0, 20)}</span>
+                        </span>
+                      )}
                     </div>
                   ))}
                 </div>

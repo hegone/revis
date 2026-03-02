@@ -1,9 +1,15 @@
 "use client";
 
-import type { CodexEntry, CharacterRelation, CodexChangelog } from "@/core/types/codex";
+import type { CodexEntry, CodexEntryLink, CharacterRelation, CodexChangelog } from "@/core/types/codex";
 import { GradeBadge } from "@/features/codex/ui/components/grade-badge";
 import { CodexStatusBadge } from "@/features/codex/ui/components/codex-status-badge";
 import { DetailSection } from "@/features/codex/ui/components/detail-section";
+import { EntryLinksSection } from "@/features/codex/ui/components/entry-links-section";
+
+interface KeyMoment {
+  ep: number;
+  label: string;
+}
 
 interface CharacterAttributes {
   appearance?: string;
@@ -13,22 +19,33 @@ interface CharacterAttributes {
   grade?: string;
   gradeHistory?: string[];
   skills?: string[];
+  keyMoments?: KeyMoment[];
 }
 
 interface CharacterDetailViewProps {
   entry: CodexEntry;
   relations: CharacterRelation[];
+  entryLinks: CodexEntryLink[];
+  allEntries: CodexEntry[];
+  workId: string;
   changelog: CodexChangelog[];
   characterNames: Map<string, string>;
   onRelationClick: (characterId: string) => void;
+  onLinksChange: (links: CodexEntryLink[]) => void;
+  onEntryClick: (entryId: string) => void;
 }
 
 export function CharacterDetailView({
   entry,
   relations,
+  entryLinks,
+  allEntries,
+  workId,
   changelog,
   characterNames,
   onRelationClick,
+  onLinksChange,
+  onEntryClick,
 }: CharacterDetailViewProps) {
   const attrs = entry.attributes as CharacterAttributes;
 
@@ -54,7 +71,7 @@ export function CharacterDetailView({
             {entry.speechSamples.map((sample, i) => (
               <div
                 key={i}
-                className="rounded-lg border border-coral/10 bg-coral-light px-3 py-2 text-sm italic text-ink-light"
+                className="rounded-[2px_10px_10px_10px] border border-coral/10 bg-coral-light px-3 py-2 text-sm italic text-ink-light"
               >
                 &ldquo;{sample}&rdquo;
               </div>
@@ -107,7 +124,24 @@ export function CharacterDetailView({
         </DetailSection>
       )}
 
-      {/* Relations */}
+      {/* Key moments */}
+      {attrs.keyMoments && attrs.keyMoments.length > 0 && (
+        <DetailSection title="주요 장면">
+          <div className="relative border-l-2 border-border pl-4">
+            {attrs.keyMoments.map((moment, i) => (
+              <div key={i} className="relative mb-3 last:mb-0">
+                <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full border-2 border-surface bg-info" />
+                <div className="flex items-baseline gap-2">
+                  <span className="font-mono text-xs text-ink-muted">{moment.ep}화</span>
+                  <p className="text-sm text-ink-light">{moment.label}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </DetailSection>
+      )}
+
+      {/* Relations (legacy character_relations — kept for compatibility) */}
       {relations.length > 0 && (
         <DetailSection title="관계">
           <div className="space-y-2">
@@ -136,6 +170,16 @@ export function CharacterDetailView({
           </div>
         </DetailSection>
       )}
+
+      {/* Entry Links (unified cross-category) */}
+      <EntryLinksSection
+        entry={entry}
+        links={entryLinks}
+        allEntries={allEntries}
+        workId={workId}
+        onLinksChange={onLinksChange}
+        onEntryClick={onEntryClick}
+      />
 
       {/* Episode range + changelog */}
       <div className="mt-6 border-t border-border pt-4">

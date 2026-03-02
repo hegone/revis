@@ -8,18 +8,24 @@ import { usersRepository } from "@/core/db/users-repository";
 import {
   createCharacterRelationInputSchema,
   createCodexEntryInputSchema,
+  createEntryLinkInputSchema,
   deleteCharacterRelationInputSchema,
   deleteCodexEntryInputSchema,
+  deleteEntryLinkInputSchema,
   getCodexChangelogInputSchema,
   getCodexEntryInputSchema,
   getRecentCodexChangesInputSchema,
   listCharacterRelationsInputSchema,
   listCodexEntriesInputSchema,
+  listEntryLinksInputSchema,
+  listPendingSuggestionsInputSchema,
   refreshCodexEmbeddingsInputSchema,
+  resolveSuggestionInputSchema,
   semanticSearchParamsSchema,
   searchCodexEntriesInputSchema,
   updateCharacterRelationInputSchema,
   updateCodexEntryInputSchema,
+  updateEntryLinkInputSchema,
 } from "@/core/types/codex";
 import { logger } from "@/core/utils/logger";
 import {
@@ -44,6 +50,17 @@ import { codexRepository } from "@/features/codex/data/codex-repository";
 import { codexEmbeddingsRepository } from "@/features/codex/data/codex-embeddings-repository";
 import { codexChangelogRepository } from "@/features/codex/data/codex-changelog-repository";
 import { characterRelationsRepository } from "@/features/codex/data/character-relations-repository";
+import { codexEntryLinksRepository } from "@/features/codex/data/codex-entry-links-repository";
+import { codexSuggestionsRepository } from "@/features/codex/data/codex-suggestions-repository";
+import {
+  createEntryLinkForWorkForUser,
+  deleteEntryLinkForWorkForUser,
+  listEntryLinksForEntryForUser,
+  listEntryLinksForWorkForUser,
+  listPendingSuggestionsForWorkForUser,
+  resolveLinkSuggestionForWorkForUser,
+  updateEntryLinkForWorkForUser,
+} from "@/features/codex/services/codex-link-service";
 
 type ServiceContext = {
   supabaseClient: Awaited<ReturnType<typeof createServerSupabaseClient>>;
@@ -495,4 +512,103 @@ export async function deleteCharacterRelationAction(
     user: contextResult.data.user,
     relationsRepository: characterRelationsRepository,
   });
+}
+
+// ---------------------------------------------------------------------------
+// Entry Links (unified cross-category link model — REV-38)
+// ---------------------------------------------------------------------------
+
+function buildLinkServiceContext(ctx: ServiceContext) {
+  return {
+    supabaseClient: ctx.supabaseClient,
+    user: ctx.user,
+    codexRepository,
+    entryLinksRepository: codexEntryLinksRepository,
+    suggestionsRepository: codexSuggestionsRepository,
+  };
+}
+
+export async function listEntryLinksAction(
+  input: unknown,
+): Promise<Awaited<ReturnType<typeof listEntryLinksForWorkForUser | typeof listEntryLinksForEntryForUser>>> {
+  const parsedInput = await parseInputOrValidationError(listEntryLinksInputSchema, input);
+  if (!parsedInput.success) return parsedInput;
+
+  const contextResult = await createContextOrActionError();
+  if (!contextResult.success) return contextResult;
+
+  const serviceCtx = buildLinkServiceContext(contextResult.data);
+
+  if (parsedInput.data.entryId) {
+    return listEntryLinksForEntryForUser(
+      { workId: parsedInput.data.workId, entryId: parsedInput.data.entryId },
+      serviceCtx,
+    );
+  }
+
+  return listEntryLinksForWorkForUser({ workId: parsedInput.data.workId }, serviceCtx);
+}
+
+export async function createEntryLinkAction(
+  input: unknown,
+): Promise<Awaited<ReturnType<typeof createEntryLinkForWorkForUser>>> {
+  const parsedInput = await parseInputOrValidationError(createEntryLinkInputSchema, input);
+  if (!parsedInput.success) return parsedInput;
+
+  const contextResult = await createContextOrActionError();
+  if (!contextResult.success) return contextResult;
+
+  return createEntryLinkForWorkForUser(parsedInput.data, buildLinkServiceContext(contextResult.data));
+}
+
+export async function updateEntryLinkAction(
+  input: unknown,
+): Promise<Awaited<ReturnType<typeof updateEntryLinkForWorkForUser>>> {
+  const parsedInput = await parseInputOrValidationError(updateEntryLinkInputSchema, input);
+  if (!parsedInput.success) return parsedInput;
+
+  const contextResult = await createContextOrActionError();
+  if (!contextResult.success) return contextResult;
+
+  return updateEntryLinkForWorkForUser(parsedInput.data, buildLinkServiceContext(contextResult.data));
+}
+
+export async function deleteEntryLinkAction(
+  input: unknown,
+): Promise<Awaited<ReturnType<typeof deleteEntryLinkForWorkForUser>>> {
+  const parsedInput = await parseInputOrValidationError(deleteEntryLinkInputSchema, input);
+  if (!parsedInput.success) return parsedInput;
+
+  const contextResult = await createContextOrActionError();
+  if (!contextResult.success) return contextResult;
+
+  return deleteEntryLinkForWorkForUser(parsedInput.data, buildLinkServiceContext(contextResult.data));
+}
+
+// ---------------------------------------------------------------------------
+// Suggestion Resolution (REV-38)
+// ---------------------------------------------------------------------------
+
+export async function listPendingLinkSuggestionsAction(
+  input: unknown,
+): Promise<Awaited<ReturnType<typeof listPendingSuggestionsForWorkForUser>>> {
+  const parsedInput = await parseInputOrValidationError(listPendingSuggestionsInputSchema, input);
+  if (!parsedInput.success) return parsedInput;
+
+  const contextResult = await createContextOrActionError();
+  if (!contextResult.success) return contextResult;
+
+  return listPendingSuggestionsForWorkForUser(parsedInput.data, buildLinkServiceContext(contextResult.data));
+}
+
+export async function resolveLinkSuggestionAction(
+  input: unknown,
+): Promise<Awaited<ReturnType<typeof resolveLinkSuggestionForWorkForUser>>> {
+  const parsedInput = await parseInputOrValidationError(resolveSuggestionInputSchema, input);
+  if (!parsedInput.success) return parsedInput;
+
+  const contextResult = await createContextOrActionError();
+  if (!contextResult.success) return contextResult;
+
+  return resolveLinkSuggestionForWorkForUser(parsedInput.data, buildLinkServiceContext(contextResult.data));
 }

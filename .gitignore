@@ -13,6 +13,9 @@
 # testing
 /coverage
 
+# playwright-cli runtime artifacts
+.playwright-cli/
+
 # next.js
 /.next/
 /out/

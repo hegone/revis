@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import {
@@ -48,7 +49,9 @@ export default function RootLayout({
         suppressHydrationWarning
         className={`${notoSansKr.variable} ${notoSerifKr.variable} ${libreBodoni.variable} ${jetBrainsMono.variable} antialiased`}
       >
-        {children}
+        <NuqsAdapter>
+          {children}
+        </NuqsAdapter>
         <Analytics />
         <SpeedInsights />
       </body>

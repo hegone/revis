@@ -29,7 +29,7 @@ import { TiptapEditor } from "./tiptap-editor";
 import { EditorTitleBar } from "./editor-title-bar";
 import { EditorToolbar } from "./editor-toolbar";
 import { EditorFooter } from "./editor-footer";
-import { ResizeHandle } from "./resize-handle";
+import { ResizeHandle } from "@/core/ui/resize-handle";
 import { useEditorApi } from "../hooks/use-editor-api";
 import { useAutosave } from "../hooks/use-autosave";
 import { useWritingTimer } from "../hooks/use-writing-timer";

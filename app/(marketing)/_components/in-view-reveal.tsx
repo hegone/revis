@@ -2,6 +2,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
+import { useMediaQuery } from "@/core/hooks/use-media-query";
 
 interface InViewRevealProps {
   children: ReactNode;
@@ -12,6 +13,7 @@ interface InViewRevealProps {
 
 /**
  * Reveals content when the wrapper first intersects the viewport.
+ * Respects prefers-reduced-motion by showing content immediately.
  */
 export function InViewReveal({
   children,
@@ -20,9 +22,12 @@ export function InViewReveal({
   style = {},
 }: InViewRevealProps) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
+    if (reduceMotion) return;
+
     const element = ref.current;
     if (!element || visible) return;
 
@@ -46,7 +51,16 @@ export function InViewReveal({
 
     observer.observe(element);
     return () => observer.disconnect();
-  }, [visible]);
+  }, [visible, reduceMotion]);
+
+  // Skip animation entirely for reduced-motion preference
+  if (reduceMotion) {
+    return (
+      <div ref={ref} className={className} style={style}>
+        {children}
+      </div>
+    );
+  }
 
   return (
     <div

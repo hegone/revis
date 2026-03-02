@@ -1,6 +1,7 @@
 "use client";
 
 import type { CodexEntry } from "@/core/types/codex";
+import { Sparkles } from "lucide-react";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
 import { GradeBadge } from "@/features/codex/ui/components/grade-badge";
 import { CodexStatusBadge } from "@/features/codex/ui/components/codex-status-badge";
@@ -9,10 +10,11 @@ import { cn } from "@/core/utils/cn";
 interface WorldEntryRowProps {
   entry: CodexEntry;
   dimmed: boolean;
+  hasAiChanges?: boolean;
   onClick: () => void;
 }
 
-export function WorldEntryRow({ entry, dimmed, onClick }: WorldEntryRowProps) {
+export function WorldEntryRow({ entry, dimmed, hasAiChanges, onClick }: WorldEntryRowProps) {
   const rawGrade = entry.attributes.grade;
   const grade = typeof rawGrade === "string" ? rawGrade : undefined;
 
@@ -21,13 +23,11 @@ export function WorldEntryRow({ entry, dimmed, onClick }: WorldEntryRowProps) {
       type="button"
       onClick={onClick}
       className={cn(
-        "group flex w-full items-center gap-3 rounded-lg border bg-surface px-4 py-3 text-left transition-all",
-        entry.status === "draft"
-          ? "border-dashed border-warning/50"
-          : "border-border",
+        "group flex w-full items-center gap-3 border-b border-border px-4 py-3 text-left transition-all last:border-b-0",
+        entry.status === "draft" && "border-dashed border-warning/50",
         dimmed
           ? "opacity-40"
-          : "hover:bg-bg-alt hover:shadow-sm",
+          : "hover:bg-bg-alt hover:rounded-lg hover:-mx-0 hover:shadow-sm",
       )}
     >
       {/* Category icon */}
@@ -40,6 +40,12 @@ export function WorldEntryRow({ entry, dimmed, onClick }: WorldEntryRowProps) {
             {entry.name}
           </span>
           <GradeBadge grade={grade} />
+          {hasAiChanges && (
+            <span className="inline-flex items-center gap-0.5 rounded-md bg-purple/10 px-1.5 py-0.5 text-[10px] font-medium text-purple">
+              <Sparkles size={10} />
+              변경 감지
+            </span>
+          )}
           {entry.status === "draft" && <CodexStatusBadge status="draft" />}
         </div>
         {entry.description && (

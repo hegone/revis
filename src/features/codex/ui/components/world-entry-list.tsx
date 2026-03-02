@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { Globe } from "lucide-react";
-import type { CodexCategory, CodexEntry } from "@/core/types/codex";
+import type { CodexCategory, CodexEntry, CodexChangelog } from "@/core/types/codex";
 import { EmptyState } from "@/core/ui/empty-state";
 import { WorldEntryRow } from "@/features/codex/ui/components/world-entry-row";
 import { isInEpRange } from "@/features/codex/ui/codex-utils";
@@ -15,11 +15,13 @@ export type WorldSortKey = "updated" | "episode" | "name";
 
 interface WorldEntryListProps {
   entries: CodexEntry[];
+  recentChanges: CodexChangelog[];
   worldFilter: WorldFilterValue;
   onWorldFilterChange: (value: WorldFilterValue) => void;
   worldSort: WorldSortKey;
   onWorldSortChange: (value: WorldSortKey) => void;
   epRange: { from: number | null; to: number | null };
+  showSectionTitle?: boolean;
   onSelect: (entry: CodexEntry) => void;
 }
 
@@ -54,13 +56,24 @@ function sortEntries(entries: CodexEntry[], sortKey: WorldSortKey): CodexEntry[]
 
 export function WorldEntryList({
   entries,
+  recentChanges,
   worldFilter,
   onWorldFilterChange,
   worldSort,
   onWorldSortChange,
   epRange,
+  showSectionTitle = true,
   onSelect,
 }: WorldEntryListProps) {
+  const aiChangeEntryIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const change of recentChanges) {
+      if (!change.confirmedByAuthor) {
+        ids.add(change.codexEntryId);
+      }
+    }
+    return ids;
+  }, [recentChanges]);
   const filtered = useMemo(() => {
     const byCategory =
       worldFilter === "all"
@@ -69,18 +82,30 @@ export function WorldEntryList({
     return sortEntries(byCategory, worldSort);
   }, [entries, worldFilter, worldSort]);
 
+  // Only animate on initial mount — skip stagger on filter/search changes
+  const [hasAnimated, setHasAnimated] = useState(false);
+  useEffect(() => {
+    const timeout = setTimeout(() => setHasAnimated(true), filtered.length * 60 + 300);
+    return () => clearTimeout(timeout);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- mount-only
+
   const hasActiveRange = epRange.from !== null || epRange.to !== null;
 
   return (
     <div>
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-ink-light">세계관</h2>
+        {showSectionTitle ? (
+          <h2 className="font-serif text-xl font-bold text-ink">세계관</h2>
+        ) : (
+          <div />
+        )}
 
         {/* Sort dropdown */}
         <select
           value={worldSort}
           onChange={(e) => onWorldSortChange(e.target.value as WorldSortKey)}
-          className="rounded-md border border-border bg-surface px-2 py-1 text-xs text-ink-muted focus:border-coral focus:outline-none"
+          aria-label="세계관 정렬 기준"
+          className="rounded-md border border-border bg-surface px-2 py-1 text-xs text-ink-muted focus:border-coral focus:outline-none focus:ring-2 focus:ring-coral/20"
         >
           {SORT_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
@@ -100,7 +125,7 @@ export function WorldEntryList({
             className={cn(
               "shrink-0 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
               worldFilter === tab.value
-                ? "bg-ink text-white"
+                ? "bg-coral-light text-coral font-bold"
                 : "text-ink-muted hover:bg-bg-alt hover:text-ink",
             )}
           >
@@ -111,14 +136,20 @@ export function WorldEntryList({
 
       {/* Entries */}
       {filtered.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          {filtered.map((entry) => (
-            <WorldEntryRow
+        <div className="flex flex-col">
+          {filtered.map((entry, index) => (
+            <div
               key={entry.id}
-              entry={entry}
-              dimmed={hasActiveRange && !isInEpRange(entry, epRange)}
-              onClick={() => onSelect(entry)}
-            />
+              className={hasAnimated ? undefined : "animate-card-enter"}
+              style={hasAnimated ? undefined : { animationDelay: `${index * 60}ms` }}
+            >
+              <WorldEntryRow
+                entry={entry}
+                dimmed={hasActiveRange && !isInEpRange(entry, epRange)}
+                hasAiChanges={aiChangeEntryIds.has(entry.id)}
+                onClick={() => onSelect(entry)}
+              />
+            </div>
           ))}
         </div>
       ) : (

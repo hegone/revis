@@ -1,17 +1,31 @@
 "use client";
 
-import type { CodexEntry, CodexChangelog } from "@/core/types/codex";
+import type { CodexEntry, CodexEntryLink, CodexChangelog } from "@/core/types/codex";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
 import { GradeBadge } from "@/features/codex/ui/components/grade-badge";
 import { CodexStatusBadge } from "@/features/codex/ui/components/codex-status-badge";
 import { DetailSection } from "@/features/codex/ui/components/detail-section";
+import { EntryLinksSection } from "@/features/codex/ui/components/entry-links-section";
 
 interface WorldDetailViewProps {
   entry: CodexEntry;
+  entryLinks: CodexEntryLink[];
+  allEntries: CodexEntry[];
+  workId: string;
   changelog: CodexChangelog[];
+  onLinksChange: (links: CodexEntryLink[]) => void;
+  onEntryClick: (entryId: string) => void;
 }
 
-export function WorldDetailView({ entry, changelog }: WorldDetailViewProps) {
+export function WorldDetailView({
+  entry,
+  entryLinks,
+  allEntries,
+  workId,
+  changelog,
+  onLinksChange,
+  onEntryClick,
+}: WorldDetailViewProps) {
   const attrs = entry.attributes as Record<string, unknown>;
   const grade = attrs.grade as string | undefined;
 
@@ -62,6 +76,16 @@ export function WorldDetailView({ entry, changelog }: WorldDetailViewProps) {
           </div>
         </DetailSection>
       )}
+
+      {/* Entry Links */}
+      <EntryLinksSection
+        entry={entry}
+        links={entryLinks}
+        allEntries={allEntries}
+        workId={workId}
+        onLinksChange={onLinksChange}
+        onEntryClick={onEntryClick}
+      />
 
       {/* Changelog */}
       {changelog.length > 0 && (

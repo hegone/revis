@@ -29,6 +29,7 @@ describe("CharacterCard", () => {
     isProtagonist: false,
     relations: [],
     recentChanges: [],
+    characterNames: new Map<string, string>(),
     epRange: { from: null, to: null },
     onClick: vi.fn(),
   };

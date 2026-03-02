@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { requireAuthWithClient } from "@/core/auth/auth-session";
 import {
   listCodexEntriesForWorkForUser,
@@ -7,6 +8,7 @@ import {
 import { codexRepository } from "@/features/codex/data/codex-repository";
 import { characterRelationsRepository } from "@/features/codex/data/character-relations-repository";
 import { CodexPageContent } from "@/features/codex/ui/components/codex-page-content";
+import CodexLoading from "./loading";
 
 export const metadata: Metadata = {
   title: "코덱스 — Revis",
@@ -40,10 +42,12 @@ export default async function CodexPage({ params }: CodexPageProps) {
   const relations = relationsResult.success ? relationsResult.data.relations : [];
 
   return (
-    <CodexPageContent
-      workId={workId}
-      initialEntries={entries}
-      initialRelations={relations}
-    />
+    <Suspense fallback={<CodexLoading />}>
+      <CodexPageContent
+        workId={workId}
+        initialEntries={entries}
+        initialRelations={relations}
+      />
+    </Suspense>
   );
 }

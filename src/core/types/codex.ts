@@ -46,6 +46,11 @@ const nullableEpisodeRangeSchema = episodeRangeSchema.nullable();
 const MAX_CODEX_SPEECH_SAMPLES = 50;
 const MAX_CODEX_SPEECH_SAMPLE_LENGTH = 500;
 
+export const keyMomentSchema = z.object({
+  ep: z.number().int(),
+  label: z.string().trim().max(200),
+});
+
 export const characterAttributesSchema = z
   .object({
     appearance: z.string().trim().max(500).optional(),
@@ -55,6 +60,7 @@ export const characterAttributesSchema = z
     grade: z.string().trim().max(200).optional(),
     gradeHistory: z.array(z.string().trim().max(200)).optional(),
     skills: z.array(z.string().trim().max(200)).optional(),
+    keyMoments: z.array(keyMomentSchema).optional(),
   })
   .passthrough();
 
@@ -234,6 +240,110 @@ export interface CodexEmbedding {
   embedding: string;
   createdAt: string;
 }
+
+// ---------------------------------------------------------------------------
+// Entry Links (unified cross-category link model — REV-38)
+// ---------------------------------------------------------------------------
+
+export const entryLinkSourceSchema = z.enum(["author", "ai"]);
+export type EntryLinkSource = z.infer<typeof entryLinkSourceSchema>;
+
+/**
+ * Parses `codex_entry_links` table records.
+ */
+export const codexEntryLinkRecordSchema = z.object({
+  id: z.string().uuid(),
+  work_id: z.string().uuid(),
+  from_entry_id: z.string().uuid(),
+  to_entry_id: z.string().uuid(),
+  link_type: z.string().min(1),
+  description: z.string().nullable(),
+  start_episode: z.number().int().nullable(),
+  end_episode: z.number().int().nullable(),
+  source: entryLinkSourceSchema,
+  suggestion_id: z.string().uuid().nullable(),
+  created_at: z.string(),
+  updated_at: z.string(),
+});
+
+/**
+ * Domain model for a unified codex entry link.
+ */
+export interface CodexEntryLink {
+  id: string;
+  workId: string;
+  fromEntryId: string;
+  toEntryId: string;
+  linkType: string;
+  description: string | null;
+  startEpisode: number | null;
+  endEpisode: number | null;
+  source: EntryLinkSource;
+  suggestionId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+// ---------------------------------------------------------------------------
+// Codex Suggestions (existing DB table — first TypeScript layer)
+// ---------------------------------------------------------------------------
+
+export const suggestionTypeSchema = z.enum(["new_entry", "update_entry", "new_relation"]);
+export type SuggestionType = z.infer<typeof suggestionTypeSchema>;
+
+export const suggestionStatusSchema = z.enum(["pending", "approved", "rejected", "modified"]);
+export type SuggestionStatus = z.infer<typeof suggestionStatusSchema>;
+
+/**
+ * Parses `codex_suggestions` table records.
+ */
+export const codexSuggestionRecordSchema = z.object({
+  id: z.string().uuid(),
+  work_id: z.string().uuid(),
+  job_id: z.string().uuid().nullable(),
+  episode_id: z.string().uuid().nullable(),
+  suggestion_type: suggestionTypeSchema,
+  category: z.string().nullable(),
+  target_entry_id: z.string().uuid().nullable(),
+  suggested_data: z.record(z.string(), z.unknown()),
+  reasoning: z.string().nullable(),
+  status: suggestionStatusSchema,
+  resolved_at: z.string().nullable(),
+  created_at: z.string(),
+});
+
+/**
+ * Domain model for a codex suggestion.
+ */
+export interface CodexSuggestion {
+  id: string;
+  workId: string;
+  jobId: string | null;
+  episodeId: string | null;
+  suggestionType: SuggestionType;
+  category: string | null;
+  targetEntryId: string | null;
+  suggestedData: Record<string, unknown>;
+  reasoning: string | null;
+  status: SuggestionStatus;
+  resolvedAt: string | null;
+  createdAt: string;
+}
+
+/**
+ * Validates the `suggested_data` JSON for `new_relation` suggestions.
+ */
+export const linkSuggestionPayloadSchema = z.object({
+  toEntryId: z.string().uuid(),
+  linkType: z.string().min(1).max(100),
+  description: z.string().max(2000).optional(),
+  startEpisode: z.number().int().min(1).optional(),
+  endEpisode: z.number().int().min(1).optional(),
+});
+
+export type LinkSuggestionPayload = z.infer<typeof linkSuggestionPayloadSchema>;
+
+// ---------------------------------------------------------------------------
 
 /**
  * Defines semantic search match source values.
@@ -528,3 +638,111 @@ export type ListCharacterRelationsInput = z.infer<typeof listCharacterRelationsI
 export type GetCodexChangelogInput = z.infer<typeof getCodexChangelogInputSchema>;
 export type GetRecentCodexChangesInput = z.infer<typeof getRecentCodexChangesInputSchema>;
 export type RefreshCodexEmbeddingsInput = z.infer<typeof refreshCodexEmbeddingsInputSchema>;
+
+// ---------------------------------------------------------------------------
+// Entry Link action input schemas
+// ---------------------------------------------------------------------------
+
+const entryLinkBaseSchema = z.object({
+  workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
+  fromEntryId: z.string().uuid("시작 항목 ID 형식이 올바르지 않습니다."),
+  toEntryId: z.string().uuid("대상 항목 ID 형식이 올바르지 않습니다."),
+  linkType: z
+    .string()
+    .trim()
+    .min(1, "연결 유형을 입력해주세요.")
+    .max(100, "연결 유형은 100자 이내여야 합니다."),
+  description: z.string().trim().max(2000, "설명은 2000자 이내여야 합니다.").optional(),
+  startEpisode: episodeRangeSchema.optional(),
+  endEpisode: episodeRangeSchema.optional(),
+});
+
+export const createEntryLinkInputSchema = entryLinkBaseSchema.superRefine((value, ctx) => {
+  if (value.fromEntryId === value.toEntryId) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["toEntryId"],
+      message: "같은 항목끼리는 연결할 수 없습니다.",
+    });
+  }
+  if (
+    value.startEpisode !== undefined &&
+    value.endEpisode !== undefined &&
+    value.startEpisode > value.endEpisode
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["endEpisode"],
+      message: "시작 회차는 종료 회차보다 클 수 없습니다.",
+    });
+  }
+});
+
+export const updateEntryLinkInputSchema = z
+  .object({
+    workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
+    linkId: z.string().uuid("연결 ID 형식이 올바르지 않습니다."),
+    linkType: entryLinkBaseSchema.shape.linkType.optional(),
+    description: entryLinkBaseSchema.shape.description.optional(),
+    startEpisode: nullableEpisodeRangeSchema.optional(),
+    endEpisode: nullableEpisodeRangeSchema.optional(),
+  })
+  .refine(
+    (value) =>
+      value.linkType !== undefined ||
+      value.description !== undefined ||
+      value.startEpisode !== undefined ||
+      value.endEpisode !== undefined,
+    {
+      message: "수정할 항목을 하나 이상 전달해주세요.",
+      path: ["linkId"],
+    },
+  )
+  .superRefine((value, ctx) => {
+    if (
+      value.startEpisode !== undefined &&
+      value.startEpisode !== null &&
+      value.endEpisode !== undefined &&
+      value.endEpisode !== null &&
+      value.startEpisode > value.endEpisode
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["endEpisode"],
+        message: "시작 회차는 종료 회차보다 클 수 없습니다.",
+      });
+    }
+  });
+
+export const deleteEntryLinkInputSchema = z.object({
+  workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
+  linkId: z.string().uuid("연결 ID 형식이 올바르지 않습니다."),
+});
+
+export const listEntryLinksInputSchema = z.object({
+  workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
+  entryId: z.string().uuid("항목 ID 형식이 올바르지 않습니다.").optional(),
+});
+
+// ---------------------------------------------------------------------------
+// Suggestion resolution action input schemas
+// ---------------------------------------------------------------------------
+
+export const listPendingSuggestionsInputSchema = z.object({
+  workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
+  suggestionType: suggestionTypeSchema.optional(),
+});
+
+export const resolveSuggestionInputSchema = z.object({
+  workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
+  suggestionId: z.string().uuid("제안 ID 형식이 올바르지 않습니다."),
+  resolution: z.enum(["approved", "rejected", "modified"]),
+  modifiedPayload: linkSuggestionPayloadSchema.optional(),
+});
+
+export type CreateEntryLinkInput = z.infer<typeof createEntryLinkInputSchema>;
+export type UpdateEntryLinkInput = z.infer<typeof updateEntryLinkInputSchema>;
+export type DeleteEntryLinkInput = z.infer<typeof deleteEntryLinkInputSchema>;
+export type ListEntryLinksInput = z.infer<typeof listEntryLinksInputSchema>;
+export type ListPendingSuggestionsInput = z.infer<typeof listPendingSuggestionsInputSchema>;
+export type ResolveSuggestionInput = z.infer<typeof resolveSuggestionInputSchema>;

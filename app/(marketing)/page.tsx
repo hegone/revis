@@ -91,6 +91,8 @@ const plans = [
 export default function RevisLight() {
   return (
     <div style={{ fontFamily: "'Noto Sans KR', sans-serif", background: C.bg, color: C.ink, minHeight: "100vh", overflowX: "hidden" }}>
+      {/* Skip link for keyboard navigation */}
+      <a href="#main-content" className="skip-link">본문으로 건너뛰기</a>
 
       {/* ── Styles ── */}
       <style dangerouslySetInnerHTML={{ __html: `
@@ -111,15 +113,19 @@ export default function RevisLight() {
         .nav-link:hover{color:${C.coral}}
         .nav-link::after{content:'';position:absolute;bottom:-4px;left:0;width:0;height:1.5px;background:${C.coral};transition:width .3s cubic-bezier(.16,1,.3,1)}
         .nav-link:hover::after{width:100%}
+        .nav-link:focus-visible{color:${C.coral};outline:2px solid ${C.coral};outline-offset:4px;border-radius:4px}
 
-        .btn-coral{cursor:pointer;position:relative;overflow:hidden;transition:all .25s cubic-bezier(.16,1,.3,1);background:${C.coral};color:${C.surface};border:none;outline:none}
+        .btn-coral{cursor:pointer;position:relative;overflow:hidden;transition:background .25s cubic-bezier(.16,1,.3,1),box-shadow .25s cubic-bezier(.16,1,.3,1),transform .25s cubic-bezier(.16,1,.3,1);background:${C.coral};color:${C.surface};border:none}
         .btn-coral:hover{background:${C.coralDark};transform:translateY(-1px);box-shadow:0 6px 24px color-mix(in srgb, var(--coral) 20%, transparent)}
+        .btn-coral:focus-visible{outline:2px solid ${C.coral};outline-offset:3px}
 
-        .btn-ghost{cursor:pointer;transition:all .25s;border:1.5px solid ${C.border};background:transparent;color:${C.ink}}
+        .btn-ghost{cursor:pointer;transition:background .25s,color .25s,border-color .25s;border:1.5px solid ${C.border};background:transparent;color:${C.ink}}
         .btn-ghost:hover{border-color:${C.coral};color:${C.coral};background:${C.coralLight}}
+        .btn-ghost:focus-visible{outline:2px solid ${C.coral};outline-offset:3px}
 
-        .card-hover{transition:all .3s cubic-bezier(.16,1,.3,1);cursor:pointer}
+        .card-hover{transition:transform .3s cubic-bezier(.16,1,.3,1),box-shadow .3s cubic-bezier(.16,1,.3,1);cursor:pointer}
         .card-hover:hover{transform:translateY(-3px);box-shadow:0 12px 40px color-mix(in srgb, var(--ink) 6%, transparent)}
+        .card-hover:focus-visible{outline:2px solid ${C.coral};outline-offset:4px}
         .contradiction-row{cursor:pointer;transition:background .2s}
         .contradiction-row:hover{background:${C.bgAlt}}
         .footer-link{font-size:13px;color:${C.inkLight};cursor:pointer;transition:color .2s}
@@ -151,7 +157,7 @@ export default function RevisLight() {
       />
 
       {/* ══════════ HERO ══════════ */}
-      <section style={{
+      <section id="main-content" style={{
         minHeight:"100vh",display:"flex",flexDirection:"column",justifyContent:"center",alignItems:"center",
         textAlign:"center",padding:"120px 24px 80px",position:"relative",overflow:"hidden"
       }}>
@@ -177,7 +183,7 @@ export default function RevisLight() {
         <Reveal delay={0.08}>
           <h1 className="font-display hero-t" style={{
             fontSize:"clamp(2.8rem,6.5vw,4.8rem)",fontWeight:700,lineHeight:1.1,
-            color:C.ink,maxWidth:800,letterSpacing:-1
+            color:C.ink,maxWidth:800,letterSpacing:-1,textWrap:"balance"
           }}>
             500화 넘게 써도
             <br/>
@@ -275,13 +281,13 @@ export default function RevisLight() {
                   김도현은 <strong style={{color:C.ink}}>왼손잡이</strong>입니다.<br/>
                   <span style={{color:C.inkMuted,fontSize:11}}>3화에서 확정 · 47회 언급</span>
                 </div>
-                <div style={{
+                <button type="button" style={{
                   fontSize:12,color:C.coral,fontWeight:600,padding:"8px 12px",
                   background:C.coralLight,borderRadius:8,textAlign:"center",cursor:"pointer",
-                  transition:"background .2s"
+                  transition:"background .2s",border:"none",width:"100%"
                 }}>
                   수정하기 →
-                </div>
+                </button>
               </div>
             </div>
           </div>
@@ -668,17 +674,29 @@ export default function RevisLight() {
           </div>
           <div style={{display:"flex",gap:44,flexWrap:"wrap"}}>
             {[
-              {t:"제품",ls:["기능","요금제","로드맵","변경 로그"]},
-              {t:"지원",ls:["문서","커뮤니티","문의하기"]},
-              {t:"법적",ls:["이용약관","개인정보처리방침"]},
+              {t:"제품",ls:[
+                {label:"기능",href:"#features"},
+                {label:"요금제",href:"#pricing"},
+                {label:"로드맵",href:"/roadmap"},
+                {label:"변경 로그",href:"/changelog"},
+              ]},
+              {t:"지원",ls:[
+                {label:"문서",href:"/docs"},
+                {label:"커뮤니티",href:"/community"},
+                {label:"문의하기",href:"/contact"},
+              ]},
+              {t:"법적",ls:[
+                {label:"이용약관",href:"/terms"},
+                {label:"개인정보처리방침",href:"/privacy"},
+              ]},
             ].map((col,i)=>(
               <div key={i}>
                 <div style={{fontSize:12,fontWeight:600,color:C.inkMuted,letterSpacing:1,textTransform:"uppercase",marginBottom:14}}>{col.t}</div>
                 <div style={{display:"flex",flexDirection:"column",gap:9}}>
                   {col.ls.map((l,j)=>(
-                    <span key={j} className="footer-link">
-                      {l}
-                    </span>
+                    <a key={j} href={l.href} className="footer-link" style={{textDecoration:"none"}}>
+                      {l.label}
+                    </a>
                   ))}
                 </div>
               </div>
