@@ -286,10 +286,11 @@ export function CodexCreateModal({ open, onClose, onCreated, workId }: CodexCrea
                     첫 등장 회차
                   </label>
                   <input
-                    type="number"
-                    min={1}
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
                     value={firstEpisode}
-                    onChange={(e) => setFirstEpisode(e.target.value)}
+                    onChange={(e) => setFirstEpisode(e.target.value.replace(/\D/g, ""))}
                     placeholder="1"
                     className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-ink placeholder:text-ink-muted focus:border-coral focus:outline-none focus:ring-2 focus:ring-coral/20"
                   />
@@ -299,10 +300,11 @@ export function CodexCreateModal({ open, onClose, onCreated, workId }: CodexCrea
                     마지막 등장 회차
                   </label>
                   <input
-                    type="number"
-                    min={1}
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
                     value={lastEpisode}
-                    onChange={(e) => setLastEpisode(e.target.value)}
+                    onChange={(e) => setLastEpisode(e.target.value.replace(/\D/g, ""))}
                     placeholder="최근"
                     className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-ink placeholder:text-ink-muted focus:border-coral focus:outline-none focus:ring-2 focus:ring-coral/20"
                   />

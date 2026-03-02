@@ -246,10 +246,11 @@ export function CodexEditModal({ open, onClose, onUpdated, entry, workId }: Code
                 첫 등장 회차
               </label>
               <input
-                type="number"
-                min={1}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
                 value={firstEpisode}
-                onChange={(e) => setFirstEpisode(e.target.value)}
+                onChange={(e) => setFirstEpisode(e.target.value.replace(/\D/g, ""))}
                 className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-ink focus:border-coral focus:outline-none focus:ring-2 focus:ring-coral/20"
               />
             </div>
@@ -258,10 +259,11 @@ export function CodexEditModal({ open, onClose, onUpdated, entry, workId }: Code
                 마지막 등장 회차
               </label>
               <input
-                type="number"
-                min={1}
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
                 value={lastEpisode}
-                onChange={(e) => setLastEpisode(e.target.value)}
+                onChange={(e) => setLastEpisode(e.target.value.replace(/\D/g, ""))}
                 className="h-9 w-full rounded-lg border border-border bg-surface px-3 text-sm text-ink focus:border-coral focus:outline-none focus:ring-2 focus:ring-coral/20"
               />
             </div>

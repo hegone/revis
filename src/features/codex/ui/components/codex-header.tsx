@@ -102,19 +102,21 @@ export function CodexHeader({
         >
           <span className="text-xs text-ink-muted">회차</span>
           <input
-            type="number"
-            min={1}
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
             value={epFrom}
-            onChange={(e) => onEpFromChange(e.target.value)}
+            onChange={(e) => onEpFromChange(e.target.value.replace(/\D/g, ""))}
             placeholder="시작"
             className="h-7 w-14 rounded border-none bg-transparent text-center text-xs text-ink outline-none placeholder:text-ink-muted"
           />
           <span className="text-ink-muted">–</span>
           <input
-            type="number"
-            min={1}
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
             value={epTo}
-            onChange={(e) => onEpToChange(e.target.value)}
+            onChange={(e) => onEpToChange(e.target.value.replace(/\D/g, ""))}
             placeholder="끝"
             className="h-7 w-14 rounded border-none bg-transparent text-center text-xs text-ink outline-none placeholder:text-ink-muted"
           />
