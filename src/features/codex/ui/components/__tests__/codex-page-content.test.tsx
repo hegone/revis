@@ -8,6 +8,10 @@ vi.mock("@/features/codex/actions", () => ({
   createCodexEntryAction: vi.fn(),
   updateCodexEntryAction: vi.fn(),
   deleteCodexEntryAction: vi.fn(),
+  searchCodexEntriesAction: vi.fn().mockResolvedValue({
+    success: true,
+    data: { entries: [] },
+  }),
   getCodexChangelogAction: vi.fn().mockResolvedValue({
     success: true,
     data: { changelog: [] },

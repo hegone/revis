@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useRef } from "react";
 import type { CodexCategory, CodexEntry, CodexStatus } from "@/core/types/codex";
 import type { WorldSortKey } from "@/features/codex/ui/components/world-entry-list";
+import { searchCodexEntriesAction } from "@/features/codex/actions";
 
 type StatusFilterValue = CodexStatus | "all";
 type WorldFilterValue = Exclude<CodexCategory, "character"> | "all";
@@ -12,9 +13,13 @@ interface EpRange {
   to: number | null;
 }
 
+const SERVER_SEARCH_MIN_LENGTH = 2;
+const SEARCH_DEBOUNCE_MS = 300;
+
 interface UseCodexFiltersReturn {
   search: string;
   setSearch: (value: string) => void;
+  searching: boolean;
   statusFilter: StatusFilterValue;
   setStatusFilter: (value: StatusFilterValue) => void;
   worldFilter: WorldFilterValue;
@@ -42,13 +47,59 @@ function matchesStatus(entry: CodexEntry, filter: StatusFilterValue): boolean {
   return entry.status === filter;
 }
 
-export function useCodexFilters(entries: CodexEntry[]): UseCodexFiltersReturn {
-  const [search, setSearch] = useState("");
+export function useCodexFilters(
+  entries: CodexEntry[],
+  workId: string,
+): UseCodexFiltersReturn {
+  const [search, setSearchRaw] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [serverResults, setServerResults] = useState<CodexEntry[] | null>(null);
   const [statusFilter, setStatusFilter] = useState<StatusFilterValue>("all");
   const [worldFilter, setWorldFilter] = useState<WorldFilterValue>("all");
   const [worldSort, setWorldSort] = useState<WorldSortKey>("updated");
   const [epFrom, setEpFrom] = useState("");
   const [epTo, setEpTo] = useState("");
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const requestIdRef = useRef(0);
+
+  const setSearch = useCallback(
+    (value: string) => {
+      setSearchRaw(value);
+
+      if (debounceRef.current) {
+        clearTimeout(debounceRef.current);
+      }
+
+      const trimmed = value.trim();
+      if (trimmed.length < SERVER_SEARCH_MIN_LENGTH) {
+        setServerResults(null);
+        setSearching(false);
+        return;
+      }
+
+      setSearching(true);
+      const currentRequestId = ++requestIdRef.current;
+
+      debounceRef.current = setTimeout(async () => {
+        const result = await searchCodexEntriesAction({
+          workId,
+          query: trimmed,
+          status: statusFilter === "all" ? undefined : statusFilter,
+        });
+
+        // Ignore stale responses
+        if (requestIdRef.current !== currentRequestId) return;
+
+        if (result.success) {
+          setServerResults(result.data.entries);
+        } else {
+          setServerResults(null);
+        }
+        setSearching(false);
+      }, SEARCH_DEBOUNCE_MS);
+    },
+    [workId, statusFilter],
+  );
 
   const epRange: EpRange = useMemo(
     () => ({
@@ -58,28 +109,37 @@ export function useCodexFilters(entries: CodexEntry[]): UseCodexFiltersReturn {
     [epFrom, epTo],
   );
 
-  const applyCommonFilters = useCallback(
+  const baseEntries = useMemo(() => {
+    if (serverResults !== null) return serverResults;
+
+    const trimmed = search.trim();
+    if (!trimmed) return entries;
+
+    return entries.filter((e) => matchesSearch(e, trimmed));
+  }, [entries, search, serverResults]);
+
+  const applyStatusFilter = useCallback(
     (entry: CodexEntry): boolean => {
-      if (search && !matchesSearch(entry, search)) return false;
-      if (!matchesStatus(entry, statusFilter)) return false;
-      return true;
+      if (serverResults !== null) return true;
+      return matchesStatus(entry, statusFilter);
     },
-    [search, statusFilter],
+    [statusFilter, serverResults],
   );
 
   const filteredCharacters = useMemo(
-    () => entries.filter((e) => e.category === "character" && applyCommonFilters(e)),
-    [entries, applyCommonFilters],
+    () => baseEntries.filter((e) => e.category === "character" && applyStatusFilter(e)),
+    [baseEntries, applyStatusFilter],
   );
 
   const filteredWorldEntries = useMemo(
-    () => entries.filter((e) => e.category !== "character" && applyCommonFilters(e)),
-    [entries, applyCommonFilters],
+    () => baseEntries.filter((e) => e.category !== "character" && applyStatusFilter(e)),
+    [baseEntries, applyStatusFilter],
   );
 
   return {
     search,
     setSearch,
+    searching,
     statusFilter,
     setStatusFilter,
     worldFilter,

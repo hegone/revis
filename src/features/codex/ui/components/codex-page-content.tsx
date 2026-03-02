@@ -40,7 +40,7 @@ export function CodexPageContent({
   const [deleteTarget, setDeleteTarget] = useState<CodexEntry | null>(null);
   const [deleteChangelogCount, setDeleteChangelogCount] = useState(0);
 
-  const filters = useCodexFilters(entries);
+  const filters = useCodexFilters(entries, workId);
 
   // Build character name map for relation display
   const characterNames = useMemo(() => {

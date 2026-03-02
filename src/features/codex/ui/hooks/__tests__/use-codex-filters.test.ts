@@ -2,6 +2,10 @@ import { renderHook, act } from "@testing-library/react";
 import type { CodexEntry } from "@/core/types/codex";
 import { useCodexFilters } from "@/features/codex/ui/hooks/use-codex-filters";
 
+vi.mock("@/features/codex/actions", () => ({
+  searchCodexEntriesAction: vi.fn(),
+}));
+
 function makeEntry(overrides: Partial<CodexEntry>): CodexEntry {
   return {
     id: crypto.randomUUID(),
@@ -30,20 +34,20 @@ describe("useCodexFilters", () => {
   ];
 
   it("returns all characters and world entries by default", () => {
-    const { result } = renderHook(() => useCodexFilters(entries));
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
     expect(result.current.filteredCharacters).toHaveLength(2);
     expect(result.current.filteredWorldEntries).toHaveLength(3);
   });
 
   it("filters by search term", () => {
-    const { result } = renderHook(() => useCodexFilters(entries));
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
     act(() => result.current.setSearch("강하늘"));
     expect(result.current.filteredCharacters).toHaveLength(1);
     expect(result.current.filteredCharacters[0].name).toBe("강하늘");
   });
 
   it("filters by status", () => {
-    const { result } = renderHook(() => useCodexFilters(entries));
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
     act(() => result.current.setStatusFilter("draft"));
     expect(result.current.filteredCharacters).toHaveLength(1);
     expect(result.current.filteredCharacters[0].name).toBe("이서연");
@@ -52,7 +56,7 @@ describe("useCodexFilters", () => {
   });
 
   it("combines search and status filter", () => {
-    const { result } = renderHook(() => useCodexFilters(entries));
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
     act(() => {
       result.current.setSearch("이서연");
       result.current.setStatusFilter("draft");
@@ -62,14 +66,14 @@ describe("useCodexFilters", () => {
   });
 
   it("returns empty when search matches nothing", () => {
-    const { result } = renderHook(() => useCodexFilters(entries));
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
     act(() => result.current.setSearch("존재하지않는설정"));
     expect(result.current.filteredCharacters).toHaveLength(0);
     expect(result.current.filteredWorldEntries).toHaveLength(0);
   });
 
   it("parses episode range from string inputs", () => {
-    const { result } = renderHook(() => useCodexFilters(entries));
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
     act(() => {
       result.current.setEpFrom("10");
       result.current.setEpTo("50");
@@ -78,12 +82,12 @@ describe("useCodexFilters", () => {
   });
 
   it("episode range defaults to null for empty strings", () => {
-    const { result } = renderHook(() => useCodexFilters(entries));
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
     expect(result.current.epRange).toEqual({ from: null, to: null });
   });
 
   it("resets search filter", () => {
-    const { result } = renderHook(() => useCodexFilters(entries));
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
     act(() => result.current.setSearch("강하늘"));
     expect(result.current.filteredCharacters).toHaveLength(1);
     act(() => result.current.setSearch(""));
