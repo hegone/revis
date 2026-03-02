@@ -9,6 +9,7 @@ import { useToast } from "@/core/ui/toast";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
 import { createCodexEntryAction } from "@/features/codex/actions";
 import { CATEGORY_FIELDS, GRADE_OPTIONS } from "@/features/codex/ui/codex-constants";
+import { PillInput } from "@/features/codex/ui/components/pill-input";
 import { cn } from "@/core/utils/cn";
 
 interface CodexCreateModalProps {
@@ -37,6 +38,7 @@ export function CodexCreateModal({ open, onClose, onCreated, workId }: CodexCrea
   const [grade, setGrade] = useState("");
   const [speechSamples, setSpeechSamples] = useState("");
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
+  const [pillValues, setPillValues] = useState<Record<string, string[]>>({});
   const [firstEpisode, setFirstEpisode] = useState("");
   const [lastEpisode, setLastEpisode] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -50,6 +52,7 @@ export function CodexCreateModal({ open, onClose, onCreated, workId }: CodexCrea
     setGrade("");
     setSpeechSamples("");
     setFieldValues({});
+    setPillValues({});
     setFirstEpisode("");
     setLastEpisode("");
     setErrorMessage("");
@@ -64,10 +67,15 @@ export function CodexCreateModal({ open, onClose, onCreated, workId }: CodexCrea
     setSelectedCategory(category);
     setStep(1);
     setFieldValues({});
+    setPillValues({});
   }, []);
 
   const handleFieldChange = useCallback((key: string, value: string) => {
     setFieldValues((prev) => ({ ...prev, [key]: value }));
+  }, []);
+
+  const handlePillChange = useCallback((key: string, values: string[]) => {
+    setPillValues((prev) => ({ ...prev, [key]: values }));
   }, []);
 
   const handleSubmit = useCallback(async () => {
@@ -85,12 +93,16 @@ export function CodexCreateModal({ open, onClose, onCreated, workId }: CodexCrea
 
     const fields = CATEGORY_FIELDS[selectedCategory];
     for (const field of fields) {
-      const value = fieldValues[field.key]?.trim();
-      if (!value) continue;
-      if (field.key === "skills") {
-        attributes.skills = value.split(/[,，\n]/).map((s) => s.trim()).filter(Boolean);
+      if (field.pills) {
+        const pills = pillValues[field.key];
+        if (pills && pills.length > 0) {
+          attributes[field.key] = field.key === "skills" ? pills : pills.join(", ");
+        }
       } else {
-        attributes[field.key] = value;
+        const value = fieldValues[field.key]?.trim();
+        if (value) {
+          attributes[field.key] = value;
+        }
       }
     }
 
@@ -125,7 +137,7 @@ export function CodexCreateModal({ open, onClose, onCreated, workId }: CodexCrea
       }
     }
   }, [
-    selectedCategory, name, description, grade, fieldValues, speechSamples,
+    selectedCategory, name, description, grade, fieldValues, pillValues, speechSamples,
     firstEpisode, lastEpisode, workId, addToast, onCreated, handleClose,
   ]);
 
@@ -207,10 +219,10 @@ export function CodexCreateModal({ open, onClose, onCreated, workId }: CodexCrea
                       type="button"
                       onClick={() => setGrade(grade === g ? "" : g)}
                       className={cn(
-                        "rounded-md px-2 py-1 font-mono text-xs font-bold transition-colors",
+                        "cursor-pointer rounded-md px-2 py-1 font-mono text-xs font-bold transition-all",
                         grade === g
-                          ? "bg-coral text-white"
-                          : "bg-bg-alt text-ink-muted hover:bg-border",
+                          ? "bg-coral text-white shadow-sm"
+                          : "bg-bg-alt text-ink-muted hover:bg-border hover:scale-110",
                       )}
                     >
                       {g}
@@ -225,7 +237,13 @@ export function CodexCreateModal({ open, onClose, onCreated, workId }: CodexCrea
                   <label className="mb-1 block text-xs font-medium text-ink-muted">
                     {field.label}
                   </label>
-                  {field.multiline ? (
+                  {field.pills ? (
+                    <PillInput
+                      values={pillValues[field.key] ?? []}
+                      onChange={(vals) => handlePillChange(field.key, vals)}
+                      placeholder={field.placeholder ?? field.label}
+                    />
+                  ) : field.multiline ? (
                     <textarea
                       value={fieldValues[field.key] ?? ""}
                       onChange={(e) => handleFieldChange(field.key, e.target.value)}

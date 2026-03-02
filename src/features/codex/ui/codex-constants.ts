@@ -2,16 +2,21 @@ import type { CodexCategory } from "@/core/types/codex";
 
 export const GRADE_OPTIONS = ["F", "E", "D", "C", "B", "A", "S", "SS", "SSS", "?"] as const;
 
-export const CATEGORY_FIELDS: Record<
-  CodexCategory,
-  { key: string; label: string; multiline?: boolean }[]
-> = {
+export interface CategoryField {
+  key: string;
+  label: string;
+  multiline?: boolean;
+  pills?: boolean;
+  placeholder?: string;
+}
+
+export const CATEGORY_FIELDS: Record<CodexCategory, CategoryField[]> = {
   character: [
-    { key: "appearance", label: "외모" },
+    { key: "appearance", label: "외모", pills: true, placeholder: "Enter로 추가" },
     { key: "age", label: "나이" },
-    { key: "personality", label: "성격" },
-    { key: "affiliation", label: "소속" },
-    { key: "skills", label: "스킬 (쉼표 구분)", multiline: true },
+    { key: "personality", label: "성격", pills: true, placeholder: "Enter로 추가" },
+    { key: "affiliation", label: "소속", pills: true, placeholder: "Enter로 추가" },
+    { key: "skills", label: "스킬", pills: true, placeholder: "Enter로 추가" },
   ],
   place: [
     { key: "location", label: "위치" },

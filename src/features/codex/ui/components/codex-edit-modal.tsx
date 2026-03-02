@@ -8,6 +8,7 @@ import { useToast } from "@/core/ui/toast";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
 import { updateCodexEntryAction } from "@/features/codex/actions";
 import { CATEGORY_FIELDS, GRADE_OPTIONS } from "@/features/codex/ui/codex-constants";
+import { PillInput } from "@/features/codex/ui/components/pill-input";
 import { cn } from "@/core/utils/cn";
 
 interface CodexEditModalProps {
@@ -25,19 +26,40 @@ function getFieldValue(attrs: Record<string, unknown>, key: string): string {
   return "";
 }
 
+function getPillValues(attrs: Record<string, unknown>, key: string): string[] {
+  const val = attrs[key];
+  if (Array.isArray(val)) return val.map(String);
+  if (typeof val === "string" && val.trim()) {
+    return val.split(/[,，]/).map((s) => s.trim()).filter(Boolean);
+  }
+  return [];
+}
+
 export function CodexEditModal({ open, onClose, onUpdated, entry, workId }: CodexEditModalProps) {
   const { addToast } = useToast();
   const attrs = entry.attributes as Record<string, unknown>;
 
   const [name, setName] = useState(entry.name);
   const [description, setDescription] = useState(entry.description ?? "");
-  const [grade, setGrade] = useState((attrs.grade as string) ?? "");
+  const [grade, setGrade] = useState(typeof attrs.grade === "string" ? attrs.grade : "");
   const [speechSamples, setSpeechSamples] = useState(entry.speechSamples.join("\n"));
   const [fieldValues, setFieldValues] = useState<Record<string, string>>(() => {
     const initial: Record<string, string> = {};
     const fields = CATEGORY_FIELDS[entry.category];
     for (const field of fields) {
-      initial[field.key] = getFieldValue(attrs, field.key);
+      if (!field.pills) {
+        initial[field.key] = getFieldValue(attrs, field.key);
+      }
+    }
+    return initial;
+  });
+  const [pillValues, setPillValues] = useState<Record<string, string[]>>(() => {
+    const initial: Record<string, string[]> = {};
+    const fields = CATEGORY_FIELDS[entry.category];
+    for (const field of fields) {
+      if (field.pills) {
+        initial[field.key] = getPillValues(attrs, field.key);
+      }
     }
     return initial;
   });
@@ -54,6 +76,10 @@ export function CodexEditModal({ open, onClose, onUpdated, entry, workId }: Code
     setFieldValues((prev) => ({ ...prev, [key]: value }));
   }, []);
 
+  const handlePillChange = useCallback((key: string, values: string[]) => {
+    setPillValues((prev) => ({ ...prev, [key]: values }));
+  }, []);
+
   const handleSubmit = useCallback(async () => {
     if (!name.trim()) {
       setErrorMessage("설정 이름을 입력해주세요.");
@@ -68,12 +94,16 @@ export function CodexEditModal({ open, onClose, onUpdated, entry, workId }: Code
 
     const fields = CATEGORY_FIELDS[entry.category];
     for (const field of fields) {
-      const value = fieldValues[field.key]?.trim();
-      if (!value) continue;
-      if (field.key === "skills") {
-        attributes.skills = value.split(/[,，\n]/).map((s) => s.trim()).filter(Boolean);
+      if (field.pills) {
+        const pills = pillValues[field.key];
+        if (pills && pills.length > 0) {
+          attributes[field.key] = field.key === "skills" ? pills : pills.join(", ");
+        }
       } else {
-        attributes[field.key] = value;
+        const value = fieldValues[field.key]?.trim();
+        if (value) {
+          attributes[field.key] = value;
+        }
       }
     }
 
@@ -103,7 +133,7 @@ export function CodexEditModal({ open, onClose, onUpdated, entry, workId }: Code
       setErrorMessage(actionResult.error.message);
     }
   }, [
-    name, description, grade, fieldValues, speechSamples, firstEpisode, lastEpisode,
+    name, description, grade, fieldValues, pillValues, speechSamples, firstEpisode, lastEpisode,
     entry, workId, addToast, onUpdated, onClose,
   ]);
 
@@ -152,10 +182,10 @@ export function CodexEditModal({ open, onClose, onUpdated, entry, workId }: Code
                   type="button"
                   onClick={() => setGrade(grade === g ? "" : g)}
                   className={cn(
-                    "rounded-md px-2 py-1 font-mono text-xs font-bold transition-colors",
+                    "cursor-pointer rounded-md px-2 py-1 font-mono text-xs font-bold transition-all",
                     grade === g
-                      ? "bg-coral text-white"
-                      : "bg-bg-alt text-ink-muted hover:bg-border",
+                      ? "bg-coral text-white shadow-sm"
+                      : "bg-bg-alt text-ink-muted hover:bg-border hover:scale-110",
                   )}
                 >
                   {g}
@@ -170,7 +200,13 @@ export function CodexEditModal({ open, onClose, onUpdated, entry, workId }: Code
               <label className="mb-1 block text-xs font-medium text-ink-muted">
                 {field.label}
               </label>
-              {field.multiline ? (
+              {field.pills ? (
+                <PillInput
+                  values={pillValues[field.key] ?? []}
+                  onChange={(vals) => handlePillChange(field.key, vals)}
+                  placeholder={field.placeholder ?? field.label}
+                />
+              ) : field.multiline ? (
                 <textarea
                   value={fieldValues[field.key] ?? ""}
                   onChange={(e) => handleFieldChange(field.key, e.target.value)}
