@@ -14,7 +14,7 @@ interface EpRange {
 }
 
 const SERVER_SEARCH_MIN_LENGTH = 2;
-const SEARCH_DEBOUNCE_MS = 300;
+const SEARCH_DEBOUNCE_MS = 200;
 
 interface UseCodexFiltersReturn {
   search: string;
@@ -39,6 +39,11 @@ function matchesSearch(entry: CodexEntry, query: string): boolean {
   const lower = query.toLowerCase();
   if (entry.name.toLowerCase().includes(lower)) return true;
   if (entry.description?.toLowerCase().includes(lower)) return true;
+  // Also search attribute values
+  for (const val of Object.values(entry.attributes)) {
+    if (typeof val === "string" && val.toLowerCase().includes(lower)) return true;
+    if (Array.isArray(val) && val.some((v) => typeof v === "string" && v.toLowerCase().includes(lower))) return true;
+  }
   return false;
 }
 
@@ -65,6 +70,8 @@ export function useCodexFilters(
   const setSearch = useCallback(
     (value: string) => {
       setSearchRaw(value);
+      // Clear stale server results immediately so client filter takes over
+      setServerResults(null);
 
       if (debounceRef.current) {
         clearTimeout(debounceRef.current);
@@ -72,7 +79,6 @@ export function useCodexFilters(
 
       const trimmed = value.trim();
       if (trimmed.length < SERVER_SEARCH_MIN_LENGTH) {
-        setServerResults(null);
         setSearching(false);
         return;
       }
@@ -87,13 +93,10 @@ export function useCodexFilters(
           status: statusFilter === "all" ? undefined : statusFilter,
         });
 
-        // Ignore stale responses
         if (requestIdRef.current !== currentRequestId) return;
 
         if (result.success) {
           setServerResults(result.data.entries);
-        } else {
-          setServerResults(null);
         }
         setSearching(false);
       }, SEARCH_DEBOUNCE_MS);
@@ -109,6 +112,7 @@ export function useCodexFilters(
     [epFrom, epTo],
   );
 
+  // Always client-filter first (instant), server results replace when ready
   const baseEntries = useMemo(() => {
     if (serverResults !== null) return serverResults;
 
