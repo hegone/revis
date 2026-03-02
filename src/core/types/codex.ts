@@ -58,13 +58,18 @@ export const keyMomentSchema = z.object({
 
 export const characterAttributesSchema = z
   .object({
-    appearance: z.string().trim().max(500).optional(),
+    appearance: z.union([
+      z.string().trim().max(500),
+      z.array(z.string().trim().max(200)),
+    ]).optional(),
     age: z.string().trim().max(100).optional(),
-    personality: z.string().trim().max(500).optional(),
-    affiliation: z.string().trim().max(200).optional(),
+    personality: z.union([
+      z.string().trim().max(500),
+      z.array(z.string().trim().max(200)),
+    ]).optional(),
     grade: z.string().trim().max(200).optional(),
     gradeHistory: z.array(z.string().trim().max(200)).optional(),
-    skills: z.array(z.string().trim().max(200)).optional(),
+    traits: z.array(z.string().trim().max(200)).optional(),
     keyMoments: z.array(keyMomentSchema).optional(),
   })
   .passthrough();
@@ -88,19 +93,19 @@ export const itemAttributesSchema = z
 
 export const skillAttributesSchema = z
   .object({
-    user: z.string().trim().max(200).optional(),
     effect: z.string().trim().max(500).optional(),
     condition: z.string().trim().max(500).optional(),
     cooldown: z.string().trim().max(200).optional(),
+    traits: z.array(z.string().trim().max(200)).optional(),
   })
   .passthrough();
 
 export const organizationAttributesSchema = z
   .object({
-    leader: z.string().trim().max(200).optional(),
     scale: z.string().trim().max(200).optional(),
     feature: z.string().trim().max(500).optional(),
     base: z.string().trim().max(500).optional(),
+    traits: z.array(z.string().trim().max(200)).optional(),
   })
   .passthrough();
 
@@ -108,10 +113,10 @@ export const eventAttributesSchema = z.record(z.string(), z.unknown());
 
 export const factionAttributesSchema = z
   .object({
-    leader: z.string().trim().max(200).optional(),
     territory: z.string().trim().max(500).optional(),
     scale: z.string().trim().max(200).optional(),
     ideology: z.string().trim().max(500).optional(),
+    traits: z.array(z.string().trim().max(200)).optional(),
   })
   .passthrough();
 
@@ -150,7 +155,7 @@ export const titleAttributesSchema = z
   .object({
     rank: z.string().trim().max(200).optional(),
     requirement: z.string().trim().max(500).optional(),
-    holder: z.string().trim().max(200).optional(),
+    traits: z.array(z.string().trim().max(200)).optional(),
   })
   .passthrough();
 
@@ -214,6 +219,8 @@ export interface CodexEntry {
 
 /**
  * Parses `character_relations` table records.
+ * @deprecated Use `codexEntryLinkRecordSchema` and `CodexEntryLink` instead.
+ * Will be removed after `character_relations` table is dropped.
  */
 export const characterRelationRecordSchema = z.object({
   id: z.string().uuid(),
@@ -230,6 +237,8 @@ export const characterRelationRecordSchema = z.object({
 
 /**
  * Represents a domain character relation model.
+ * @deprecated Use `CodexEntryLink` instead. Will be removed after
+ * `character_relations` table is dropped.
  */
 export interface CharacterRelation {
   id: string;

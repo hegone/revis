@@ -419,6 +419,8 @@ export async function getRecentCodexChangesAction(
 
 /**
  * Lists character relations for one work of the current user.
+ * @deprecated Use entry links via `listEntryLinksAction` instead.
+ * No longer called from the codex UI. Retained for backward compatibility only.
  */
 export async function listCharacterRelationsAction(
   input: unknown,
@@ -445,6 +447,7 @@ export async function listCharacterRelationsAction(
 
 /**
  * Creates a character relation for one work of the current user.
+ * @deprecated Use `createEntryLinkAction` instead.
  */
 export async function createCharacterRelationAction(
   input: unknown,
@@ -472,6 +475,7 @@ export async function createCharacterRelationAction(
 
 /**
  * Updates a character relation for one work of the current user.
+ * @deprecated Use `updateEntryLinkAction` instead.
  */
 export async function updateCharacterRelationAction(
   input: unknown,
@@ -498,6 +502,7 @@ export async function updateCharacterRelationAction(
 
 /**
  * Deletes a character relation for one work of the current user.
+ * @deprecated Use `deleteEntryLinkAction` instead.
  */
 export async function deleteCharacterRelationAction(
   input: unknown,
