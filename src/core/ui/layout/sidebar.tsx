@@ -43,7 +43,6 @@ function buildNavItems(workId: string | null): readonly NavItem[] {
       href: workId ? `/codex/${workId}` : "/codex",
       label: "코덱스",
       icon: Layers,
-      disabled: !workId,
     },
     { href: "/contradictions", label: "모순 리포트", icon: AlertTriangle, disabled: true },
     { href: "/foreshadowing", label: "복선 트래커", icon: Bookmark, disabled: true },
