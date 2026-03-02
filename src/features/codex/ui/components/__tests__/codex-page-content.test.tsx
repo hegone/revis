@@ -38,6 +38,20 @@ const MOCK_ENTRIES: CodexEntry[] = [
     updatedAt: "2026-03-01",
   },
   {
+    id: "char-2",
+    workId: "work-1",
+    category: "character",
+    name: "이서연",
+    description: "히로인",
+    attributes: { grade: "A" },
+    speechSamples: [],
+    status: "draft",
+    firstEpisode: 10,
+    lastEpisode: 50,
+    createdAt: "2026-01-01",
+    updatedAt: "2026-03-01",
+  },
+  {
     id: "place-1",
     workId: "work-1",
     category: "place",
@@ -60,8 +74,8 @@ const MOCK_ENTRIES: CodexEntry[] = [
     attributes: {},
     speechSamples: [],
     status: "draft",
-    firstEpisode: null,
-    lastEpisode: null,
+    firstEpisode: 60,
+    lastEpisode: 120,
     createdAt: "2026-01-01",
     updatedAt: "2026-03-01",
   },
@@ -83,16 +97,18 @@ function renderPage(overrides: Partial<React.ComponentProps<typeof CodexPageCont
 }
 
 describe("CodexPageContent", () => {
+  // --- Basic rendering ---
+
   it("renders header with entry count", () => {
     renderPage();
     expect(screen.getByText("코덱스")).toBeInTheDocument();
-    expect(screen.getByText("설정 3개")).toBeInTheDocument();
+    expect(screen.getByText("설정 4개")).toBeInTheDocument();
   });
 
   it("renders character section with character entries", () => {
     renderPage();
     expect(screen.getByText("강하늘")).toBeInTheDocument();
-    expect(screen.getByText("인물")).toBeInTheDocument();
+    expect(screen.getByText("이서연")).toBeInTheDocument();
   });
 
   it("renders world section with non-character entries", () => {
@@ -101,32 +117,119 @@ describe("CodexPageContent", () => {
     expect(screen.getByText("성검")).toBeInTheDocument();
   });
 
-  it("opens create modal when new-entry button is clicked", async () => {
-    renderPage();
-    await userEvent.click(screen.getByRole("button", { name: /새 설정/ }));
-    expect(screen.getByText("새 설정 등록")).toBeInTheDocument();
+  it("renders empty state with no entries", () => {
+    renderPage({ initialEntries: [] });
+    expect(screen.getByText("설정 0개")).toBeInTheDocument();
+    expect(screen.getByText("등록된 인물이 없습니다")).toBeInTheDocument();
   });
 
-  it("filters entries by search", async () => {
+  // --- Search filtering ---
+
+  it("filters entries by name search in real-time", async () => {
     renderPage();
     const searchInput = screen.getByPlaceholderText(/설정 검색/);
     await userEvent.type(searchInput, "강하늘");
     expect(screen.getByText("강하늘")).toBeInTheDocument();
+    expect(screen.queryByText("이서연")).not.toBeInTheDocument();
     expect(screen.queryByText("검의 학교")).not.toBeInTheDocument();
+    expect(screen.queryByText("성검")).not.toBeInTheDocument();
   });
 
-  it("filters entries by status", async () => {
+  it("filters world entries by partial name match", async () => {
+    renderPage();
+    const searchInput = screen.getByPlaceholderText(/설정 검색/);
+    await userEvent.type(searchInput, "검");
+    // "검의 학교" and "성검" match, "검" also not in character names except partial
+    expect(screen.getByText("검의 학교")).toBeInTheDocument();
+    expect(screen.getByText("성검")).toBeInTheDocument();
+  });
+
+  it("restores all entries when search is cleared", async () => {
+    renderPage();
+    const searchInput = screen.getByPlaceholderText(/설정 검색/);
+    await userEvent.type(searchInput, "강하늘");
+    expect(screen.queryByText("이서연")).not.toBeInTheDocument();
+    await userEvent.clear(searchInput);
+    expect(screen.getByText("강하늘")).toBeInTheDocument();
+    expect(screen.getByText("이서연")).toBeInTheDocument();
+    expect(screen.getByText("검의 학교")).toBeInTheDocument();
+  });
+
+  // --- Ctrl+K keyboard shortcut ---
+
+  it("focuses search input on Ctrl+K", async () => {
+    renderPage();
+    const searchInput = screen.getByPlaceholderText(/설정 검색/);
+    expect(document.activeElement).not.toBe(searchInput);
+    await userEvent.keyboard("{Control>}k{/Control}");
+    expect(document.activeElement).toBe(searchInput);
+  });
+
+  // --- Status filter ---
+
+  it("filters by draft status toggle", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: "초안" }));
-    // Draft item should be visible, confirmed ones hidden
+    expect(screen.getByText("이서연")).toBeInTheDocument();
     expect(screen.getByText("성검")).toBeInTheDocument();
     expect(screen.queryByText("강하늘")).not.toBeInTheDocument();
     expect(screen.queryByText("검의 학교")).not.toBeInTheDocument();
   });
 
-  it("renders empty state with no entries", () => {
-    renderPage({ initialEntries: [] });
-    expect(screen.getByText("설정 0개")).toBeInTheDocument();
-    expect(screen.getByText("등록된 인물이 없습니다")).toBeInTheDocument();
+  it("filters by confirmed status toggle", async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "확정" }));
+    expect(screen.getByText("강하늘")).toBeInTheDocument();
+    expect(screen.getByText("검의 학교")).toBeInTheDocument();
+    expect(screen.queryByText("이서연")).not.toBeInTheDocument();
+    expect(screen.queryByText("성검")).not.toBeInTheDocument();
+  });
+
+  it("shows all entries when 전체 status is selected", async () => {
+    renderPage();
+    // Use the status filter segment buttons (in the header filter bar)
+    const statusButtons = screen.getAllByRole("button", { name: "전체" });
+    const draftButton = screen.getByRole("button", { name: "초안" });
+    // The first "전체" is the status filter in header
+    const statusAllButton = statusButtons[0];
+
+    await userEvent.click(draftButton);
+    expect(screen.queryByText("강하늘")).not.toBeInTheDocument();
+    await userEvent.click(statusAllButton);
+    expect(screen.getByText("강하늘")).toBeInTheDocument();
+    expect(screen.getByText("이서연")).toBeInTheDocument();
+  });
+
+  // --- Episode range ---
+
+  it("activates coral border on episode range inputs", async () => {
+    renderPage();
+    const epFromInput = screen.getByPlaceholderText("시작");
+    await userEvent.type(epFromInput, "10");
+    // The parent container should have coral styling
+    const rangeContainer = epFromInput.closest("div.flex.items-center");
+    expect(rangeContainer).toHaveClass("border-coral");
+  });
+
+  // --- Combined: search + status ---
+
+  it("combines search and status filter", async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: "초안" }));
+    const searchInput = screen.getByPlaceholderText(/설정 검색/);
+    await userEvent.type(searchInput, "성검");
+    // Only draft entry matching "성검"
+    expect(screen.getByText("성검")).toBeInTheDocument();
+    expect(screen.queryByText("검의 학교")).not.toBeInTheDocument(); // confirmed
+    expect(screen.queryByText("강하늘")).not.toBeInTheDocument(); // confirmed
+    expect(screen.queryByText("이서연")).not.toBeInTheDocument(); // no match
+  });
+
+  // --- Create modal ---
+
+  it("opens create modal when new-entry button is clicked", async () => {
+    renderPage();
+    await userEvent.click(screen.getByRole("button", { name: /새 설정/ }));
+    expect(screen.getByText("새 설정 등록")).toBeInTheDocument();
   });
 });

@@ -26,11 +26,11 @@ function makeEntry(overrides: Partial<CodexEntry>): CodexEntry {
 
 describe("useCodexFilters", () => {
   const entries: CodexEntry[] = [
-    makeEntry({ id: "char-1", name: "강하늘", category: "character", status: "confirmed" }),
-    makeEntry({ id: "char-2", name: "이서연", category: "character", status: "draft" }),
-    makeEntry({ id: "place-1", name: "검의 학교", category: "place", status: "confirmed" }),
-    makeEntry({ id: "item-1", name: "성검", category: "item", status: "draft" }),
-    makeEntry({ id: "skill-1", name: "검기", category: "skill", status: "confirmed" }),
+    makeEntry({ id: "char-1", name: "강하늘", category: "character", status: "confirmed", firstEpisode: 1, lastEpisode: 50 }),
+    makeEntry({ id: "char-2", name: "이서연", category: "character", status: "draft", firstEpisode: 10, lastEpisode: 80 }),
+    makeEntry({ id: "place-1", name: "검의 학교", category: "place", status: "confirmed", firstEpisode: 5, lastEpisode: 60 }),
+    makeEntry({ id: "item-1", name: "성검", category: "item", status: "draft", firstEpisode: 30, lastEpisode: 100 }),
+    makeEntry({ id: "skill-1", name: "검기", category: "skill", status: "confirmed", firstEpisode: 20, lastEpisode: 40, attributes: { effect: "강력한 참격" } }),
   ];
 
   it("returns all characters and world entries by default", () => {
@@ -39,30 +39,28 @@ describe("useCodexFilters", () => {
     expect(result.current.filteredWorldEntries).toHaveLength(3);
   });
 
-  it("filters by search term", () => {
+  // --- Search ---
+
+  it("filters characters by name search instantly", () => {
     const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
     act(() => result.current.setSearch("강하늘"));
     expect(result.current.filteredCharacters).toHaveLength(1);
     expect(result.current.filteredCharacters[0].name).toBe("강하늘");
+    expect(result.current.filteredWorldEntries).toHaveLength(0);
   });
 
-  it("filters by status", () => {
+  it("filters world entries by name search", () => {
     const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
-    act(() => result.current.setStatusFilter("draft"));
-    expect(result.current.filteredCharacters).toHaveLength(1);
-    expect(result.current.filteredCharacters[0].name).toBe("이서연");
+    act(() => result.current.setSearch("검의"));
     expect(result.current.filteredWorldEntries).toHaveLength(1);
-    expect(result.current.filteredWorldEntries[0].name).toBe("성검");
+    expect(result.current.filteredWorldEntries[0].name).toBe("검의 학교");
   });
 
-  it("combines search and status filter", () => {
+  it("searches across attribute values", () => {
     const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
-    act(() => {
-      result.current.setSearch("이서연");
-      result.current.setStatusFilter("draft");
-    });
-    expect(result.current.filteredCharacters).toHaveLength(1);
-    expect(result.current.filteredCharacters[0].name).toBe("이서연");
+    act(() => result.current.setSearch("참격"));
+    expect(result.current.filteredWorldEntries).toHaveLength(1);
+    expect(result.current.filteredWorldEntries[0].name).toBe("검기");
   });
 
   it("returns empty when search matches nothing", () => {
@@ -71,6 +69,44 @@ describe("useCodexFilters", () => {
     expect(result.current.filteredCharacters).toHaveLength(0);
     expect(result.current.filteredWorldEntries).toHaveLength(0);
   });
+
+  it("resets results when search is cleared", () => {
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
+    act(() => result.current.setSearch("강하늘"));
+    expect(result.current.filteredCharacters).toHaveLength(1);
+    act(() => result.current.setSearch(""));
+    expect(result.current.filteredCharacters).toHaveLength(2);
+    expect(result.current.filteredWorldEntries).toHaveLength(3);
+  });
+
+  // --- Status filter ---
+
+  it("filters by confirmed status", () => {
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
+    act(() => result.current.setStatusFilter("confirmed"));
+    expect(result.current.filteredCharacters).toHaveLength(1);
+    expect(result.current.filteredCharacters[0].name).toBe("강하늘");
+    expect(result.current.filteredWorldEntries).toHaveLength(2);
+  });
+
+  it("filters by draft status", () => {
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
+    act(() => result.current.setStatusFilter("draft"));
+    expect(result.current.filteredCharacters).toHaveLength(1);
+    expect(result.current.filteredCharacters[0].name).toBe("이서연");
+    expect(result.current.filteredWorldEntries).toHaveLength(1);
+    expect(result.current.filteredWorldEntries[0].name).toBe("성검");
+  });
+
+  it("shows all when status filter is reset to all", () => {
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
+    act(() => result.current.setStatusFilter("draft"));
+    expect(result.current.filteredCharacters).toHaveLength(1);
+    act(() => result.current.setStatusFilter("all"));
+    expect(result.current.filteredCharacters).toHaveLength(2);
+  });
+
+  // --- Episode range ---
 
   it("parses episode range from string inputs", () => {
     const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
@@ -86,11 +122,76 @@ describe("useCodexFilters", () => {
     expect(result.current.epRange).toEqual({ from: null, to: null });
   });
 
-  it("resets search filter", () => {
+  it("partial range (only from) is parsed correctly", () => {
     const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
-    act(() => result.current.setSearch("강하늘"));
+    act(() => result.current.setEpFrom("25"));
+    expect(result.current.epRange).toEqual({ from: 25, to: null });
+  });
+
+  it("partial range (only to) is parsed correctly", () => {
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
+    act(() => result.current.setEpTo("30"));
+    expect(result.current.epRange).toEqual({ from: null, to: 30 });
+  });
+
+  // --- Combined filters: search + status ---
+
+  it("combines search and status filter", () => {
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
+    act(() => {
+      result.current.setSearch("이서연");
+      result.current.setStatusFilter("draft");
+    });
     expect(result.current.filteredCharacters).toHaveLength(1);
-    act(() => result.current.setSearch(""));
-    expect(result.current.filteredCharacters).toHaveLength(2);
+    expect(result.current.filteredCharacters[0].name).toBe("이서연");
+    expect(result.current.filteredWorldEntries).toHaveLength(0);
+  });
+
+  it("search + confirmed status excludes draft results", () => {
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
+    act(() => {
+      result.current.setSearch("검");
+      result.current.setStatusFilter("confirmed");
+    });
+    // "검의 학교" (place, confirmed) and "검기" (skill, confirmed) match
+    // "성검" (item, draft) is excluded by status
+    expect(result.current.filteredWorldEntries.map((e) => e.name)).toEqual(
+      expect.arrayContaining(["검의 학교", "검기"]),
+    );
+    expect(result.current.filteredWorldEntries.find((e) => e.name === "성검")).toBeUndefined();
+  });
+
+  // --- Combined filters: all three (search + status + episode range) ---
+
+  it("combines search + status + episode range", () => {
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
+    act(() => {
+      result.current.setSearch("검");
+      result.current.setStatusFilter("confirmed");
+      result.current.setEpFrom("15");
+      result.current.setEpTo("45");
+    });
+    // epRange 15-45:
+    //   "검의 학교" (5-60, confirmed) → overlaps → included
+    //   "검기" (20-40, confirmed) → overlaps → included
+    //   "강하늘" (1-50, confirmed) → matches range but name doesn't match "검" for characters
+    // Note: epRange filtering happens in the card/list components, not in the hook
+    // The hook only provides epRange values, so characters/world entries are filtered by search+status
+    expect(result.current.filteredWorldEntries).toHaveLength(2);
+    expect(result.current.epRange).toEqual({ from: 15, to: 45 });
+  });
+
+  // --- Searching state ---
+
+  it("sets searching to true for queries >= 2 chars", () => {
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
+    act(() => result.current.setSearch("강하"));
+    expect(result.current.searching).toBe(true);
+  });
+
+  it("searching stays false for single char queries", () => {
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"));
+    act(() => result.current.setSearch("강"));
+    expect(result.current.searching).toBe(false);
   });
 });
