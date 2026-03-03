@@ -108,7 +108,6 @@ export function CodexHeader({
   const [showEpPopover, setShowEpPopover] = useState(false);
   const epPopoverRef = useRef<HTMLDivElement>(null);
   const [draftSearch, setDraftSearch] = useState(search);
-  const lastSyncedSearchRef = useRef(search);
   const userNavigatedDropdownRef = useRef(false);
 
   const handleDraftSearchChange = useCallback((value: string) => {
@@ -120,15 +119,12 @@ export function CodexHeader({
 
   // Keep draft/uncontrolled input in sync when `search` changes externally (e.g., browser back/forward).
   useEffect(() => {
-    const prevSynced = lastSyncedSearchRef.current;
-    if (prevSynced === search) return;
-    lastSyncedSearchRef.current = search;
-
-    setDraftSearch((prev) => (prev === prevSynced ? search : prev));
     const input = searchInputRef.current;
-    if (input && input.value === prevSynced) {
-      input.value = search;
-    }
+    if (!input || input.value === search) return;
+    input.value = search;
+    queueMicrotask(() => {
+      setDraftSearch(search);
+    });
   }, [search]);
 
   // Sliding indicator refs
