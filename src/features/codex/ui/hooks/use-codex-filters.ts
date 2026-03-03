@@ -169,6 +169,7 @@ export function useCodexFilters(
   const [searching, setSearching] = useState(false);
   const [serverResults, setServerResults] = useState<CodexEntry[] | null>(null);
   const requestIdRef = useRef(0);
+  const lastStableBaseEntriesRef = useRef<CodexEntry[]>(entries);
 
   const setSearch = useCallback(
     (value: string) => {
@@ -371,13 +372,19 @@ export function useCodexFilters(
       return expanded;
     }
 
-    if (searching) return entries;
+    if (searching) return lastStableBaseEntriesRef.current;
 
     const trimmed = search.trim();
     if (!trimmed) return entries;
 
     return entries.filter((e) => matchesSearch(e, trimmed));
   }, [entries, search, searching, serverResults, linkedEntryIdsByEntryId]);
+
+  useEffect(() => {
+    if (!searching) {
+      lastStableBaseEntriesRef.current = baseEntries;
+    }
+  }, [baseEntries, searching]);
 
   const applyStatusFilter = useCallback(
     (entry: CodexEntry): boolean => {

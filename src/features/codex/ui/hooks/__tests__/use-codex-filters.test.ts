@@ -379,6 +379,50 @@ describe("useCodexFilters", () => {
     expect(result.current.filteredWorldEntries).toHaveLength(0);
   });
 
+  it("keeps the previous filtered list visible while a new server search is pending", async () => {
+    const semanticMock = vi.mocked(semanticSearchCodexAction);
+    type SemanticResponse = Awaited<ReturnType<typeof semanticSearchCodexAction>>;
+
+    let resolveSemantic = (_value: SemanticResponse | PromiseLike<SemanticResponse>): void => {
+      void _value;
+      throw new Error("Expected semantic resolver to be set.");
+    };
+
+    semanticMock.mockImplementationOnce(
+      () =>
+        new Promise<SemanticResponse>((resolve) => {
+          resolveSemantic = resolve;
+        }),
+    );
+
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"), {
+      wrapper: withNuqsTestingAdapter(),
+    });
+
+    act(() => {
+      result.current.setSearch("강");
+    });
+    const previousCharacterIds = result.current.filteredCharacters.map((entry) => entry.id);
+    const previousWorldIds = result.current.filteredWorldEntries.map((entry) => entry.id);
+
+    let submitPromise: Promise<void> | undefined;
+    act(() => {
+      submitPromise = result.current.submitSearch("강하");
+    });
+
+    expect(result.current.searching).toBe(true);
+    expect(result.current.filteredCharacters.map((entry) => entry.id)).toEqual(previousCharacterIds);
+    expect(result.current.filteredWorldEntries.map((entry) => entry.id)).toEqual(previousWorldIds);
+
+    await act(async () => {
+      resolveSemantic({
+        success: true,
+        data: { entries: [] },
+      });
+      await submitPromise!;
+    });
+  });
+
   it("expands server search results with directly linked entries", async () => {
     const semanticMock = vi.mocked(semanticSearchCodexAction);
 
