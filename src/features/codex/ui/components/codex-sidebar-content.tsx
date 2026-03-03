@@ -21,8 +21,20 @@ interface CodexSidebarContentProps {
 
 /* ---------- Component ---------- */
 
-export function CodexSidebarContent({ workId, episodeText = "" }: CodexSidebarContentProps) {
+export function CodexSidebarContent({ workId, episodeText: initialEpisodeText = "" }: CodexSidebarContentProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // Track episode text locally so it updates on client-side episode switches
+  const [episodeText, setEpisodeText] = useState(initialEpisodeText);
+
+  useEffect(() => {
+    function handleTextChanged(event: Event) {
+      const text = (event as CustomEvent<{ text: string }>).detail?.text;
+      if (typeof text === "string") setEpisodeText(text);
+    }
+    window.addEventListener("codex-episode-text-changed", handleTextChanged);
+    return () => window.removeEventListener("codex-episode-text-changed", handleTextChanged);
+  }, []);
 
   // Core data
   const [allEntries, setAllEntries] = useState<CodexEntry[]>([]);

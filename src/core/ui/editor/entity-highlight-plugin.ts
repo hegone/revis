@@ -83,7 +83,16 @@ function buildDecorations(
   return DecorationSet.create(doc, decorations);
 }
 
-let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+/** Per-view debounce timers to avoid cross-view interference when multiple editors coexist. */
+const debounceTimers = new WeakMap<EditorView, ReturnType<typeof setTimeout>>();
+
+function clearViewTimer(view: EditorView): void {
+  const timer = debounceTimers.get(view);
+  if (timer) {
+    clearTimeout(timer);
+    debounceTimers.delete(view);
+  }
+}
 
 export function createEntityHighlightPlugin(
   options: EntityHighlightPluginOptions,
@@ -110,7 +119,7 @@ export function createEntityHighlightPlugin(
           };
         }
 
-        // If doc changed, remap existing decorations and schedule rebuild
+        // If doc changed, remap positions immediately (rebuild is scheduled by view.update)
         if (tr.docChanged && prev.entities.length > 0) {
           return {
             entities: prev.entities,
@@ -139,6 +148,21 @@ export function createEntityHighlightPlugin(
         return false;
       },
     },
+    // Rebuild decorations on doc changes so newly typed entity names get highlighted
+    view(editorView: EditorView) {
+      return {
+        update(view: EditorView, prevState: EditorState) {
+          if (view.state.doc.eq(prevState.doc)) return;
+          const pluginState = PLUGIN_KEY.getState(view.state);
+          if (!pluginState || pluginState.entities.length === 0) return;
+          // Debounced rebuild — avoids per-keystroke cost
+          setHighlightEntities(view, pluginState.entities);
+        },
+        destroy() {
+          clearViewTimer(editorView);
+        },
+      };
+    },
   });
 }
 
@@ -150,13 +174,16 @@ export function setHighlightEntities(
   view: EditorView,
   entities: HighlightEntity[],
 ): void {
-  if (debounceTimer) clearTimeout(debounceTimer);
+  clearViewTimer(view);
 
-  debounceTimer = setTimeout(() => {
-    debounceTimer = null;
-    const tr = view.state.tr.setMeta(PLUGIN_KEY, { entities });
-    view.dispatch(tr);
-  }, 100);
+  debounceTimers.set(
+    view,
+    setTimeout(() => {
+      debounceTimers.delete(view);
+      const tr = view.state.tr.setMeta(PLUGIN_KEY, { entities });
+      view.dispatch(tr);
+    }, 100),
+  );
 }
 
 /** Immediately update entities without debounce (for initial load). */
@@ -164,10 +191,7 @@ export function setHighlightEntitiesImmediate(
   view: EditorView,
   entities: HighlightEntity[],
 ): void {
-  if (debounceTimer) {
-    clearTimeout(debounceTimer);
-    debounceTimer = null;
-  }
+  clearViewTimer(view);
   const tr = view.state.tr.setMeta(PLUGIN_KEY, { entities });
   view.dispatch(tr);
 }

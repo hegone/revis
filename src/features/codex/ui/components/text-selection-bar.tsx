@@ -137,7 +137,8 @@ export function TextSelectionBar({ workId }: TextSelectionBarProps) {
 
   const handleModalCreated = useCallback(
     (entry: CodexEntry) => {
-      // Open the entry in the slide panel
+      // Ensure codex sidebar is visible before dispatching open event
+      window.dispatchEvent(new CustomEvent("codex-ensure-visible"));
       window.dispatchEvent(
         new CustomEvent("codex-open-entry", { detail: { entryId: entry.id } }),
       );
@@ -152,10 +153,14 @@ export function TextSelectionBar({ workId }: TextSelectionBarProps) {
 
   const handleSearch = useCallback(() => {
     if (!selectedText) return;
-    window.dispatchEvent(
-      new CustomEvent("codex-search-text", { detail: { text: selectedText } }),
-    );
-    window.dispatchEvent(new CustomEvent("codex-search-focus"));
+    // Ensure codex sidebar is visible before dispatching search events
+    window.dispatchEvent(new CustomEvent("codex-ensure-visible"));
+    requestAnimationFrame(() => {
+      window.dispatchEvent(
+        new CustomEvent("codex-search-text", { detail: { text: selectedText } }),
+      );
+      window.dispatchEvent(new CustomEvent("codex-search-focus"));
+    });
     hideBar();
   }, [selectedText, hideBar]);
 

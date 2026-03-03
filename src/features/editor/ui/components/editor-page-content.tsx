@@ -343,18 +343,40 @@ export function EditorPageContent({
     return () => window.removeEventListener("entity-highlight-click", handlePluginClick);
   }, [handleEntityClick]);
 
+  // Ensure codex sidebar is visible when requested (e.g. from TextSelectionBar search/create)
+  const ensureCodexVisible = useCallback(() => {
+    setRightOpen(true);
+    setRightTab("codex");
+    if (focusMode) setFocusMode(false);
+  }, [focusMode]);
+
+  useEffect(() => {
+    function handleEnsureVisible() {
+      ensureCodexVisible();
+    }
+    window.addEventListener("codex-ensure-visible", handleEnsureVisible);
+    return () => window.removeEventListener("codex-ensure-visible", handleEnsureVisible);
+  }, [ensureCodexVisible]);
+
+  // Buffer entities if they arrive before editor is ready
+  const pendingEntitiesRef = useRef<HighlightEntity[] | null>(null);
+
   // Listen for codex-entities-loaded to update highlight decorations
   useEffect(() => {
     function handleEntitiesLoaded(event: Event) {
-      const editor = editorRef.current;
-      if (!editor?.view) return;
-
       const entities = (
         event as CustomEvent<{
           entities: HighlightEntity[];
         }>
       ).detail?.entities;
       if (!entities) return;
+
+      const editor = editorRef.current;
+      if (!editor?.view) {
+        // Editor not ready yet — buffer for replay in handleEditorReady
+        pendingEntitiesRef.current = entities;
+        return;
+      }
 
       setHighlightEntitiesImmediate(editor.view, entities);
     }
@@ -376,6 +398,12 @@ export function EditorPageContent({
     // Register entity highlight plugin
     if (highlightPluginRef.current) {
       editor.registerPlugin(highlightPluginRef.current);
+    }
+
+    // Replay buffered entities that arrived before editor was ready
+    if (pendingEntitiesRef.current && editor.view) {
+      setHighlightEntitiesImmediate(editor.view, pendingEntitiesRef.current);
+      pendingEntitiesRef.current = null;
     }
   }, []);
 
@@ -637,6 +665,13 @@ export function EditorPageContent({
       });
       setVersions([]);
       writingTimer.reset(newEpisode.writingTimeSeconds);
+
+      // Notify codex sidebar of new episode text so detected entities update
+      window.dispatchEvent(
+        new CustomEvent("codex-episode-text-changed", {
+          detail: { text: newEpisode.contentText ?? "" },
+        }),
+      );
 
       // Update URL without server navigation
       window.history.pushState(null, "", `/editor/${work.id}/${targetEpisodeId}`);
