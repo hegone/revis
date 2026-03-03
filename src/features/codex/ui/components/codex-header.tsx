@@ -295,6 +295,8 @@ export function CodexHeader({
         setShowDropdown(false);
       } else if (event.key === "Escape") {
         setShowDropdown(false);
+        userNavigatedDropdownRef.current = false;
+        setActiveIndex(0);
         searchInputRef.current?.blur();
       }
     },
@@ -305,10 +307,13 @@ export function CodexHeader({
     if (blurTimeoutRef.current) {
       clearTimeout(blurTimeoutRef.current);
     }
+    userNavigatedDropdownRef.current = false;
+    setActiveIndex(0);
     setShowDropdown(true);
   }, []);
 
   const handleSearchBlur = useCallback(() => {
+    userNavigatedDropdownRef.current = false;
     blurTimeoutRef.current = setTimeout(() => {
       setShowDropdown(false);
     }, 150);

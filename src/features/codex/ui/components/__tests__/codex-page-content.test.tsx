@@ -302,6 +302,24 @@ describe("CodexPageContent", () => {
     expect(vi.mocked(semanticSearchCodexAction)).not.toHaveBeenCalled();
   });
 
+  it("submits search on Enter after closing the dropdown (even when the query is unchanged)", async () => {
+    renderPage();
+    const searchInput = screen.getByPlaceholderText(/설정 검색/);
+    await userEvent.click(searchInput);
+    await userEvent.type(searchInput, "강하");
+
+    fireEvent.keyDown(searchInput, { key: "ArrowDown" });
+    fireEvent.keyDown(searchInput, { key: "Escape" });
+
+    await userEvent.click(searchInput);
+    fireEvent.keyDown(searchInput, { key: "Enter" });
+
+    await waitFor(() => {
+      expect(vi.mocked(semanticSearchCodexAction)).toHaveBeenCalled();
+    });
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   it("shows related entries in the dropdown when searching by linked entry name", async () => {
     const entries: CodexEntry[] = [
       {
