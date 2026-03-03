@@ -72,26 +72,42 @@ export function detectEntitiesInText(
   // Sort by name length desc — longest first so they claim match ranges first
   const sorted = [...entries].sort((a, b) => b.name.length - a.name.length);
 
-  // Collect all match spans for each entry (first occurrence only)
-  const matched: { entry: CodexEntry; from: number; to: number }[] = [];
+  // Claimed ranges from longer matches (used to reject subsumed shorter matches)
+  const claimedRanges: { from: number; to: number }[] = [];
+  const matched: { entry: CodexEntry; firstIndex: number }[] = [];
 
   for (const entry of sorted) {
     if (!entry.name) continue;
-    const idx = text.indexOf(entry.name);
-    if (idx === -1) continue;
 
-    const from = idx;
-    const to = idx + entry.name.length;
+    // Scan all occurrences — the first hit may be subsumed by a longer match,
+    // but a later independent occurrence should still count.
+    let searchFrom = 0;
+    let foundIndependent = -1;
 
-    // Skip if this match is fully contained within an already-claimed longer match
-    const subsumed = matched.some((m) => m.from <= from && m.to >= to);
-    if (subsumed) continue;
+    while (searchFrom < text.length) {
+      const idx = text.indexOf(entry.name, searchFrom);
+      if (idx === -1) break;
 
-    matched.push({ entry, from, to });
+      const from = idx;
+      const to = idx + entry.name.length;
+      const subsumed = claimedRanges.some((r) => r.from <= from && r.to >= to);
+
+      if (!subsumed) {
+        // Claim this span and record the match
+        claimedRanges.push({ from, to });
+        if (foundIndependent === -1) foundIndependent = from;
+      }
+
+      searchFrom = idx + 1;
+    }
+
+    if (foundIndependent !== -1) {
+      matched.push({ entry, firstIndex: foundIndependent });
+    }
   }
 
   // Order by first appearance
-  matched.sort((a, b) => a.from - b.from);
+  matched.sort((a, b) => a.firstIndex - b.firstIndex);
 
   return matched.map((m) => m.entry);
 }

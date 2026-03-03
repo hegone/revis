@@ -309,13 +309,15 @@ export function EditorPageContent({
   // Stable entity-click handler: opens sidebar panel + broadcasts event
   const handleEntityClick = useCallback(
     (entityId: string) => {
-      window.dispatchEvent(
-        new CustomEvent("codex-open-entry", { detail: { entryId: entityId } }),
-      );
-      // Ensure codex sidebar is visible
+      // Ensure codex sidebar is visible before dispatching open event
       setRightOpen(true);
       setRightTab("codex");
       if (focusMode) setFocusMode(false);
+      requestAnimationFrame(() => {
+        window.dispatchEvent(
+          new CustomEvent("codex-open-entry", { detail: { entryId: entityId } }),
+        );
+      });
     },
     [focusMode],
   );
