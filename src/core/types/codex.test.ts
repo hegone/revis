@@ -295,4 +295,21 @@ describe("modified link suggestion payload", () => {
     });
     expect(parsed.success).toBe(true);
   });
+
+  it("accepts legacy payload with presetSlug/meta/note", () => {
+    const parsed = linkSuggestionPayloadSchema.safeParse({
+      toEntryId: RELATION_ID,
+      presetSlug: "belongs_to",
+      meta: { role: "두목" },
+      note: "테스트 노트",
+    });
+
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+
+    expect(parsed.data.toEntryId).toBe(RELATION_ID);
+    expect(parsed.data.presetKey).toBe("belongs_to");
+    expect(parsed.data.properties).toEqual({ role: "두목" });
+    expect(parsed.data.description).toBe("테스트 노트");
+  });
 });

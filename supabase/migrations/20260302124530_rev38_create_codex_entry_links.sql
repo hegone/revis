@@ -62,4 +62,4 @@ SELECT
   cr.description, cr.start_episode, cr.end_episode, 'author',
   cr.created_at, cr.updated_at
 FROM public.character_relations cr
-ON CONFLICT (work_id, from_entry_id, to_entry_id, link_type) DO NOTHING;;
+ON CONFLICT (work_id, from_entry_id, to_entry_id, link_type) DO NOTHING;

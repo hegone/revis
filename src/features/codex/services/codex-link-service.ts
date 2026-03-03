@@ -333,35 +333,40 @@ export async function updateEntryLinkForWorkForUser(
       };
     }
 
-    const propertiesToValidate =
-      input.properties !== undefined
-        ? input.properties
-        : isSwitchingPreset
-          ? {}
-          : existing.properties;
+    const shouldUpdateProperties = input.properties !== undefined || isSwitchingPreset;
+    const propertiesToUpdate =
+      input.properties !== undefined ? input.properties : isSwitchingPreset ? {} : undefined;
 
-    const propertiesValidation = validateRelationProperties(
-      preset.key,
-      propertiesToValidate,
-    );
-    if (!propertiesValidation.valid) {
-      return {
-        success: false,
-        error: { code: "VALIDATION_ERROR", message: propertiesValidation.error },
-      };
+    if (shouldUpdateProperties) {
+      const propertiesValidation = validateRelationProperties(preset.key, propertiesToUpdate ?? {});
+      if (!propertiesValidation.valid) {
+        return {
+          success: false,
+          error: { code: "VALIDATION_ERROR", message: propertiesValidation.error },
+        };
+      }
     }
+
+    const updateInput: {
+      presetKey?: string;
+      properties?: Record<string, unknown>;
+      description?: string | null;
+      startEpisode?: number | null;
+      endEpisode?: number | null;
+    } = {
+      description: input.description,
+      startEpisode: input.startEpisode,
+      endEpisode: input.endEpisode,
+    };
+
+    if (input.presetKey !== undefined) updateInput.presetKey = input.presetKey;
+    if (propertiesToUpdate !== undefined) updateInput.properties = propertiesToUpdate;
 
     const updated = await context.entryLinksRepository.updateForWork(
       context.supabaseClient,
       input.workId,
       input.linkId,
-      {
-        presetKey: input.presetKey,
-        properties: propertiesToValidate,
-        description: input.description,
-        startEpisode: input.startEpisode,
-        endEpisode: input.endEpisode,
-      },
+      updateInput,
     );
 
     if (!updated) {
@@ -544,10 +549,24 @@ export async function resolveLinkSuggestionForWorkForUser(
     }
 
     // Approve or modify: validate payload, create link, then update status
-    const payload =
+    const payloadResult =
       input.resolution === "modified" && input.modifiedPayload
-        ? input.modifiedPayload
-        : linkSuggestionPayloadSchema.parse(suggestion.suggestedData);
+        ? { success: true as const, data: input.modifiedPayload }
+        : linkSuggestionPayloadSchema.safeParse(suggestion.suggestedData);
+
+    if (!payloadResult.success) {
+      logger.warn(
+        "codex_link_service.resolve_suggestion.invalid_payload",
+        { userId: context.user.id, workId: input.workId, suggestionId: input.suggestionId },
+        payloadResult.error,
+      );
+      return {
+        success: false,
+        error: { code: "VALIDATION_ERROR", message: "제안 데이터 형식이 올바르지 않습니다." },
+      };
+    }
+
+    const payload = payloadResult.data;
 
     const fromEntryId = suggestion.targetEntryId;
     if (!fromEntryId) {

@@ -404,7 +404,7 @@ export interface CodexSuggestion {
 /**
  * Validates the `suggested_data` JSON for `new_relation` suggestions.
  */
-export const linkSuggestionPayloadSchema = z.object({
+const linkSuggestionPayloadCurrentSchema = z.object({
   toEntryId: z.string().uuid(),
   presetKey: relationPresetKeySchema,
   properties: z.record(z.string(), z.unknown()).optional(),
@@ -412,6 +412,30 @@ export const linkSuggestionPayloadSchema = z.object({
   startEpisode: z.number().int().min(1).optional(),
   endEpisode: z.number().int().min(1).optional(),
 });
+
+const linkSuggestionPayloadLegacySchema = z.object({
+  toEntryId: z.string().uuid(),
+  presetSlug: relationPresetKeySchema,
+  meta: z.record(z.string(), z.unknown()).optional(),
+  note: z.string().max(2000).optional(),
+  startEpisode: z.number().int().min(1).optional(),
+  endEpisode: z.number().int().min(1).optional(),
+});
+
+export const linkSuggestionPayloadSchema = z
+  .union([linkSuggestionPayloadCurrentSchema, linkSuggestionPayloadLegacySchema])
+  .transform((input) => {
+    if ("presetKey" in input) return input;
+
+    return {
+      toEntryId: input.toEntryId,
+      presetKey: input.presetSlug,
+      properties: input.meta,
+      description: input.note,
+      startEpisode: input.startEpisode,
+      endEpisode: input.endEpisode,
+    };
+  });
 
 export type LinkSuggestionPayload = z.infer<typeof linkSuggestionPayloadSchema>;
 

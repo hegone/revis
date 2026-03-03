@@ -314,7 +314,9 @@ export function NewCodexEntryPageClient({ workId, presets }: NewCodexEntryPageCl
                       <button
                         key={tpl.id}
                         type="button"
-                        onClick={() => setSelectedTemplate(tpl)}
+                        onClick={() =>
+                          setSelectedTemplate((prev) => (prev?.id === tpl.id ? null : tpl))
+                        }
                         className={cn(
                           "rounded-lg border border-border bg-surface p-3 text-left transition-colors",
                           selectedTemplate?.id === tpl.id
