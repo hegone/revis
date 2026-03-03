@@ -5,7 +5,9 @@ import type { CodexEntry } from "@/core/types/codex";
 import { CharacterCardGrid } from "@/features/codex/ui/components/character-card-grid";
 
 vi.mock("@dnd-kit/core", () => ({
-  DndContext: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  DndContext: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="dnd-context">{children}</div>
+  ),
   PointerSensor: vi.fn(),
   closestCenter: vi.fn(),
   useSensor: vi.fn(),
@@ -112,5 +114,29 @@ describe("CharacterCardGrid", () => {
     expect(
       screen.getAllByRole("link", { name: /상세 보기/ })[0],
     ).toHaveAttribute("aria-label", "가나다 상세 보기");
+  });
+
+  it("disables drag-and-drop wrappers while searching", () => {
+    const characters: CodexEntry[] = [
+      {
+        ...BASE_ENTRY,
+        id: "00000000-0000-0000-0000-000000000001",
+        name: "홍길동",
+        updatedAt: "2026-03-01T00:00:00Z",
+      },
+    ];
+
+    render(
+      <CharacterCardGrid
+        characters={characters}
+        workId="work-1"
+        linkCountMap={new Map()}
+        epRange={{ from: null, to: null }}
+        viewMode="grid"
+        hasSearchQuery
+      />,
+    );
+
+    expect(screen.queryByTestId("dnd-context")).not.toBeInTheDocument();
   });
 });

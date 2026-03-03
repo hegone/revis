@@ -237,12 +237,30 @@ describe("useCodexFilters", () => {
 
   // --- Searching state ---
 
-  it("sets searching to true for queries >= 2 chars", () => {
+  it("does not trigger server search automatically while typing (explicit submit required)", async () => {
+    const semanticMock = vi.mocked(semanticSearchCodexAction);
+
+    semanticMock.mockResolvedValue({
+      success: true,
+      data: { entries: [] },
+    } satisfies Awaited<ReturnType<typeof semanticSearchCodexAction>>);
+
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"), {
+      wrapper: withNuqsTestingAdapter(),
+    });
+
+    act(() => result.current.setSearch("강하"));
+
+    expect(semanticMock).not.toHaveBeenCalled();
+    expect(result.current.searching).toBe(false);
+  });
+
+  it("searching stays false while typing (server search runs on submit only)", () => {
     const { result } = renderHook(() => useCodexFilters(entries, "work-1"), {
       wrapper: withNuqsTestingAdapter(),
     });
     act(() => result.current.setSearch("강하"));
-    expect(result.current.searching).toBe(true);
+    expect(result.current.searching).toBe(false);
   });
 
   it("searching stays false for single char queries", () => {
@@ -254,7 +272,6 @@ describe("useCodexFilters", () => {
   });
 
   it("falls back to keyword search when semantic search returns zero results", async () => {
-    vi.useFakeTimers();
     const semanticMock = vi.mocked(semanticSearchCodexAction);
     const keywordMock = vi.mocked(searchCodexEntriesAction);
 
@@ -273,16 +290,14 @@ describe("useCodexFilters", () => {
 
     act(() => result.current.setSearch("강하"));
     await act(async () => {
-      await vi.runAllTimersAsync();
+      await result.current.submitSearch("강하");
     });
 
     expect(keywordMock).toHaveBeenCalled();
     expect(result.current.filteredCharacters.map((e) => e.id)).toEqual(["char-1"]);
-    vi.useRealTimers();
   });
 
   it("expands server search results with directly linked entries", async () => {
-    vi.useFakeTimers();
     const semanticMock = vi.mocked(semanticSearchCodexAction);
 
     const hong = makeEntry({ id: "hong", name: "홍길동", category: "character" });
@@ -309,11 +324,10 @@ describe("useCodexFilters", () => {
 
     act(() => result.current.setSearch("홍길동"));
     await act(async () => {
-      await vi.runAllTimersAsync();
+      await result.current.submitSearch("홍길동");
     });
 
     expect(result.current.filteredCharacters.map((e) => e.id)).toEqual(["hong"]);
     expect(result.current.filteredWorldEntries.map((e) => e.id)).toEqual(["title"]);
-    vi.useRealTimers();
   });
 });

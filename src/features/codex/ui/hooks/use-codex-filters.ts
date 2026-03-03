@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useCallback, useRef, useEffect } from "react";
+import { useState, useMemo, useCallback, useRef, useEffect, startTransition } from "react";
 import {
   useQueryState,
   parseAsString,
@@ -20,7 +20,6 @@ interface EpRange {
 }
 
 const SERVER_SEARCH_MIN_LENGTH = 2;
-const SEARCH_DEBOUNCE_MS = 200;
 
 const STATUS_VALUES = ["all", "confirmed", "draft"] as const;
 const WORLD_FILTER_VALUES = [
@@ -49,6 +48,7 @@ export type CharacterSortKey = (typeof CHARACTER_SORT_VALUES)[number];
 interface UseCodexFiltersReturn {
   search: string;
   setSearch: (value: string) => void;
+  submitSearch: (query: string) => Promise<void>;
   searching: boolean;
   statusFilter: StatusFilterValue;
   setStatusFilter: (value: StatusFilterValue) => void;
@@ -92,6 +92,33 @@ export function useCodexFilters(
   workId: string,
   entryLinks: CodexEntryLink[] = [],
 ): UseCodexFiltersReturn {
+  const linkedEntryIdsByEntryId = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const link of entryLinks) {
+      if (link.fromEntryId === link.toEntryId) continue;
+
+      let fromSet = map.get(link.fromEntryId);
+      if (!fromSet) {
+        fromSet = new Set();
+        map.set(link.fromEntryId, fromSet);
+      }
+      fromSet.add(link.toEntryId);
+
+      let toSet = map.get(link.toEntryId);
+      if (!toSet) {
+        toSet = new Set();
+        map.set(link.toEntryId, toSet);
+      }
+      toSet.add(link.fromEntryId);
+    }
+
+    const result = new Map<string, string[]>();
+    for (const [entryId, ids] of map) {
+      result.set(entryId, [...ids]);
+    }
+    return result;
+  }, [entryLinks]);
+
   // URL-synced state via nuqs (shallow: true avoids RSC re-fetch)
   const [search, setSearchUrl] = useQueryState(
     "q",
@@ -141,63 +168,72 @@ export function useCodexFilters(
   // Ephemeral state (not in URL)
   const [searching, setSearching] = useState(false);
   const [serverResults, setServerResults] = useState<CodexEntry[] | null>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestIdRef = useRef(0);
-  useEffect(() => {
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, []);
 
   const setSearch = useCallback(
     (value: string) => {
       void setSearchUrl(value || null);
       setServerResults(null);
+      requestIdRef.current += 1;
+      setSearching(false);
+    },
+    [setSearchUrl],
+  );
 
-      if (debounceRef.current) {
-        clearTimeout(debounceRef.current);
+  const submitSearch = useCallback(
+    async (query: string) => {
+      const trimmed = query.trim();
+
+      if (!trimmed) {
+        void setSearchUrl(null);
+        requestIdRef.current += 1;
+        setServerResults(null);
+        setSearching(false);
+        return;
       }
 
-      const trimmed = value.trim();
       if (trimmed.length < SERVER_SEARCH_MIN_LENGTH) {
+        void setSearchUrl(trimmed);
+        requestIdRef.current += 1;
+        setServerResults(null);
         setSearching(false);
         return;
       }
 
       setSearching(true);
+      void setSearchUrl(trimmed);
       const currentRequestId = ++requestIdRef.current;
 
-      debounceRef.current = setTimeout(async () => {
-        let semanticResult: Awaited<ReturnType<typeof semanticSearchCodexAction>> | undefined;
-        let keywordResult: Awaited<ReturnType<typeof searchCodexEntriesAction>> | undefined;
+      let semanticResult: Awaited<ReturnType<typeof semanticSearchCodexAction>> | undefined;
+      let keywordResult: Awaited<ReturnType<typeof searchCodexEntriesAction>> | undefined;
+      try {
+        semanticResult = await semanticSearchCodexAction({
+          workId,
+          query: trimmed,
+          status: statusFilter === "all" ? undefined : statusFilter,
+        });
+      } catch (error) {
+        logger.warn("codex_filters.semantic_search_failed", { workId, statusFilter }, error);
+      }
+
+      const shouldFallbackToKeyword =
+        !semanticResult?.success ||
+        (semanticResult.success && semanticResult.data.entries.length === 0);
+
+      if (shouldFallbackToKeyword) {
         try {
-          semanticResult = await semanticSearchCodexAction({
+          keywordResult = await searchCodexEntriesAction({
             workId,
             query: trimmed,
             status: statusFilter === "all" ? undefined : statusFilter,
           });
         } catch (error) {
-          logger.warn("codex_filters.semantic_search_failed", { workId, statusFilter }, error);
+          logger.warn("codex_filters.keyword_search_failed", { workId, statusFilter }, error);
         }
+      }
+      if (requestIdRef.current !== currentRequestId) return;
 
-        const shouldFallbackToKeyword =
-          !semanticResult?.success ||
-          (semanticResult.success && semanticResult.data.entries.length === 0);
-
-        if (shouldFallbackToKeyword) {
-          try {
-            keywordResult = await searchCodexEntriesAction({
-              workId,
-              query: trimmed,
-              status: statusFilter === "all" ? undefined : statusFilter,
-            });
-          } catch (error) {
-            logger.warn("codex_filters.keyword_search_failed", { workId, statusFilter }, error);
-          }
-        }
-
-        if (requestIdRef.current !== currentRequestId) return;
-
+      startTransition(() => {
         if (semanticResult?.success && semanticResult.data.entries.length > 0) {
           setServerResults(semanticResult.data.entries);
         } else if (keywordResult?.success) {
@@ -206,9 +242,9 @@ export function useCodexFilters(
           setServerResults([]);
         }
         setSearching(false);
-      }, SEARCH_DEBOUNCE_MS);
+      });
     },
-    [workId, statusFilter, setSearchUrl],
+    [setSearchUrl, statusFilter, workId],
   );
 
   // Wrappers to clear default values from URL (cleaner URLs)
@@ -302,40 +338,35 @@ export function useCodexFilters(
 
   const baseEntries = useMemo(() => {
     if (serverResults !== null) {
-      if (entryLinks.length === 0) return serverResults;
+      if (linkedEntryIdsByEntryId.size === 0) return serverResults;
 
       const byId = new Map(entries.map((entry) => [entry.id, entry] as const));
       const baseIds = new Set(serverResults.map((entry) => entry.id));
       const seenIds = new Set(baseIds);
       const expanded = [...serverResults];
 
-      for (const link of entryLinks) {
-        if (baseIds.has(link.fromEntryId)) {
-          const next = byId.get(link.toEntryId);
-          if (next && !seenIds.has(next.id)) {
-            seenIds.add(next.id);
-            expanded.push(next);
-          }
-          continue;
-        }
-
-        if (baseIds.has(link.toEntryId)) {
-          const next = byId.get(link.fromEntryId);
-          if (next && !seenIds.has(next.id)) {
-            seenIds.add(next.id);
-            expanded.push(next);
-          }
+      for (const baseId of baseIds) {
+        const linkedIds = linkedEntryIdsByEntryId.get(baseId);
+        if (!linkedIds) continue;
+        for (const linkedId of linkedIds) {
+          if (seenIds.has(linkedId)) continue;
+          const next = byId.get(linkedId);
+          if (!next) continue;
+          seenIds.add(next.id);
+          expanded.push(next);
         }
       }
 
       return expanded;
     }
 
+    if (searching) return entries;
+
     const trimmed = search.trim();
     if (!trimmed) return entries;
 
     return entries.filter((e) => matchesSearch(e, trimmed));
-  }, [entries, search, serverResults, entryLinks]);
+  }, [entries, search, searching, serverResults, linkedEntryIdsByEntryId]);
 
   const applyStatusFilter = useCallback(
     (entry: CodexEntry): boolean => {
@@ -357,6 +388,7 @@ export function useCodexFilters(
   return {
     search,
     setSearch,
+    submitSearch,
     searching,
     statusFilter,
     setStatusFilter,

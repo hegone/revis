@@ -34,6 +34,7 @@ interface WorldEntryListProps {
   worldSort: WorldSortKey;
   onWorldSortChange: (value: WorldSortKey) => void;
   epRange: { from: number | null; to: number | null };
+  hasSearchQuery?: boolean;
   showSectionTitle?: boolean;
   onCreateClick?: () => void;
 }
@@ -98,9 +99,11 @@ export function WorldEntryList({
   worldSort,
   onWorldSortChange,
   epRange,
+  hasSearchQuery,
   showSectionTitle = true,
   onCreateClick,
 }: WorldEntryListProps) {
+  const enableDnd = !hasSearchQuery;
   // Direction state — reset to default when sort key changes
   const [sortDir, setSortDir] = useState<"asc" | "desc">(DEFAULT_SORT_DIR[worldSort]);
   const [prevWorldSort, setPrevWorldSort] = useState(worldSort);
@@ -210,27 +213,41 @@ export function WorldEntryList({
 
       {/* Entries */}
       {filtered.length > 0 ? (
-        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-          <SortableContext items={filteredIds} strategy={verticalListSortingStrategy}>
-            <div className="flex flex-col">
-              {filtered.map((entry, index) => (
-                <SortableItem key={entry.id} id={entry.id}>
-                  <div
-                    className={hasAnimated ? undefined : "animate-card-enter"}
-                    style={hasAnimated ? undefined : { animationDelay: `${index * 60}ms` }}
-                  >
-                    <WorldEntryRow
-                      entry={entry}
-                      workId={workId}
-                      dimmed={hasActiveRange && !isInEpRange(entry, epRange)}
-                      hasAiChanges={aiChangeEntryIds.has(entry.id)}
-                    />
-                  </div>
-                </SortableItem>
-              ))}
-            </div>
-          </SortableContext>
-        </DndContext>
+        enableDnd ? (
+          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+            <SortableContext items={filteredIds} strategy={verticalListSortingStrategy}>
+              <div className="flex flex-col">
+                {filtered.map((entry, index) => (
+                  <SortableItem key={entry.id} id={entry.id}>
+                    <div
+                      className={hasAnimated ? undefined : "animate-card-enter"}
+                      style={hasAnimated ? undefined : { animationDelay: `${index * 60}ms` }}
+                    >
+                      <WorldEntryRow
+                        entry={entry}
+                        workId={workId}
+                        dimmed={hasActiveRange && !isInEpRange(entry, epRange)}
+                        hasAiChanges={aiChangeEntryIds.has(entry.id)}
+                      />
+                    </div>
+                  </SortableItem>
+                ))}
+              </div>
+            </SortableContext>
+          </DndContext>
+        ) : (
+          <div className="flex flex-col">
+            {filtered.map((entry) => (
+              <WorldEntryRow
+                key={entry.id}
+                entry={entry}
+                workId={workId}
+                dimmed={hasActiveRange && !isInEpRange(entry, epRange)}
+                hasAiChanges={aiChangeEntryIds.has(entry.id)}
+              />
+            ))}
+          </div>
+        )
       ) : (
         <EmptyState
           icon={<Globe size={32} />}

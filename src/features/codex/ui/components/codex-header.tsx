@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
-import { Search, Plus, X, LayoutGrid, List, Table2, BookOpen, ChevronDown } from "lucide-react";
-import type { CodexEntry, CodexStatus } from "@/core/types/codex";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { Search, Plus, X, LayoutGrid, List, Table2, BookOpen, ChevronDown, Loader2 } from "lucide-react";
+import type { CodexEntry, CodexEntryLink, CodexStatus } from "@/core/types/codex";
 import type { CodexViewMode } from "@/features/codex/ui/hooks/use-codex-filters";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
 import { GradeBadge } from "@/features/codex/ui/components/grade-badge";
@@ -12,8 +12,11 @@ import { cn } from "@/core/utils/cn";
 type StatusFilterValue = CodexStatus | "all";
 
 interface CodexHeaderProps {
+  /** Last submitted query (applied to the page list) */
   search: string;
-  onSearchChange: (value: string) => void;
+  /** Runs server search and applies results to the page list */
+  onSearchSubmit: (query: string) => Promise<void>;
+  searching: boolean;
   statusFilter: StatusFilterValue;
   onStatusFilterChange: (value: StatusFilterValue) => void;
   viewMode: CodexViewMode;
@@ -24,7 +27,8 @@ interface CodexHeaderProps {
   onEpFromChange: (value: string) => void;
   onEpToChange: (value: string) => void;
   onCreateClick: () => void;
-  matchingEntries: CodexEntry[];
+  entries: CodexEntry[];
+  entryLinks: CodexEntryLink[];
   onQuickSelect: (entry: CodexEntry) => void;
 }
 
@@ -37,9 +41,52 @@ const STATUS_OPTIONS: { value: StatusFilterValue; label: string }[] = [
 
 const MAX_DROPDOWN_ITEMS = 8;
 
+function toSearchTokens(query: string): string[] {
+  return query
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((token) => token.length > 0);
+}
+
+function stringifyRelationProperty(key: string, value: unknown): string | null {
+  if (value === undefined || value === null || value === "") return null;
+  const normalizedValue = String(value).trim();
+  if (normalizedValue.length === 0) return null;
+
+  switch (key) {
+    case "role":
+      return `직책: ${normalizedValue}`;
+    case "proficiency":
+      return `숙련도: ${normalizedValue}`;
+    case "condition":
+      return `조건: ${normalizedValue}`;
+    default:
+      return `${key}: ${normalizedValue}`;
+  }
+}
+
+function entryIncludesToken(entry: CodexEntry, token: string): boolean {
+  if (entry.name.toLowerCase().includes(token)) return true;
+  if (entry.description?.toLowerCase().includes(token)) return true;
+
+  for (const val of Object.values(entry.attributes)) {
+    if (typeof val === "string" && val.toLowerCase().includes(token)) return true;
+    if (Array.isArray(val) && val.some((v) => typeof v === "string" && v.toLowerCase().includes(token))) return true;
+  }
+
+  return false;
+}
+
+function doesEntryDirectlyMatchTokens(entry: CodexEntry, tokens: string[]): boolean {
+  if (tokens.length === 0) return true;
+  return tokens.every((token) => entryIncludesToken(entry, token));
+}
+
 export function CodexHeader({
   search,
-  onSearchChange,
+  onSearchSubmit,
+  searching,
   statusFilter,
   onStatusFilterChange,
   viewMode,
@@ -50,7 +97,8 @@ export function CodexHeader({
   onEpFromChange,
   onEpToChange,
   onCreateClick,
-  matchingEntries,
+  entries,
+  entryLinks,
   onQuickSelect,
 }: CodexHeaderProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -59,14 +107,15 @@ export function CodexHeader({
   const [activeIndex, setActiveIndex] = useState(0);
   const [showEpPopover, setShowEpPopover] = useState(false);
   const epPopoverRef = useRef<HTMLDivElement>(null);
+  const [draftSearch, setDraftSearch] = useState(search);
+  const userNavigatedDropdownRef = useRef(false);
 
-  const handleSearchValueChange = useCallback(
-    (value: string) => {
-      onSearchChange(value);
-      setActiveIndex(0);
-    },
-    [onSearchChange],
-  );
+  const handleDraftSearchChange = useCallback((value: string) => {
+    setDraftSearch(value);
+    setShowDropdown(true);
+    userNavigatedDropdownRef.current = false;
+    setActiveIndex(0);
+  }, []);
 
   // Sliding indicator refs
   const statusBtnRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
@@ -85,15 +134,6 @@ export function CodexHeader({
     document.addEventListener("keydown", handleKeyboardShortcut);
     return () => document.removeEventListener("keydown", handleKeyboardShortcut);
   }, [handleKeyboardShortcut]);
-
-  // Keep the uncontrolled search input in sync when the query changes externally
-  // (e.g. clear button, URL sync).
-  useEffect(() => {
-    const input = searchInputRef.current;
-    if (!input) return;
-    if (input.value === search) return;
-    input.value = search;
-  }, [search]);
 
   // Close episode popover on outside click
   useEffect(() => {
@@ -119,33 +159,126 @@ export function CodexHeader({
   }, [viewMode]);
 
   const hasEpRange = epFrom !== "" || epTo !== "";
-  const hasSearchQuery = showDropdown && search.trim().length > 0;
+  const hasSearchQuery = showDropdown && draftSearch.trim().length > 0;
+
+  const matchingEntries: { entry: CodexEntry; subtitle: string | null }[] = useMemo(() => {
+    const trimmed = draftSearch.trim();
+    if (!trimmed) return [];
+
+    const tokens = toSearchTokens(trimmed);
+    if (tokens.length === 0) return [];
+
+    const matchesStatusFilter = (entry: CodexEntry): boolean => {
+      if (statusFilter === "all") return true;
+      return entry.status === statusFilter;
+    };
+
+    const entryById = new Map(entries.map((entry) => [entry.id, entry] as const));
+    const bestByEntryId = new Map<string, { entry: CodexEntry; subtitle: string | null; score: number }>();
+    const relationSubtitleByEntryId = new Map<string, string>();
+
+    for (const entry of entries) {
+      if (!matchesStatusFilter(entry)) continue;
+      if (!doesEntryDirectlyMatchTokens(entry, tokens)) continue;
+      bestByEntryId.set(entry.id, { entry, subtitle: null, score: 2 });
+    }
+
+    type RelationCandidate = { targetId: string; relationText: string; subtitle: string };
+    const relationCandidates: RelationCandidate[] = [];
+    for (const link of entryLinks) {
+      const fromEntry = entryById.get(link.fromEntryId);
+      const toEntry = entryById.get(link.toEntryId);
+      if (!fromEntry || !toEntry) continue;
+
+      const propertyParts = Object.entries(link.properties)
+        .map(([key, value]) => stringifyRelationProperty(key, value))
+        .filter((part): part is string => Boolean(part));
+
+      const propertySearchText = propertyParts.join(" ").toLowerCase();
+
+      const build = (targetId: string, otherName: string) => {
+        const relationText = `${otherName} ${propertySearchText}`.trim().toLowerCase();
+        const subtitle =
+          propertyParts.length > 0 ? `${otherName} · ${propertyParts.join(", ")}` : otherName;
+        relationCandidates.push({ targetId, relationText, subtitle });
+      };
+
+      build(toEntry.id, fromEntry.name);
+      build(fromEntry.id, toEntry.name);
+    }
+
+    for (const candidate of relationCandidates) {
+      const target = entryById.get(candidate.targetId);
+      if (!target) continue;
+      if (!matchesStatusFilter(target)) continue;
+      if (!tokens.every((token) => candidate.relationText.includes(token))) continue;
+
+      if (!relationSubtitleByEntryId.has(target.id)) {
+        relationSubtitleByEntryId.set(target.id, candidate.subtitle);
+      }
+
+      const existing = bestByEntryId.get(target.id);
+      if (!existing || existing.score < 1) {
+        bestByEntryId.set(target.id, { entry: target, subtitle: candidate.subtitle, score: 1 });
+      }
+    }
+
+    // If a suggested entry doesn't directly match the query tokens, prefer relation subtitles.
+    for (const [entryId, subtitle] of relationSubtitleByEntryId) {
+      const existing = bestByEntryId.get(entryId);
+      if (!existing) continue;
+      if (!doesEntryDirectlyMatchTokens(existing.entry, tokens)) {
+        existing.subtitle = subtitle;
+      }
+    }
+
+    return [...bestByEntryId.values()]
+      .sort((a, b) => {
+        if (a.score !== b.score) return b.score - a.score;
+        return a.entry.name.localeCompare(b.entry.name, "ko");
+      })
+      .map((item) => ({ entry: item.entry, subtitle: item.subtitle }))
+      .slice(0, MAX_DROPDOWN_ITEMS);
+  }, [draftSearch, entries, entryLinks, statusFilter]);
+
   const dropdownVisible = hasSearchQuery && matchingEntries.length > 0;
-  const dropdownItems = matchingEntries.slice(0, MAX_DROPDOWN_ITEMS);
+  const dropdownItems = matchingEntries;
   const safeActiveIndex = dropdownItems.length > 0
     ? Math.min(activeIndex, dropdownItems.length - 1)
     : 0;
 
   const handleSearchKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLInputElement>) => {
-      if (!dropdownVisible) return;
-
       if (event.key === "ArrowDown") {
+        if (!dropdownItems.length) return;
         event.preventDefault();
-        setActiveIndex((prev) => Math.min(prev + 1, dropdownItems.length - 1));
+        setShowDropdown(true);
+        const wasNavigated = userNavigatedDropdownRef.current;
+        userNavigatedDropdownRef.current = true;
+        setActiveIndex((prev) => (wasNavigated ? Math.min(prev + 1, dropdownItems.length - 1) : 0));
       } else if (event.key === "ArrowUp") {
+        if (!dropdownItems.length) return;
         event.preventDefault();
-        setActiveIndex((prev) => Math.max(prev - 1, 0));
+        setShowDropdown(true);
+        const wasNavigated = userNavigatedDropdownRef.current;
+        userNavigatedDropdownRef.current = true;
+        setActiveIndex((prev) => (wasNavigated ? Math.max(prev - 1, 0) : dropdownItems.length - 1));
       } else if (event.key === "Enter") {
         event.preventDefault();
-        onQuickSelect(dropdownItems[safeActiveIndex]);
+        if (dropdownVisible && userNavigatedDropdownRef.current) {
+          onQuickSelect(dropdownItems[safeActiveIndex].entry);
+          setShowDropdown(false);
+          return;
+        }
+        const query = searchInputRef.current?.value ?? draftSearch;
+        void onSearchSubmit(query);
         setShowDropdown(false);
       } else if (event.key === "Escape") {
         setShowDropdown(false);
         searchInputRef.current?.blur();
       }
     },
-    [dropdownVisible, dropdownItems, safeActiveIndex, onQuickSelect],
+    [dropdownItems, dropdownVisible, safeActiveIndex, onQuickSelect, onSearchSubmit, draftSearch],
   );
 
   const handleSearchFocus = useCallback(() => {
@@ -275,24 +408,45 @@ export function CodexHeader({
 
         {/* Search bar */}
         <div className="relative min-w-0 flex-1">
-          <Search
-            size={16}
-            aria-hidden="true"
-            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted"
-          />
+          <button
+            type="button"
+            aria-label="검색 실행"
+            disabled={draftSearch.trim().length < 2 || searching}
+            onClick={() => {
+              const query = searchInputRef.current?.value ?? draftSearch;
+              void onSearchSubmit(query);
+            }}
+            onMouseDown={(e) => {
+              // Keep focus in the search input so the dropdown doesn't disappear on blur.
+              e.preventDefault();
+            }}
+            className={cn(
+              "absolute left-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 transition-colors",
+              draftSearch.trim().length >= 2
+                ? "text-coral hover:bg-coral/10"
+                : "text-ink-muted",
+              searching && "opacity-60",
+            )}
+          >
+            {searching ? (
+              <Loader2 size={16} aria-hidden="true" className="animate-spin" />
+            ) : (
+              <Search size={16} aria-hidden="true" />
+            )}
+          </button>
           <input
             ref={searchInputRef}
             type="search"
             name="codex-search"
             defaultValue={search}
             onChange={(e) => {
-              handleSearchValueChange(e.target.value);
+              handleDraftSearchChange(e.target.value);
             }}
             onCompositionUpdate={(e) => {
-              handleSearchValueChange(e.currentTarget.value);
+              handleDraftSearchChange(e.currentTarget.value);
             }}
             onCompositionEnd={(e) => {
-              handleSearchValueChange(e.currentTarget.value);
+              handleDraftSearchChange(e.currentTarget.value);
             }}
             onFocus={handleSearchFocus}
             onBlur={handleSearchBlur}
@@ -315,8 +469,10 @@ export function CodexHeader({
               aria-label="검색 결과 바로가기"
               className="absolute left-0 right-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-border bg-surface shadow-md"
             >
-              {dropdownItems.map((entry, idx) => {
-                const grade = typeof entry.attributes.grade === "string" ? entry.attributes.grade : undefined;
+              {dropdownItems.map((suggestion, idx) => {
+                const entry = suggestion.entry;
+                const grade =
+                  typeof entry.attributes.grade === "string" ? entry.attributes.grade : undefined;
                 return (
                   <button
                     key={entry.id}
@@ -330,16 +486,25 @@ export function CodexHeader({
                     }}
                     onMouseEnter={() => setActiveIndex(idx)}
                     className={cn(
-                      "flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors",
+                      "flex w-full items-start gap-2 px-3 py-2 text-left text-sm transition-colors",
                       idx === safeActiveIndex ? "bg-bg-alt" : "hover:bg-bg-alt",
                     )}
                   >
                     <CategoryIcon category={entry.category} size={14} showBackground />
-                    <span className="truncate font-medium text-ink">{entry.name}</span>
-                    <GradeBadge grade={grade} />
-                    <span className="ml-auto shrink-0 text-xs text-ink-muted">
-                      {getCategoryLabel(entry.category)}
-                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate font-medium text-ink">{entry.name}</span>
+                        <GradeBadge grade={grade} />
+                        <span className="ml-auto shrink-0 text-xs text-ink-muted">
+                          {getCategoryLabel(entry.category)}
+                        </span>
+                      </div>
+                      {suggestion.subtitle && (
+                        <div className="mt-0.5 truncate text-xs text-ink-muted">
+                          {suggestion.subtitle}
+                        </div>
+                      )}
+                    </div>
                   </button>
                 );
               })}

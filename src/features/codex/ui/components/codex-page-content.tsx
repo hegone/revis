@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useDeferredValue } from "react";
 import { useRouter } from "next/navigation";
-import { Search } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import type { CodexEntry, CodexChangelog, CodexEntryLink } from "@/core/types/codex";
 import { EmptyState } from "@/core/ui/empty-state";
 import { CodexHeader } from "@/features/codex/ui/components/codex-header";
@@ -29,6 +29,9 @@ export function CodexPageContent({
   const [recentChanges] = useState<CodexChangelog[]>([]);
 
   const filters = useCodexFilters(entries, workId, entryLinks);
+  const deferredCharacters = useDeferredValue(filters.filteredCharacters);
+  const deferredWorldEntries = useDeferredValue(filters.filteredWorldEntries);
+  const hasSearchQuery = filters.search.trim().length > 0;
 
   const showViewToggle = true;
 
@@ -84,12 +87,6 @@ export function CodexPageContent({
     return result;
   }, [entryLinks, entryById]);
 
-  // Combined matching entries for quick-jump dropdown
-  const matchingEntries = useMemo(() => {
-    if (!filters.search.trim()) return [];
-    return [...filters.filteredCharacters, ...filters.filteredWorldEntries].slice(0, 8);
-  }, [filters.search, filters.filteredCharacters, filters.filteredWorldEntries]);
-
   const handleQuickSelect = useCallback(
     (entry: CodexEntry) => {
       router.push(`/codex/${workId}/${entry.id}`);
@@ -122,19 +119,19 @@ export function CodexPageContent({
 
   // Check if both sections are empty for search empty state
   const visibleEmpty =
-    filters.filteredCharacters.length === 0 &&
-    filters.filteredWorldEntries.length === 0;
+    deferredCharacters.length === 0 && deferredWorldEntries.length === 0;
 
   // All filtered entries for table view
   const allFilteredEntries = useMemo(() => {
-    return [...filters.filteredCharacters, ...filters.filteredWorldEntries];
-  }, [filters.filteredCharacters, filters.filteredWorldEntries]);
+    return [...deferredCharacters, ...deferredWorldEntries];
+  }, [deferredCharacters, deferredWorldEntries]);
 
   return (
     <main className="flex flex-1 flex-col overflow-hidden">
       <CodexHeader
         search={filters.search}
-        onSearchChange={filters.setSearch}
+        onSearchSubmit={filters.submitSearch}
+        searching={filters.searching}
         statusFilter={filters.statusFilter}
         onStatusFilterChange={filters.setStatusFilter}
         viewMode={filters.viewMode}
@@ -145,65 +142,93 @@ export function CodexPageContent({
         onEpFromChange={filters.setEpFrom}
         onEpToChange={filters.setEpTo}
         onCreateClick={() => router.push(`/codex/${workId}/new`)}
-        matchingEntries={matchingEntries}
+        entries={entries}
+        entryLinks={entryLinks}
         onQuickSelect={handleQuickSelect}
       />
 
       <CodexStatsBar entries={entries} />
 
-      {/* Scrollable content area */}
-      <div className="min-w-0 flex-1 overflow-y-auto p-7">
-        {/* Empty search results */}
-        {filters.search.trim() && visibleEmpty && (
-          <EmptyState
-            icon={<Search size={32} />}
-            title="검색 결과가 없습니다"
-            description={`"${filters.search.trim()}"에 해당하는 설정을 찾지 못했습니다.`}
-          />
-        )}
+      <div className="relative min-w-0 flex-1 overflow-hidden">
+        {/* Scrollable content area */}
+        <div className="h-full min-w-0 overflow-y-auto p-7">
+          {/* Empty search results */}
+          {filters.search.trim() && visibleEmpty && (
+            <EmptyState
+              icon={<Search size={32} />}
+              title="검색 결과가 없습니다"
+              description={`"${filters.search.trim()}"에 해당하는 설정을 찾지 못했습니다.`}
+            />
+          )}
 
-        {/* Table view */}
-        {filters.viewMode === "table" ? (
-          <div key="table" className="animate-card-enter">
-            <CodexTableView
-              entries={allFilteredEntries}
-              workId={workId}
-              epRange={filters.epRange}
-              linkCountMap={linkCountMap}
-              onEntryCreated={handleEntryCreated}
-              onEntryUpdated={handleEntryUpdated}
-              onEntryDeleted={handleEntryDeleted}
-            />
-          </div>
-        ) : (
-          <div key={filters.viewMode}>
-            <CharacterCardGrid
-              characters={filters.filteredCharacters}
-              workId={workId}
-              linkCountMap={linkCountMap}
-              membershipSummaryMap={membershipSummaryMap}
-              skillSummaryMap={skillSummaryMap}
-              hasSearchQuery={filters.search.trim().length > 0}
-              epRange={filters.epRange}
-              viewMode={filters.viewMode}
-              showSectionTitle
-              onCreateClick={() => router.push(`/codex/${workId}/new`)}
-              characterSort={filters.characterSort}
-              onCharacterSortChange={filters.setCharacterSort}
-            />
+          {/* Table view */}
+          {filters.viewMode === "table" ? (
+            <div key="table" className="animate-card-enter">
+              <CodexTableView
+                entries={allFilteredEntries}
+                workId={workId}
+                epRange={filters.epRange}
+                linkCountMap={linkCountMap}
+                onEntryCreated={handleEntryCreated}
+                onEntryUpdated={handleEntryUpdated}
+                onEntryDeleted={handleEntryDeleted}
+              />
+            </div>
+          ) : (
+            <div key={filters.viewMode}>
+              <CharacterCardGrid
+                characters={deferredCharacters}
+                workId={workId}
+                linkCountMap={linkCountMap}
+                membershipSummaryMap={membershipSummaryMap}
+                skillSummaryMap={skillSummaryMap}
+                hasSearchQuery={hasSearchQuery}
+                epRange={filters.epRange}
+                viewMode={filters.viewMode}
+                showSectionTitle
+                onCreateClick={() => router.push(`/codex/${workId}/new`)}
+                characterSort={filters.characterSort}
+                onCharacterSortChange={filters.setCharacterSort}
+              />
 
-            <WorldEntryList
-              entries={filters.filteredWorldEntries}
-              workId={workId}
-              recentChanges={recentChanges}
-              worldFilter={filters.worldFilter}
-              onWorldFilterChange={filters.setWorldFilter}
-              worldSort={filters.worldSort}
-              onWorldSortChange={filters.setWorldSort}
-              epRange={filters.epRange}
-              showSectionTitle
-              onCreateClick={() => router.push(`/codex/${workId}/new`)}
-            />
+              <WorldEntryList
+                entries={deferredWorldEntries}
+                workId={workId}
+                recentChanges={recentChanges}
+                worldFilter={filters.worldFilter}
+                onWorldFilterChange={filters.setWorldFilter}
+                worldSort={filters.worldSort}
+                onWorldSortChange={filters.setWorldSort}
+                epRange={filters.epRange}
+                hasSearchQuery={hasSearchQuery}
+                showSectionTitle
+                onCreateClick={() => router.push(`/codex/${workId}/new`)}
+              />
+            </div>
+          )}
+        </div>
+
+        {filters.searching && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="absolute inset-0 z-10 flex items-start justify-center bg-bg/60 p-7 backdrop-blur-sm"
+          >
+            <div className="w-full max-w-md rounded-xl border border-border bg-surface/90 p-4 shadow-sm">
+              <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <Loader2 size={16} className="animate-spin text-ink-muted" />
+                <span>검색 결과를 불러오는 중…</span>
+              </div>
+              <div className="mt-3 space-y-2">
+                {[90, 80, 70, 60, 50].map((width) => (
+                  <div
+                    key={width}
+                    className="h-3 rounded bg-bg-alt opacity-70 animate-pulse"
+                    style={{ width: `${width}%` }}
+                  />
+                ))}
+              </div>
+            </div>
           </div>
         )}
       </div>

@@ -1,9 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import type { CodexEntry } from "@/core/types/codex";
+import type { ActionResult } from "@/core/types/api-error";
+import type { CodexEntry, CodexSearchResult } from "@/core/types/codex";
 import { ToastProvider } from "@/core/ui/toast";
 import { CodexPageContent } from "@/features/codex/ui/components/codex-page-content";
+import { semanticSearchCodexAction } from "@/features/codex/actions";
 
 const mockPush = vi.fn();
 
@@ -40,6 +42,10 @@ vi.mock("@/features/codex/actions", () => ({
   createCodexEntryAction: vi.fn(),
   updateCodexEntryAction: vi.fn(),
   deleteCodexEntryAction: vi.fn(),
+  semanticSearchCodexAction: vi.fn().mockResolvedValue({
+    success: true,
+    data: { entries: [] },
+  }),
   searchCodexEntriesAction: vi.fn().mockResolvedValue({
     success: true,
     data: { entries: [] },
@@ -129,6 +135,10 @@ function renderPage(
 describe("CodexPageContent", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(semanticSearchCodexAction).mockResolvedValue({
+      success: true,
+      data: { entries: [] },
+    });
   });
 
   // --- Basic rendering ---
@@ -158,33 +168,343 @@ describe("CodexPageContent", () => {
 
   // --- Search filtering ---
 
-  it("filters entries by name search in real-time", async () => {
+  it("keeps the main list static while typing (applies search on Enter)", async () => {
     renderPage();
     const searchInput = screen.getByPlaceholderText(/설정 검색/);
+    await userEvent.click(searchInput);
     await userEvent.type(searchInput, "강하늘");
-    // Matching entry present (may appear in list + dropdown)
+
     expect(screen.getAllByText("강하늘").length).toBeGreaterThanOrEqual(1);
-    // Non-matching entries absent from both list and dropdown
-    expect(screen.queryByText("이서연")).not.toBeInTheDocument();
-    expect(screen.queryByText("검의 학교")).not.toBeInTheDocument();
-    expect(screen.queryByText("성검")).not.toBeInTheDocument();
+    expect(screen.getByText("이서연")).toBeInTheDocument();
+    expect(screen.getByText("검의 학교")).toBeInTheDocument();
+    expect(screen.getByText("성검")).toBeInTheDocument();
   });
 
-  it("filters world entries by partial name match", async () => {
+  it("shows dropdown suggestions while typing without filtering the main list", async () => {
     renderPage();
     const searchInput = screen.getByPlaceholderText(/설정 검색/);
+    await userEvent.click(searchInput);
     await userEvent.type(searchInput, "검");
-    // Matching entries present (may appear in list + dropdown)
-    expect(screen.getAllByText("검의 학교").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText("성검").length).toBeGreaterThanOrEqual(1);
+
+    const listbox = screen.getByRole("listbox", { name: "검색 결과 바로가기" });
+    expect(within(listbox).getByText("검의 학교")).toBeInTheDocument();
+    expect(within(listbox).getByText("성검")).toBeInTheDocument();
+
+    expect(screen.getAllByText("강하늘").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("이서연")).toBeInTheDocument();
   });
 
-  it("restores all entries when search is cleared", async () => {
+  it("runs server search on Enter by default (without navigating dropdown selection)", async () => {
+    renderPage();
+    vi.mocked(semanticSearchCodexAction).mockResolvedValueOnce({
+      success: true,
+      data: {
+        entries: [
+          {
+            ...MOCK_ENTRIES[0],
+            relevanceScore: 1,
+            matchSource: "semantic",
+          },
+        ],
+      },
+    });
+
+    const searchInput = screen.getByPlaceholderText(/설정 검색/);
+    await userEvent.click(searchInput);
+    await userEvent.type(searchInput, "강하늘{enter}");
+
+    await waitFor(() => {
+      expect(vi.mocked(semanticSearchCodexAction)).toHaveBeenCalled();
+    });
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
+  it("shows a loading shim while the server search is pending", async () => {
+    type SemanticSearchResponse = ActionResult<{ entries: CodexSearchResult[] }>;
+    let resolveSearch = (
+      _value: SemanticSearchResponse | PromiseLike<SemanticSearchResponse>,
+    ): void => {
+      void _value;
+      throw new Error("Expected semantic search resolver to be set.");
+    };
+    vi.mocked(semanticSearchCodexAction).mockImplementationOnce(
+      () =>
+        new Promise<SemanticSearchResponse>((resolve) => {
+          resolveSearch = resolve;
+        }),
+    );
+
     renderPage();
     const searchInput = screen.getByPlaceholderText(/설정 검색/);
-    await userEvent.type(searchInput, "강하늘");
-    expect(screen.queryByText("이서연")).not.toBeInTheDocument();
+    await userEvent.click(searchInput);
+    await userEvent.type(searchInput, "강하늘{enter}");
+
+    expect(screen.getByText("검색 결과를 불러오는 중…")).toBeInTheDocument();
+
+    resolveSearch({
+      success: true,
+      data: { entries: [] },
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText("검색 결과를 불러오는 중…")).not.toBeInTheDocument();
+    });
+  });
+
+  it("navigates to the selected dropdown item when using arrow keys + Enter", async () => {
+    renderPage();
+    const searchInput = screen.getByPlaceholderText(/설정 검색/);
+    await userEvent.click(searchInput);
+    await userEvent.type(searchInput, "강");
+
+    fireEvent.keyDown(searchInput, { key: "ArrowDown" });
+    fireEvent.keyDown(searchInput, { key: "Enter" });
+
+    expect(mockPush).toHaveBeenCalledWith("/codex/work-1/char-1");
+    expect(vi.mocked(semanticSearchCodexAction)).not.toHaveBeenCalled();
+  });
+
+  it("shows related entries in the dropdown when searching by linked entry name", async () => {
+    const entries: CodexEntry[] = [
+      {
+        id: "hong",
+        workId: "work-1",
+        category: "character",
+        name: "홍길동",
+        description: null,
+        attributes: {},
+        speechSamples: [],
+        status: "confirmed",
+        firstEpisode: null,
+        lastEpisode: null,
+        createdAt: "2026-01-01",
+        updatedAt: "2026-03-01",
+      },
+      {
+        id: "band",
+        workId: "work-1",
+        category: "faction",
+        name: "활빈당",
+        description: null,
+        attributes: {},
+        speechSamples: [],
+        status: "confirmed",
+        firstEpisode: null,
+        lastEpisode: null,
+        createdAt: "2026-01-01",
+        updatedAt: "2026-03-01",
+      },
+    ];
+
+    renderPage({
+      initialEntries: entries,
+      initialEntryLinks: [
+        {
+          id: "link-1",
+          workId: "work-1",
+          presetKey: "belongs_to",
+          fromEntryId: "hong",
+          toEntryId: "band",
+          properties: { role: "두목" },
+          description: null,
+          startEpisode: null,
+          endEpisode: null,
+          source: "author",
+          suggestionId: null,
+          createdAt: "2026-01-01",
+          updatedAt: "2026-03-01",
+        },
+      ],
+    });
+
+    const searchInput = screen.getByPlaceholderText(/설정 검색/);
+    await userEvent.click(searchInput);
+    await userEvent.type(searchInput, "홍길동");
+    const listbox = screen.getByRole("listbox", { name: "검색 결과 바로가기" });
+    expect(within(listbox).getByText("활빈당")).toBeInTheDocument();
+    expect(within(listbox).getByText(/두목/)).toBeInTheDocument();
+  });
+
+  it("keeps showing relation subtitle even after server search results are applied", async () => {
+    const entries: CodexEntry[] = [
+      {
+        id: "hong",
+        workId: "work-1",
+        category: "character",
+        name: "홍길동",
+        description: null,
+        attributes: {},
+        speechSamples: [],
+        status: "confirmed",
+        firstEpisode: null,
+        lastEpisode: null,
+        createdAt: "2026-01-01",
+        updatedAt: "2026-03-01",
+      },
+      {
+        id: "band",
+        workId: "work-1",
+        category: "faction",
+        name: "활빈당",
+        description: null,
+        attributes: {},
+        speechSamples: [],
+        status: "confirmed",
+        firstEpisode: null,
+        lastEpisode: null,
+        createdAt: "2026-01-01",
+        updatedAt: "2026-03-01",
+      },
+    ];
+
+    vi.mocked(semanticSearchCodexAction).mockResolvedValueOnce({
+      success: true,
+      data: {
+        entries: [
+          {
+            ...entries[0],
+            relevanceScore: 1,
+            matchSource: "semantic",
+          },
+        ],
+      },
+    });
+
+    render(
+      <NuqsTestingAdapter hasMemory>
+        <ToastProvider>
+          <CodexPageContent
+            workId="work-1"
+            initialEntries={entries}
+            initialEntryLinks={[
+              {
+                id: "link-1",
+                workId: "work-1",
+                presetKey: "belongs_to",
+                fromEntryId: "hong",
+                toEntryId: "band",
+                properties: { role: "두목" },
+                description: null,
+                startEpisode: null,
+                endEpisode: null,
+                source: "author",
+                suggestionId: null,
+                createdAt: "2026-01-01",
+                updatedAt: "2026-03-01",
+              },
+            ]}
+          />
+        </ToastProvider>
+      </NuqsTestingAdapter>,
+    );
+
+    const searchInput = screen.getByPlaceholderText(/설정 검색/);
+    await userEvent.click(searchInput);
+    fireEvent.change(searchInput, { target: { value: "홍길동" } });
+
+    const listbox = screen.getByRole("listbox", { name: "검색 결과 바로가기" });
+    expect(within(listbox).getByText("활빈당")).toBeInTheDocument();
+    expect(within(listbox).getByText("홍길동 · 직책: 두목")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "검색 실행" }));
+    await waitFor(() => {
+      expect(vi.mocked(semanticSearchCodexAction)).toHaveBeenCalled();
+    });
+
+    const listboxAfter = screen.getByRole("listbox", { name: "검색 결과 바로가기" });
+    expect(within(listboxAfter).getByText("활빈당")).toBeInTheDocument();
+    expect(within(listboxAfter).getByText("홍길동 · 직책: 두목")).toBeInTheDocument();
+  });
+
+  it("shows related entries in the dropdown when searching by relation property values", async () => {
+    const entries: CodexEntry[] = [
+      {
+        id: "hong",
+        workId: "work-1",
+        category: "character",
+        name: "홍길동",
+        description: null,
+        attributes: {},
+        speechSamples: [],
+        status: "confirmed",
+        firstEpisode: null,
+        lastEpisode: null,
+        createdAt: "2026-01-01",
+        updatedAt: "2026-03-01",
+      },
+      {
+        id: "band",
+        workId: "work-1",
+        category: "faction",
+        name: "활빈당",
+        description: null,
+        attributes: {},
+        speechSamples: [],
+        status: "confirmed",
+        firstEpisode: null,
+        lastEpisode: null,
+        createdAt: "2026-01-01",
+        updatedAt: "2026-03-01",
+      },
+    ];
+
+    renderPage({
+      initialEntries: entries,
+      initialEntryLinks: [
+        {
+          id: "link-1",
+          workId: "work-1",
+          presetKey: "belongs_to",
+          fromEntryId: "hong",
+          toEntryId: "band",
+          properties: { role: "두목" },
+          description: null,
+          startEpisode: null,
+          endEpisode: null,
+          source: "author",
+          suggestionId: null,
+          createdAt: "2026-01-01",
+          updatedAt: "2026-03-01",
+        },
+      ],
+    });
+
+    const searchInput = screen.getByPlaceholderText(/설정 검색/);
+    await userEvent.click(searchInput);
+    await userEvent.type(searchInput, "활빈당 두목");
+    const listbox = screen.getByRole("listbox", { name: "검색 결과 바로가기" });
+    expect(within(listbox).getByText("홍길동")).toBeInTheDocument();
+  });
+
+  it("restores all entries when the submitted search is cleared", async () => {
+    renderPage();
+    vi.mocked(semanticSearchCodexAction).mockResolvedValueOnce({
+      success: true,
+      data: {
+        entries: [
+          {
+            ...MOCK_ENTRIES[0],
+            relevanceScore: 1,
+            matchSource: "semantic",
+          },
+        ],
+      },
+    });
+
+    const searchInput = screen.getByPlaceholderText(/설정 검색/);
+    await userEvent.click(searchInput);
+    await userEvent.type(searchInput, "강하늘{enter}");
+    await waitFor(() => {
+      expect(vi.mocked(semanticSearchCodexAction)).toHaveBeenCalled();
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText("이서연")).not.toBeInTheDocument();
+    });
+
     await userEvent.clear(searchInput);
+    await userEvent.type(searchInput, "{enter}");
+
     expect(screen.getByText("강하늘")).toBeInTheDocument();
     expect(screen.getByText("이서연")).toBeInTheDocument();
     expect(screen.getByText("검의 학교")).toBeInTheDocument();
@@ -245,16 +565,38 @@ describe("CodexPageContent", () => {
 
   // --- Combined: search + status ---
 
-  it("combines search and status filter", async () => {
+  it("combines submitted search and status filter", async () => {
     renderPage();
     await userEvent.click(screen.getByRole("button", { name: "초안" }));
+    vi.mocked(semanticSearchCodexAction).mockResolvedValueOnce({
+      success: true,
+      data: {
+        entries: [
+          {
+            ...MOCK_ENTRIES[3],
+            relevanceScore: 1,
+            matchSource: "semantic",
+          },
+        ],
+      },
+    });
     const searchInput = screen.getByPlaceholderText(/설정 검색/);
-    await userEvent.type(searchInput, "성검");
-    // Matching entry present (may appear in list + dropdown)
+    await userEvent.click(searchInput);
+    await userEvent.type(searchInput, "성검{enter}");
+
+    await waitFor(() => {
+      expect(vi.mocked(semanticSearchCodexAction)).toHaveBeenCalledWith({
+        workId: "work-1",
+        query: "성검",
+        status: "draft",
+      });
+    });
+
     expect(screen.getAllByText("성검").length).toBeGreaterThanOrEqual(1);
-    expect(screen.queryByText("검의 학교")).not.toBeInTheDocument(); // confirmed
-    expect(screen.queryByText("강하늘")).not.toBeInTheDocument(); // confirmed
-    expect(screen.queryByText("이서연")).not.toBeInTheDocument(); // no match
+    await waitFor(() => {
+      expect(screen.queryByText("검의 학교")).not.toBeInTheDocument();
+      expect(screen.queryByText("강하늘")).not.toBeInTheDocument();
+    });
   });
 
   // --- Navigation ---
