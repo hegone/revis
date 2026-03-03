@@ -87,6 +87,10 @@ function matchesStatus(entry: CodexEntry, filter: StatusFilterValue): boolean {
   return entry.status === filter;
 }
 
+function getServerSearchCacheKey(query: string, statusFilter: StatusFilterValue): string {
+  return `${statusFilter}::${query}`;
+}
+
 export function useCodexFilters(
   entries: CodexEntry[],
   workId: string,
@@ -170,6 +174,7 @@ export function useCodexFilters(
   const [serverResults, setServerResults] = useState<CodexEntry[] | null>(null);
   const requestIdRef = useRef(0);
   const processedSearchRef = useRef<string | null>(null);
+  const serverResultsCacheRef = useRef<Map<string, CodexEntry[]>>(new Map());
   const lastStableBaseEntriesRef = useRef<CodexEntry[]>(entries);
 
   const setSearch = useCallback(
@@ -209,6 +214,7 @@ export function useCodexFilters(
       setSearching(true);
       void setSearchUrl(trimmed);
       const currentRequestId = ++requestIdRef.current;
+      const cacheKey = getServerSearchCacheKey(trimmed, statusFilter);
 
       let semanticResult: Awaited<ReturnType<typeof semanticSearchCodexAction>> | undefined;
       let keywordResult: Awaited<ReturnType<typeof searchCodexEntriesAction>> | undefined;
@@ -239,17 +245,21 @@ export function useCodexFilters(
       }
       if (requestIdRef.current !== currentRequestId) return;
 
+      let resolvedEntries: CodexEntry[] | null = null;
+      if (semanticResult?.success && semanticResult.data.entries.length > 0) {
+        resolvedEntries = semanticResult.data.entries;
+      } else if (keywordResult?.success) {
+        resolvedEntries = keywordResult.data.entries;
+      } else if (semanticResult?.success) {
+        resolvedEntries = [];
+      }
+      if (resolvedEntries !== null) {
+        serverResultsCacheRef.current.set(cacheKey, resolvedEntries);
+      }
+
       startTransition(() => {
-        if (semanticResult?.success && semanticResult.data.entries.length > 0) {
-          setServerResults(semanticResult.data.entries);
-        } else if (keywordResult?.success) {
-          setServerResults(keywordResult.data.entries);
-        } else if (semanticResult?.success) {
-          setServerResults([]);
-        } else {
-          // Both semantic and keyword search failed. Clear stale server results and fall back to local filtering.
-          setServerResults(null);
-        }
+        // Both semantic and keyword search failed => clear stale server results and fall back to local filtering.
+        setServerResults(resolvedEntries);
         setSearching(false);
       });
     },
@@ -266,8 +276,18 @@ export function useCodexFilters(
     if (searching) return;
     if (processedSearchRef.current === trimmed) return;
     processedSearchRef.current = trimmed;
+
+    const cachedEntries = serverResultsCacheRef.current.get(
+      getServerSearchCacheKey(trimmed, statusFilter),
+    );
+    if (cachedEntries) {
+      requestIdRef.current += 1;
+      setSearching(false);
+      setServerResults(cachedEntries);
+      return;
+    }
     void submitSearch(trimmed);
-  }, [search, searching, submitSearch]);
+  }, [search, searching, statusFilter, submitSearch]);
 
   // Wrappers to clear default values from URL (cleaner URLs)
   const setStatusFilter = useCallback(
