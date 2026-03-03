@@ -72,6 +72,8 @@ interface CharacterCardGridProps {
   characters: CodexEntry[];
   workId: string;
   linkCountMap: Map<string, number>;
+  membershipSummaryMap?: Map<string, string>;
+  skillSummaryMap?: Map<string, string[]>;
   hasSearchQuery?: boolean;
   epRange: { from: number | null; to: number | null };
   viewMode?: CodexViewMode;
@@ -85,6 +87,8 @@ export function CharacterCardGrid({
   characters,
   workId,
   linkCountMap,
+  membershipSummaryMap,
+  skillSummaryMap,
   hasSearchQuery,
   epRange,
   viewMode = "grid",
@@ -228,6 +232,8 @@ export function CharacterCardGrid({
                       entry={character}
                       workId={workId}
                       epRange={epRange}
+                      membershipSummary={membershipSummaryMap?.get(character.id)}
+                      skillSummaries={skillSummaryMap?.get(character.id)}
                     />
                   </div>
                 </SortableItem>
@@ -246,6 +252,8 @@ export function CharacterCardGrid({
                       workId={workId}
                       linkCount={linkCountMap.get(character.id) ?? 0}
                       epRange={epRange}
+                      membershipSummary={membershipSummaryMap?.get(character.id)}
+                      skillSummaries={skillSummaryMap?.get(character.id)}
                     />
                   </div>
                 </SortableItem>

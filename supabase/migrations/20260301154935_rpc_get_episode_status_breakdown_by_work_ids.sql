@@ -18,4 +18,4 @@ AS $$
   FROM public.episodes AS e
   WHERE e.work_id = ANY(input_work_ids)
   GROUP BY e.work_id, e.status;
-$$;
+$$;;

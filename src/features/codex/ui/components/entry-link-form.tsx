@@ -2,41 +2,39 @@
 
 import { useState, useMemo, useCallback } from "react";
 import { Check, ChevronRight, Plus, X } from "lucide-react";
-import { codexCategorySchema } from "@/core/types/codex";
 import type {
   CodexCategory,
   CodexEntryLink,
-  RelationshipPreset,
+  RelationPreset,
+  RelationPresetKey,
 } from "@/core/types/codex";
 import { cn } from "@/core/utils/cn";
 import { Button } from "@/core/ui/button";
 import { CategoryIcon } from "@/features/codex/ui/components/category-icon";
 import { PresetMetaFields } from "@/features/codex/ui/components/preset-meta-fields";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
-
 interface EntryLinkFormProps {
   mode: "create" | "edit";
+  currentEntryId?: string;
   currentEntryCategory?: CodexCategory;
-  presets: RelationshipPreset[];
+  presets: RelationPreset[];
   availableEntries: Array<{
     id: string;
     name: string;
     category: CodexCategory;
   }>;
-  initialData?: Partial<CodexEntryLink & { preset: RelationshipPreset }>;
+  initialData?: Partial<CodexEntryLink> & { toEntryId?: string };
+  preselectedToEntryId?: string | null;
   onSubmit: (formData: {
-    presetId: string;
+    presetKey: RelationPresetKey;
     toEntryId: string;
-    meta: Record<string, unknown>;
-    note?: string;
+    properties: Record<string, unknown>;
+    description?: string;
     startEpisode?: number;
     endEpisode?: number;
   }) => void;
   onCancel: () => void;
-  onQuickCreate?: (targetCategory: CodexCategory) => void;
+  onQuickCreate?: (options?: { initialCategory?: CodexCategory; allowedCategories?: CodexCategory[] }) => void;
   /** When true, skips the outer border/padding wrapper (for use inside a modal) */
   bare?: boolean;
 }
@@ -44,32 +42,29 @@ interface EntryLinkFormProps {
 type CreateStep = 1 | 2 | 3 | 4;
 
 const STEP_LABELS: Record<CreateStep, string> = {
-  1: "프리셋 선택",
-  2: "대상 항목",
+  1: "대상 항목",
+  2: "관계 유형",
   3: "상세 정보",
   4: "회차 & 메모",
 };
 
-// ---------------------------------------------------------------------------
-// Component
-// ---------------------------------------------------------------------------
-
 export function EntryLinkForm({
   mode,
+  currentEntryId,
   currentEntryCategory = "character",
   presets,
   availableEntries,
   initialData,
+  preselectedToEntryId,
   onSubmit,
   onCancel,
   onQuickCreate,
   bare = false,
 }: EntryLinkFormProps) {
-  // -- Shared state --------------------------------------------------------
-  const [meta, setMeta] = useState<Record<string, unknown>>(
-    initialData?.meta ?? {},
+  const [properties, setProperties] = useState<Record<string, unknown>>(
+    initialData?.properties ?? {},
   );
-  const [note, setNote] = useState(initialData?.note ?? "");
+  const [description, setDescription] = useState(initialData?.description ?? "");
   const [startEpisode, setStartEpisode] = useState(
     initialData?.startEpisode?.toString() ?? "",
   );
@@ -77,95 +72,140 @@ export function EntryLinkForm({
     initialData?.endEpisode?.toString() ?? "",
   );
 
-  // -- Create-mode state ---------------------------------------------------
-  const [step, setStep] = useState<CreateStep>(1);
-  const [selectedPresetId, setSelectedPresetId] = useState(
-    initialData?.presetId ?? "",
+  const initialToEntryId =
+    initialData?.toEntryId ?? (mode === "create" ? preselectedToEntryId ?? "" : "");
+  const initialTargetEntry = initialToEntryId
+    ? availableEntries.find((entry) => entry.id === initialToEntryId)
+    : undefined;
+  const initialAllowedPresets = initialTargetEntry
+    ? presets.filter(
+        (preset) =>
+          preset.fromCategories.includes(currentEntryCategory) &&
+          preset.toCategories.includes(initialTargetEntry.category),
+      )
+    : [];
+  const initialAutoPreset =
+    mode === "create" && !initialData?.presetKey && initialAllowedPresets.length === 1
+      ? initialAllowedPresets[0]
+      : undefined;
+  const resolvedInitialPresetKey = (initialData?.presetKey ?? initialAutoPreset?.key) as
+    | RelationPresetKey
+    | undefined;
+  const [step, setStep] = useState<CreateStep>(() => {
+    if (mode !== "create") return 4;
+    if (!initialToEntryId) return 1;
+    if (!resolvedInitialPresetKey) return 2;
+    const preset = presets.find((p) => p.key === resolvedInitialPresetKey);
+    return preset && preset.propertyFields.length > 0 ? 3 : 4;
+  });
+  const [selectedPresetKey, setSelectedPresetKey] = useState<RelationPresetKey | "">(
+    (resolvedInitialPresetKey ?? "") as RelationPresetKey | "",
   );
-  const [targetEntryId, setTargetEntryId] = useState(
-    initialData?.toEntryId ?? "",
-  );
+  const [targetEntryId, setTargetEntryId] = useState(initialToEntryId);
   const [entrySearch, setEntrySearch] = useState("");
 
-  // -- Derived values ------------------------------------------------------
-  const filteredPresets = useMemo(
-    () =>
-      presets.filter(
-        (p) =>
-          p.isActive &&
-          (p.sourceCategory === currentEntryCategory ||
-            p.sourceCategory === "*"),
-      ),
-    [presets, currentEntryCategory],
+  const selectedTarget = useMemo(
+    () => availableEntries.find((e) => e.id === targetEntryId),
+    [availableEntries, targetEntryId],
   );
-
-  const selectedPreset = useMemo(
-    () => presets.find((p) => p.id === selectedPresetId),
-    [presets, selectedPresetId],
-  );
-
-  const editPreset = initialData?.preset;
-
-  const targetCategory = selectedPreset?.targetCategory;
-  const quickCreateCategory = useMemo(() => {
-    if (!targetCategory || targetCategory === "*") return null;
-    const parsed = codexCategorySchema.safeParse(targetCategory);
-    if (!parsed.success) return null;
-    return parsed.data;
-  }, [targetCategory]);
 
   const filteredEntries = useMemo(() => {
-    if (!targetCategory) return [];
-    const categoryMatched =
-      targetCategory === "*"
-        ? availableEntries
-        : availableEntries.filter((e) => e.category === targetCategory);
-
     const query = entrySearch.trim().toLowerCase();
-    if (!query) return categoryMatched.slice(0, 20);
-    return categoryMatched
+    if (!query) return availableEntries.slice(0, 20);
+    return availableEntries
       .filter((e) => e.name.toLowerCase().includes(query))
       .slice(0, 20);
-  }, [availableEntries, targetCategory, entrySearch]);
+  }, [availableEntries, entrySearch]);
 
-  const selectedTarget = availableEntries.find((e) => e.id === targetEntryId);
+  const allowedPresets = useMemo(() => {
+    if (!selectedTarget) return [];
+    return presets.filter(
+      (preset) =>
+        preset.fromCategories.includes(currentEntryCategory) &&
+        preset.toCategories.includes(selectedTarget.category),
+    );
+  }, [presets, currentEntryCategory, selectedTarget]);
 
-  // -- Validation ----------------------------------------------------------
-  const canSubmitCreate =
-    selectedPresetId !== "" && targetEntryId !== "";
+  const quickCreateAllowedCategories = useMemo(() => {
+    const allowed = new Set<CodexCategory>();
+    for (const preset of presets) {
+      if (!preset.fromCategories.includes(currentEntryCategory)) continue;
+      for (const category of preset.toCategories) {
+        allowed.add(category);
+      }
+    }
+    return Array.from(allowed);
+  }, [presets, currentEntryCategory]);
 
-  const canSubmitEdit = true;
-
-  // -- Handlers ------------------------------------------------------------
-  const handlePresetSelect = useCallback(
-    (presetId: string) => {
-      setSelectedPresetId(presetId);
-      // Reset downstream selections when preset changes
-      setTargetEntryId("");
-      setEntrySearch("");
-      setMeta({});
-      setStep(2);
-    },
-    [],
+  const selectedPreset = useMemo(
+    () =>
+      selectedPresetKey
+        ? presets.find((p) => p.key === selectedPresetKey)
+        : undefined,
+    [presets, selectedPresetKey],
   );
+
+  const canSubmitCreate =
+    mode === "create" &&
+    targetEntryId !== "" &&
+    selectedPresetKey !== "";
 
   const handleTargetSelect = useCallback((entryId: string) => {
     setTargetEntryId(entryId);
     setEntrySearch("");
-    setStep(3);
-  }, []);
+    setProperties({});
+    const targetEntry = availableEntries.find((entry) => entry.id === entryId);
+    if (!targetEntry) {
+      setSelectedPresetKey("");
+      setStep(2);
+      return;
+    }
+
+    const nextAllowedPresets = presets.filter(
+      (preset) =>
+        preset.fromCategories.includes(currentEntryCategory) &&
+        preset.toCategories.includes(targetEntry.category),
+    );
+
+    if (nextAllowedPresets.length === 1) {
+      const onlyPreset = nextAllowedPresets[0];
+      setSelectedPresetKey(onlyPreset.key);
+      setStep(onlyPreset.propertyFields.length > 0 ? 3 : 4);
+    } else {
+      setSelectedPresetKey("");
+      setStep(2);
+    }
+  }, [availableEntries, currentEntryCategory, presets]);
+
+  const handlePresetSelect = useCallback(
+    (presetKey: RelationPresetKey) => {
+      setSelectedPresetKey(presetKey);
+      setProperties({});
+
+      const preset = presets.find((p) => p.key === presetKey);
+      if (!preset) {
+        setStep(3);
+        return;
+      }
+      setStep(preset.propertyFields.length > 0 ? 3 : 4);
+    },
+    [presets],
+  );
 
   const handleSubmit = () => {
+    if (!targetEntryId) return;
+
     const startEp = startEpisode ? parseInt(startEpisode, 10) : undefined;
     const endEp = endEpisode ? parseInt(endEpisode, 10) : undefined;
 
-    if (mode === "create" && !canSubmitCreate) return;
+    const presetKey = selectedPresetKey || (initialData?.presetKey as RelationPresetKey | undefined);
+    if (!presetKey) return;
 
     onSubmit({
-      presetId: selectedPresetId || initialData?.presetId || "",
-      toEntryId: targetEntryId || initialData?.toEntryId || "",
-      meta,
-      note: note.trim() || undefined,
+      presetKey,
+      toEntryId: targetEntryId,
+      properties,
+      description: description.trim() || undefined,
       startEpisode: startEp,
       endEpisode: endEp,
     });
@@ -173,38 +213,38 @@ export function EntryLinkForm({
 
   // -- Render: Edit mode ---------------------------------------------------
   if (mode === "edit") {
+    const isOutgoing = initialData?.fromEntryId && currentEntryId
+      ? initialData.fromEntryId === currentEntryId
+      : true;
+    const displayPresetLabel = selectedPreset
+      ? (isOutgoing ? selectedPreset.label : selectedPreset.reverseLabel)
+      : (initialData?.presetKey ? String(initialData.presetKey) : "관계");
+
     return (
       <div className={bare ? "" : "mt-3 rounded-lg border border-border bg-surface p-4"}>
         <div className="space-y-4">
-          {/* Pre-filled preset & target (read-only) */}
-          {editPreset && (
-            <div className="rounded-md bg-bg-alt px-3 py-2 text-sm text-ink-muted">
-              <span className="font-medium text-ink">{editPreset.label}</span>
-              {selectedTarget && (
-                <>
-                  <ChevronRight size={12} className="mx-1.5 inline text-ink-muted" />
-                  <CategoryIcon category={selectedTarget.category} size={12} />
-                  <span className="ml-1 font-medium text-ink">
-                    {selectedTarget.name}
-                  </span>
-                </>
-              )}
-            </div>
-          )}
+          <div className="rounded-md bg-bg-alt px-3 py-2 text-sm text-ink-muted">
+            <span className="font-medium text-ink">{displayPresetLabel}</span>
+            {selectedTarget && (
+              <>
+                <ChevronRight size={12} className="mx-1.5 inline text-ink-muted" />
+                <CategoryIcon category={selectedTarget.category} size={12} />
+                <span className="ml-1 font-medium text-ink">{selectedTarget.name}</span>
+              </>
+            )}
+          </div>
 
-          {/* Meta fields */}
-          {editPreset && editPreset.metaSchema.length > 0 && (
+          {selectedPreset && selectedPreset.propertyFields.length > 0 && (
             <div>
               <p className="mb-2 text-xs font-medium text-ink-muted">상세 정보</p>
               <PresetMetaFields
-                schema={editPreset.metaSchema}
-                values={meta}
-                onChange={setMeta}
+                schema={selectedPreset.propertyFields}
+                values={properties}
+                onChange={setProperties}
               />
             </div>
           )}
 
-          {/* Episode range */}
           <EpisodeRangeFields
             startEpisode={startEpisode}
             endEpisode={endEpisode}
@@ -212,14 +252,12 @@ export function EntryLinkForm({
             onEndChange={setEndEpisode}
           />
 
-          {/* Note */}
-          <NoteField note={note} onChange={setNote} />
+          <DescriptionField description={description} onChange={setDescription} />
 
-          {/* Actions */}
           <FormActions
             onCancel={onCancel}
             onSubmit={handleSubmit}
-            canSubmit={canSubmitEdit}
+            canSubmit
             submitLabel="저장"
           />
         </div>
@@ -231,132 +269,124 @@ export function EntryLinkForm({
   return (
     <div className={bare ? "" : "mt-3 rounded-lg border border-border bg-surface p-4"}>
       <div className="space-y-4">
-        {/* Step indicator */}
         <StepIndicator currentStep={step} />
 
-        {/* Step 1: Preset selection */}
+        {/* Step 1: Target entry */}
         <div>
           <label className="mb-1.5 block text-xs font-medium text-ink-muted">
             {STEP_LABELS[1]}
           </label>
-          <select
-            value={selectedPresetId}
-            onChange={(e) => handlePresetSelect(e.target.value)}
-            className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-coral focus:outline-none focus:ring-2 focus:ring-coral/20"
-          >
-            <option value="">관계 유형 선택...</option>
-            {filteredPresets.map((preset) => (
-              <option key={preset.id} value={preset.id}>
-                {preset.label}
-              </option>
-            ))}
-          </select>
+
+          {selectedTarget ? (
+            <div className="flex items-center gap-2 rounded-md bg-bg-alt px-3 py-2 text-sm">
+              <CategoryIcon category={selectedTarget.category} size={14} />
+              <span className="font-medium text-ink">{selectedTarget.name}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setTargetEntryId("");
+                  setSelectedPresetKey("");
+                  setProperties({});
+                  setStep(1);
+                }}
+                className="ml-auto rounded text-ink-muted transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
+              >
+                <X size={12} />
+              </button>
+            </div>
+          ) : (
+            <div>
+              <input
+                type="text"
+                value={entrySearch}
+                onChange={(e) => setEntrySearch(e.target.value)}
+                placeholder="항목 이름 검색..."
+                className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-coral focus:outline-none focus:ring-2 focus:ring-coral/20"
+              />
+
+              {filteredEntries.length > 0 && (
+                <div className="mt-1.5 max-h-44 overflow-y-auto rounded-md border border-border bg-surface">
+                  {filteredEntries.map((entry) => (
+                    <button
+                      key={entry.id}
+                      type="button"
+                      onClick={() => handleTargetSelect(entry.id)}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors duration-150 hover:bg-bg-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50 focus-visible:ring-inset"
+                    >
+                      <CategoryIcon category={entry.category} size={12} />
+                      <span className="text-ink">{entry.name}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {entrySearch.trim().length > 0 && filteredEntries.length === 0 && (
+                <div className="mt-1.5 rounded-md border border-border bg-surface px-3 py-3 text-center text-xs text-ink-muted">
+                  일치하는 항목이 없습니다.
+                </div>
+              )}
+
+              {onQuickCreate && entrySearch.trim().length > 0 && filteredEntries.length === 0 && (
+                <button
+                  type="button"
+                  onClick={() => onQuickCreate({ allowedCategories: quickCreateAllowedCategories })}
+                  className="mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-border px-3 py-2 text-xs text-ink-muted transition-colors duration-150 hover:border-coral hover:text-coral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
+                >
+                  <Plus size={12} />
+                  새로 만들기
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Step 2: Target entry search/select */}
-        {step >= 2 && selectedPreset && (
+        {/* Step 2: Preset selection */}
+        {step >= 2 && selectedTarget && (
           <div>
             <label className="mb-1.5 block text-xs font-medium text-ink-muted">
               {STEP_LABELS[2]}
-              {targetCategory && targetCategory !== "*" && (
-                <span className="ml-1 font-normal text-ink-muted">
-                  ({targetCategory})
-                </span>
-              )}
             </label>
 
-            {selectedTarget ? (
-              <div className="flex items-center gap-2 rounded-md bg-bg-alt px-3 py-2 text-sm">
-                <CategoryIcon
-                  category={selectedTarget.category}
-                  size={14}
-                />
-                <span className="font-medium text-ink">
-                  {selectedTarget.name}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTargetEntryId("");
-                    setStep(2);
-                  }}
-                  className="ml-auto rounded text-ink-muted transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
-                >
-                  <X size={12} />
-                </button>
+            {allowedPresets.length === 0 ? (
+              <div className="rounded-md border border-border bg-bg-alt px-3 py-2 text-xs text-ink-muted">
+                선택된 대상과 연결 가능한 관계 유형이 없습니다.
               </div>
             ) : (
-              <div>
-                <input
-                  type="text"
-                  value={entrySearch}
-                  onChange={(e) => setEntrySearch(e.target.value)}
-                  placeholder="항목 이름 검색..."
-                  className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-coral focus:outline-none focus:ring-2 focus:ring-coral/20"
-                />
-
-                {/* Filtered results */}
-                {filteredEntries.length > 0 && (
-                  <div className="mt-1.5 max-h-40 overflow-y-auto rounded-md border border-border bg-surface">
-                    {filteredEntries.map((entry) => (
-                      <button
-                        key={entry.id}
-                        type="button"
-                        onClick={() => handleTargetSelect(entry.id)}
-                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors duration-150 hover:bg-bg-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50 focus-visible:ring-inset"
-                      >
-                        <CategoryIcon category={entry.category} size={12} />
-                        <span className="text-ink">{entry.name}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {entrySearch.trim().length > 0 &&
-                  filteredEntries.length === 0 && (
-                    <div className="mt-1.5 rounded-md border border-border bg-surface px-3 py-3 text-center text-xs text-ink-muted">
-                      일치하는 항목이 없습니다.
-                    </div>
-                  )}
-
-                {/* Quick-create button */}
-                {onQuickCreate &&
-                  quickCreateCategory && (
-                    <button
-                      type="button"
-                      onClick={() => onQuickCreate(quickCreateCategory)}
-                      className="mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-border px-3 py-2 text-xs text-ink-muted transition-colors duration-150 hover:border-coral hover:text-coral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
-                    >
-                      <Plus size={12} />
-                      새로 만들기
-                    </button>
-                  )}
-              </div>
+              <select
+                value={selectedPresetKey}
+                onChange={(e) => handlePresetSelect(e.target.value as RelationPresetKey)}
+                className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-coral focus:outline-none focus:ring-2 focus:ring-coral/20"
+              >
+                <option value="">관계 유형 선택...</option>
+                {allowedPresets.map((preset) => (
+                  <option key={preset.key} value={preset.key}>
+                    {preset.label}
+                  </option>
+                ))}
+              </select>
             )}
           </div>
         )}
 
-        {/* Step 3: Meta fields */}
-        {step >= 3 &&
-          selectedPreset &&
-          selectedPreset.metaSchema.length > 0 && (
-            <div>
-              <p className="mb-1.5 text-xs font-medium text-ink-muted">
-                {STEP_LABELS[3]}
-              </p>
-              <PresetMetaFields
-                schema={selectedPreset.metaSchema}
-                values={meta}
-                onChange={(newValues) => {
-                  setMeta(newValues);
-                  if (step === 3) setStep(4);
-                }}
-              />
-            </div>
-          )}
+        {/* Step 3: Property fields */}
+        {step >= 3 && selectedPreset && selectedPreset.propertyFields.length > 0 && (
+          <div>
+            <p className="mb-1.5 text-xs font-medium text-ink-muted">
+              {STEP_LABELS[3]}
+            </p>
+            <PresetMetaFields
+              schema={selectedPreset.propertyFields}
+              values={properties}
+              onChange={(newValues) => {
+                setProperties(newValues);
+                if (step === 3) setStep(4);
+              }}
+            />
+          </div>
+        )}
 
-        {/* Step 4 (or 3 when no meta fields): Episode range & note */}
-        {step >= 3 && selectedPreset && (
+        {/* Step 4: Episode range & description */}
+        {step >= 4 && selectedPresetKey && (
           <div className="space-y-4">
             <EpisodeRangeFields
               startEpisode={startEpisode}
@@ -364,11 +394,10 @@ export function EntryLinkForm({
               onStartChange={setStartEpisode}
               onEndChange={setEndEpisode}
             />
-            <NoteField note={note} onChange={setNote} />
+            <DescriptionField description={description} onChange={setDescription} />
           </div>
         )}
 
-        {/* Actions */}
         <FormActions
           onCancel={onCancel}
           onSubmit={handleSubmit}
@@ -379,10 +408,6 @@ export function EntryLinkForm({
     </div>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Sub-components (internal)
-// ---------------------------------------------------------------------------
 
 function StepIndicator({ currentStep }: { currentStep: CreateStep }) {
   const steps: CreateStep[] = [1, 2, 3, 4];
@@ -445,11 +470,11 @@ function EpisodeRangeFields({
   );
 }
 
-function NoteField({
-  note,
+function DescriptionField({
+  description,
   onChange,
 }: {
-  note: string;
+  description: string;
   onChange: (val: string) => void;
 }) {
   return (
@@ -458,7 +483,7 @@ function NoteField({
         메모 (선택)
       </label>
       <textarea
-        value={note}
+        value={description}
         onChange={(e) => onChange(e.target.value)}
         rows={2}
         placeholder="관계에 대한 추가 설명..."
@@ -485,12 +510,7 @@ function FormActions({
         <X size={14} />
         취소
       </Button>
-      <Button
-        variant="coral"
-        size="sm"
-        onClick={onSubmit}
-        disabled={!canSubmit}
-      >
+      <Button variant="coral" size="sm" onClick={onSubmit} disabled={!canSubmit}>
         <Check size={14} />
         {submitLabel}
       </Button>

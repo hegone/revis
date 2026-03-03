@@ -5,44 +5,34 @@ import { generateEmbedding, generateEmbeddings } from "@/core/ai/embedding-clien
 import { AuthError, requireAuth } from "@/core/auth/auth-session";
 import { createServerSupabaseClient } from "@/core/db/supabase/server";
 import { usersRepository } from "@/core/db/users-repository";
-import type { RelationshipPreset } from "@/core/types/codex";
 import {
-  createCharacterRelationInputSchema,
   createCodexEntryInputSchema,
   createEntryLinkInputSchema,
-  deleteCharacterRelationInputSchema,
   deleteCodexEntryInputSchema,
   deleteEntryLinkInputSchema,
   getCodexChangelogInputSchema,
   getCodexEntryInputSchema,
   getRecentCodexChangesInputSchema,
-  listCharacterRelationsInputSchema,
   listCodexEntriesInputSchema,
   listEntryLinksInputSchema,
   listPendingSuggestionsInputSchema,
-  listPresetsInputSchema,
   quickCreateEntryInputSchema,
   refreshCodexEmbeddingsInputSchema,
   resolveSuggestionInputSchema,
   semanticSearchParamsSchema,
   searchCodexEntriesInputSchema,
-  updateCharacterRelationInputSchema,
   updateCodexEntryInputSchema,
   updateEntryLinkInputSchema,
 } from "@/core/types/codex";
 import { logger } from "@/core/utils/logger";
 import {
-  createCharacterRelationForWorkForUser,
   createCodexEntryForWorkForUser,
-  deleteCharacterRelationForWorkForUser,
   deleteCodexEntryForWorkForUser,
   getCodexChangelogForEntryForWorkForUser,
   getCodexEntryForWorkForUser,
   getRecentCodexChangesForWorkForUser,
-  listCharacterRelationsForWorkForUser,
   listCodexEntriesForWorkForUser,
   searchCodexEntriesForWorkForUser,
-  updateCharacterRelationForWorkForUser,
   updateCodexEntryForWorkForUser,
 } from "@/features/codex/services/codex-service";
 import {
@@ -52,14 +42,8 @@ import {
 import { codexRepository } from "@/features/codex/data/codex-repository";
 import { codexEmbeddingsRepository } from "@/features/codex/data/codex-embeddings-repository";
 import { codexChangelogRepository } from "@/features/codex/data/codex-changelog-repository";
-import { characterRelationsRepository } from "@/features/codex/data/character-relations-repository";
 import { codexEntryLinksRepository } from "@/features/codex/data/codex-entry-links-repository";
 import { codexSuggestionsRepository } from "@/features/codex/data/codex-suggestions-repository";
-import { relationshipPresetsRepository } from "@/features/codex/data/relationship-presets-repository";
-import {
-  listAllPresetsForUser,
-  listPresetsForCategoryForUser,
-} from "@/features/codex/services/relationship-presets-service";
 import {
   createEntryLinkForWorkForUser,
   deleteEntryLinkForWorkForUser,
@@ -417,116 +401,6 @@ export async function getRecentCodexChangesAction(
   });
 }
 
-/**
- * Lists character relations for one work of the current user.
- * @deprecated Use entry links via `listEntryLinksAction` instead.
- * No longer called from the codex UI. Retained for backward compatibility only.
- */
-export async function listCharacterRelationsAction(
-  input: unknown,
-): Promise<Awaited<ReturnType<typeof listCharacterRelationsForWorkForUser>>> {
-  const parsedInput = await parseInputOrValidationError(
-    listCharacterRelationsInputSchema,
-    input,
-  );
-  if (!parsedInput.success) {
-    return parsedInput;
-  }
-
-  const contextResult = await createContextOrActionError();
-  if (!contextResult.success) {
-    return contextResult;
-  }
-
-  return listCharacterRelationsForWorkForUser(parsedInput.data, {
-    supabaseClient: contextResult.data.supabaseClient,
-    user: contextResult.data.user,
-    relationsRepository: characterRelationsRepository,
-  });
-}
-
-/**
- * Creates a character relation for one work of the current user.
- * @deprecated Use `createEntryLinkAction` instead.
- */
-export async function createCharacterRelationAction(
-  input: unknown,
-): Promise<Awaited<ReturnType<typeof createCharacterRelationForWorkForUser>>> {
-  const parsedInput = await parseInputOrValidationError(
-    createCharacterRelationInputSchema,
-    input,
-  );
-  if (!parsedInput.success) {
-    return parsedInput;
-  }
-
-  const contextResult = await createContextOrActionError();
-  if (!contextResult.success) {
-    return contextResult;
-  }
-
-  return createCharacterRelationForWorkForUser(parsedInput.data, {
-    supabaseClient: contextResult.data.supabaseClient,
-    user: contextResult.data.user,
-    codexRepository,
-    relationsRepository: characterRelationsRepository,
-  });
-}
-
-/**
- * Updates a character relation for one work of the current user.
- * @deprecated Use `updateEntryLinkAction` instead.
- */
-export async function updateCharacterRelationAction(
-  input: unknown,
-): Promise<Awaited<ReturnType<typeof updateCharacterRelationForWorkForUser>>> {
-  const parsedInput = await parseInputOrValidationError(
-    updateCharacterRelationInputSchema,
-    input,
-  );
-  if (!parsedInput.success) {
-    return parsedInput;
-  }
-
-  const contextResult = await createContextOrActionError();
-  if (!contextResult.success) {
-    return contextResult;
-  }
-
-  return updateCharacterRelationForWorkForUser(parsedInput.data, {
-    supabaseClient: contextResult.data.supabaseClient,
-    user: contextResult.data.user,
-    relationsRepository: characterRelationsRepository,
-  });
-}
-
-/**
- * Deletes a character relation for one work of the current user.
- * @deprecated Use `deleteEntryLinkAction` instead.
- */
-export async function deleteCharacterRelationAction(
-  input: unknown,
-): Promise<Awaited<ReturnType<typeof deleteCharacterRelationForWorkForUser>>> {
-  const parsedInput = await parseInputOrValidationError(
-    deleteCharacterRelationInputSchema,
-    input,
-  );
-  if (!parsedInput.success) {
-    return parsedInput;
-  }
-
-  const contextResult = await createContextOrActionError();
-  if (!contextResult.success) {
-    return contextResult;
-  }
-
-  return deleteCharacterRelationForWorkForUser(parsedInput.data, {
-    supabaseClient: contextResult.data.supabaseClient,
-    user: contextResult.data.user,
-    relationsRepository: characterRelationsRepository,
-  });
-}
-
 // ---------------------------------------------------------------------------
 // Entry Links (unified cross-category link model — REV-38)
 // ---------------------------------------------------------------------------
@@ -538,7 +412,6 @@ function buildLinkServiceContext(ctx: ServiceContext) {
     codexRepository,
     entryLinksRepository: codexEntryLinksRepository,
     suggestionsRepository: codexSuggestionsRepository,
-    presetsRepository: relationshipPresetsRepository,
     embeddingsRepository: codexEmbeddingsRepository,
     embeddingClient: { generateEmbedding },
     entryLinksWithDetailsRepository: codexEntryLinksRepository,
@@ -628,33 +501,6 @@ export async function resolveLinkSuggestionAction(
   if (!contextResult.success) return contextResult;
 
   return resolveLinkSuggestionForWorkForUser(parsedInput.data, buildLinkServiceContext(contextResult.data));
-}
-
-// ---------------------------------------------------------------------------
-// Relationship Presets (REV-43)
-// ---------------------------------------------------------------------------
-
-export async function listPresetsAction(
-  input: unknown,
-): Promise<{ success: true; data: { presets: RelationshipPreset[] } } | { success: false; error: { code: string; message: string } }> {
-  const parsedInput = await parseInputOrValidationError(listPresetsInputSchema, input);
-  if (!parsedInput.success) return parsedInput;
-
-  const contextResult = await createContextOrActionError();
-  if (!contextResult.success) return contextResult;
-
-  const presetsContext = {
-    supabaseClient: contextResult.data.supabaseClient,
-    presetsRepository: relationshipPresetsRepository,
-  };
-
-  if (parsedInput.data.sourceCategory) {
-    return listPresetsForCategoryForUser(
-      { sourceCategory: parsedInput.data.sourceCategory },
-      presetsContext,
-    );
-  }
-  return listAllPresetsForUser(presetsContext);
 }
 
 export async function quickCreateEntryAction(

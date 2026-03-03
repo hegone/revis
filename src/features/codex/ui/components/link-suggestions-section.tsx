@@ -6,7 +6,8 @@ import type {
   CodexEntry,
   CodexSuggestion,
   CodexEntryLink,
-  RelationshipPreset,
+  RelationPreset,
+  RelationPresetKey,
 } from "@/core/types/codex";
 import { linkSuggestionPayloadSchema } from "@/core/types/codex";
 import { Button } from "@/core/ui/button";
@@ -18,7 +19,7 @@ import { resolveLinkSuggestionAction } from "@/features/codex/actions";
 interface LinkSuggestionsSectionProps {
   suggestions: CodexSuggestion[];
   allEntries: CodexEntry[];
-  presets: RelationshipPreset[];
+  presets: RelationPreset[];
   workId: string;
   onSuggestionResolved: (
     suggestionId: string,
@@ -39,14 +40,15 @@ export function LinkSuggestionsSection({
 
   const entryMap = new Map(allEntries.map((e) => [e.id, e]));
 
-  const presetBySlug = useMemo(
-    () => new Map(presets.map((p) => [p.slug, p])),
+  const presetByKey = useMemo(
+    () => new Map(presets.map((p) => [p.key, p] as const)),
     [presets],
   );
 
   const resolvePresetLabel = useCallback(
-    (slug: string): string => presetBySlug.get(slug)?.label ?? slug,
-    [presetBySlug],
+    (presetKey: RelationPresetKey): string =>
+      presetByKey.get(presetKey)?.label ?? presetKey,
+    [presetByKey],
   );
 
   const handleResolve = useCallback(
@@ -79,10 +81,10 @@ export function LinkSuggestionsSection({
     async (
       suggestionId: string,
       formData: {
-        presetId: string;
+        presetKey: RelationPresetKey;
         toEntryId: string;
-        meta: Record<string, unknown>;
-        note?: string;
+        properties: Record<string, unknown>;
+        description?: string;
         startEpisode?: number;
         endEpisode?: number;
       },
@@ -91,13 +93,6 @@ export function LinkSuggestionsSection({
       const suggestion = suggestions.find((s) => s.id === suggestionId);
       if (!suggestion) return;
 
-      const originalPayload = linkSuggestionPayloadSchema.safeParse(suggestion.suggestedData);
-      if (!originalPayload.success) return;
-
-      // Resolve preset slug from the submitted presetId
-      const matchedPreset = presets.find((p) => p.id === formData.presetId);
-      const newPresetSlug = matchedPreset?.slug ?? originalPayload.data.presetSlug;
-
       setResolvingIds((prev) => new Set(prev).add(suggestionId));
       try {
         const result = await resolveLinkSuggestionAction({
@@ -105,10 +100,10 @@ export function LinkSuggestionsSection({
           suggestionId,
           resolution: "modified",
           modifiedPayload: {
-            toEntryId: formData.toEntryId || originalPayload.data.toEntryId,
-            presetSlug: newPresetSlug,
-            meta: formData.meta,
-            note: formData.note,
+            toEntryId: formData.toEntryId,
+            presetKey: formData.presetKey,
+            properties: formData.properties,
+            description: formData.description,
             startEpisode: formData.startEpisode,
             endEpisode: formData.endEpisode,
           },
@@ -125,7 +120,7 @@ export function LinkSuggestionsSection({
         });
       }
     },
-    [workId, suggestions, presets, onSuggestionResolved],
+    [workId, suggestions, onSuggestionResolved],
   );
 
   const pendingRelationSuggestions = suggestions.filter(
@@ -146,7 +141,6 @@ export function LinkSuggestionsSection({
             : undefined;
           const toEntry = entryMap.get(payload.data.toEntryId);
           const isResolving = resolvingIds.has(suggestion.id);
-          const matchedPreset = presetBySlug.get(payload.data.presetSlug);
 
           if (modifyingId === suggestion.id) {
             return (
@@ -156,7 +150,7 @@ export function LinkSuggestionsSection({
                   <span>제안 수정</span>
                 </div>
                 <EntryLinkForm
-                  mode="edit"
+                  mode="create"
                   currentEntryCategory={fromEntry?.category ?? "character"}
                   presets={presets}
                   availableEntries={allEntries.map((e) => ({
@@ -165,13 +159,12 @@ export function LinkSuggestionsSection({
                     category: e.category,
                   }))}
                   initialData={{
-                    presetId: matchedPreset?.id,
+                    presetKey: payload.data.presetKey,
                     toEntryId: payload.data.toEntryId,
-                    meta: payload.data.meta ?? {},
-                    note: payload.data.note ?? null,
+                    properties: payload.data.properties ?? {},
+                    description: payload.data.description ?? null,
                     startEpisode: payload.data.startEpisode ?? null,
                     endEpisode: payload.data.endEpisode ?? null,
-                    preset: matchedPreset,
                   }}
                   onSubmit={(formData) => handleModifySubmit(suggestion.id, formData)}
                   onCancel={() => setModifyingId(null)}
@@ -210,10 +203,10 @@ export function LinkSuggestionsSection({
 
               <div className="mb-2 text-xs text-ink-muted">
                 <span className="rounded bg-surface px-1.5 py-0.5 font-medium">
-                  {resolvePresetLabel(payload.data.presetSlug)}
+                  {resolvePresetLabel(payload.data.presetKey)}
                 </span>
-                {payload.data.note && (
-                  <span className="ml-2">{payload.data.note}</span>
+                {payload.data.description && (
+                  <span className="ml-2">{payload.data.description}</span>
                 )}
               </div>
 

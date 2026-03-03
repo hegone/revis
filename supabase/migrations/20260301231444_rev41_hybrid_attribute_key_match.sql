@@ -33,7 +33,6 @@ AS $$
   ),
   escaped_query AS (
     SELECT
-      query.keyword_query,
       REPLACE(
         REPLACE(
           REPLACE(query.keyword_query, E'\\', E'\\\\'),
@@ -46,7 +45,7 @@ AS $$
     FROM normalized_query AS query
     WHERE query.keyword_query IS NOT NULL
   ),
-  semantic_results AS (
+  semantic_scored AS (
     SELECT
       entry.id AS entry_id,
       GREATEST(0::DOUBLE PRECISION, 1 - (embedding_row.embedding <=> input_query_embedding::vector)) AS semantic_score
@@ -56,40 +55,58 @@ AS $$
     WHERE embedding_row.work_id = input_work_id
       AND (input_category IS NULL OR entry.category = input_category)
       AND (input_status IS NULL OR entry.status = input_status)
-      AND GREATEST(0::DOUBLE PRECISION, 1 - (embedding_row.embedding <=> input_query_embedding::vector)) >= COALESCE(input_threshold, 0.3)
+  ),
+  semantic_results AS (
+    SELECT
+      semantic_scored.entry_id,
+      semantic_scored.semantic_score
+    FROM semantic_scored
+    WHERE semantic_scored.semantic_score >= COALESCE(input_threshold, 0.3)
   ),
   keyword_results AS (
     SELECT
       entry.id AS entry_id,
       GREATEST(
-        CASE WHEN entry.name ILIKE '%' || query.escaped_keyword_query || '%' ESCAPE E'\\' THEN 1.0 ELSE 0.0 END,
-        CASE WHEN COALESCE(entry.description, '') ILIKE '%' || query.escaped_keyword_query || '%' ESCAPE E'\\' THEN 0.85 ELSE 0.0 END,
-        CASE WHEN entry.attributes::TEXT ILIKE '%' || query.escaped_keyword_query || '%' ESCAPE E'\\' THEN 0.65 ELSE 0.0 END,
-        CASE
-          WHEN EXISTS (
-            SELECT 1
-            FROM UNNEST(entry.speech_samples) AS sample
-            WHERE sample ILIKE '%' || query.escaped_keyword_query || '%' ESCAPE E'\\'
-          )
-          THEN 0.65
-          ELSE 0.0
-        END
+        CASE WHEN keyword_match.name_matches THEN 1.0 ELSE 0.0 END,
+        CASE WHEN keyword_match.description_matches THEN 0.85 ELSE 0.0 END,
+        CASE WHEN keyword_match.attributes_matches THEN 0.65 ELSE 0.0 END,
+        CASE WHEN keyword_match.speech_matches THEN 0.65 ELSE 0.0 END
       )::DOUBLE PRECISION AS keyword_score
     FROM public.codex_entries AS entry
     JOIN escaped_query AS query
       ON TRUE
+    CROSS JOIN LATERAL (
+      SELECT '%' || query.escaped_keyword_query || '%' AS keyword_pattern
+    ) AS pattern
+    CROSS JOIN LATERAL (
+      SELECT
+        entry.name ILIKE pattern.keyword_pattern ESCAPE E'\\' AS name_matches,
+        COALESCE(entry.description, '') ILIKE pattern.keyword_pattern ESCAPE E'\\' AS description_matches,
+        EXISTS (
+          SELECT 1
+          FROM jsonb_each_text(
+            CASE
+              WHEN jsonb_typeof(entry.attributes) = 'object' THEN entry.attributes
+              ELSE '{}'::jsonb
+            END
+          ) AS attribute_pair
+          WHERE attribute_pair.key ILIKE pattern.keyword_pattern ESCAPE E'\\'
+             OR attribute_pair.value ILIKE pattern.keyword_pattern ESCAPE E'\\'
+        ) AS attributes_matches,
+        EXISTS (
+          SELECT 1
+          FROM UNNEST(entry.speech_samples) AS sample
+          WHERE sample ILIKE pattern.keyword_pattern ESCAPE E'\\'
+        ) AS speech_matches
+    ) AS keyword_match
     WHERE entry.work_id = input_work_id
       AND (input_category IS NULL OR entry.category = input_category)
       AND (input_status IS NULL OR entry.status = input_status)
       AND (
-        entry.name ILIKE '%' || query.escaped_keyword_query || '%' ESCAPE E'\\'
-        OR COALESCE(entry.description, '') ILIKE '%' || query.escaped_keyword_query || '%' ESCAPE E'\\'
-        OR entry.attributes::TEXT ILIKE '%' || query.escaped_keyword_query || '%' ESCAPE E'\\'
-        OR EXISTS (
-          SELECT 1
-          FROM UNNEST(entry.speech_samples) AS sample
-          WHERE sample ILIKE '%' || query.escaped_keyword_query || '%' ESCAPE E'\\'
-        )
+        keyword_match.name_matches
+        OR keyword_match.description_matches
+        OR keyword_match.attributes_matches
+        OR keyword_match.speech_matches
       )
   ),
   combined AS (
@@ -134,4 +151,4 @@ $$;
 
 REVOKE ALL ON FUNCTION public.search_codex_entries_hybrid_for_work(UUID, TEXT, TEXT, TEXT, TEXT, INTEGER, DOUBLE PRECISION) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.search_codex_entries_hybrid_for_work(UUID, TEXT, TEXT, TEXT, TEXT, INTEGER, DOUBLE PRECISION) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.search_codex_entries_hybrid_for_work(UUID, TEXT, TEXT, TEXT, TEXT, INTEGER, DOUBLE PRECISION) TO service_role;
+GRANT EXECUTE ON FUNCTION public.search_codex_entries_hybrid_for_work(UUID, TEXT, TEXT, TEXT, TEXT, INTEGER, DOUBLE PRECISION) TO service_role;;

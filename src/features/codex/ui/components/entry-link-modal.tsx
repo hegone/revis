@@ -5,7 +5,8 @@ import type {
   CodexCategory,
   CodexEntry,
   CodexEntryLinkWithDetails,
-  RelationshipPreset,
+  RelationPreset,
+  RelationPresetKey,
 } from "@/core/types/codex";
 import { Modal } from "@/core/ui/modal";
 import { EntryLinkForm } from "@/features/codex/ui/components/entry-link-form";
@@ -15,25 +16,26 @@ interface EntryLinkModalProps {
   onClose: () => void;
   mode: "create" | "edit";
   entry: CodexEntry;
-  presets: RelationshipPreset[];
+  presets: RelationPreset[];
   availableEntries: Array<{ id: string; name: string; category: CodexCategory }>;
   editingLink?: CodexEntryLinkWithDetails | null;
+  preselectedToEntryId?: string | null;
   onSubmitCreate: (formData: {
     toEntryId: string;
-    presetId: string;
-    meta: Record<string, unknown>;
-    note?: string;
+    presetKey: RelationPresetKey;
+    properties: Record<string, unknown>;
+    description?: string;
     startEpisode?: number;
     endEpisode?: number;
   }) => void;
   onSubmitEdit: (formData: {
-    presetId?: string;
-    meta?: Record<string, unknown>;
-    note?: string | null;
+    presetKey?: RelationPresetKey;
+    properties?: Record<string, unknown>;
+    description?: string | null;
     startEpisode?: number | null;
     endEpisode?: number | null;
   }) => void;
-  onQuickCreate?: (targetCategory: CodexCategory) => void;
+  onQuickCreate?: (options?: { initialCategory?: CodexCategory; allowedCategories?: CodexCategory[] }) => void;
 }
 
 export function EntryLinkModal({
@@ -44,11 +46,15 @@ export function EntryLinkModal({
   presets,
   availableEntries,
   editingLink,
+  preselectedToEntryId,
   onSubmitCreate,
   onSubmitEdit,
   onQuickCreate,
 }: EntryLinkModalProps) {
-  const formKey = `${mode}:${editingLink?.id ?? "new"}`;
+  const formKey =
+    mode === "create"
+      ? `create:${entry.id}:${preselectedToEntryId ?? "none"}`
+      : `edit:${editingLink?.id ?? "missing"}`;
   const availableEntriesWithoutSelf = useMemo(
     () => availableEntries.filter((e) => e.id !== entry.id),
     [availableEntries, entry.id],
@@ -56,17 +62,17 @@ export function EntryLinkModal({
 
   const handleEditSubmit = useCallback(
     (formData: {
-      presetId: string;
+      presetKey: RelationPresetKey;
       toEntryId: string;
-      meta: Record<string, unknown>;
-      note?: string;
+      properties: Record<string, unknown>;
+      description?: string;
       startEpisode?: number;
       endEpisode?: number;
     }) => {
       onSubmitEdit({
-        presetId: formData.presetId,
-        meta: formData.meta,
-        note: formData.note ?? null,
+        presetKey: formData.presetKey,
+        properties: formData.properties,
+        description: formData.description ?? null,
         startEpisode: formData.startEpisode ?? null,
         endEpisode: formData.endEpisode ?? null,
       });
@@ -87,9 +93,11 @@ export function EntryLinkModal({
             key={formKey}
             mode="create"
             bare
+            currentEntryId={entry.id}
             currentEntryCategory={entry.category}
             presets={presets}
             availableEntries={availableEntriesWithoutSelf}
+            preselectedToEntryId={preselectedToEntryId}
             onSubmit={onSubmitCreate}
             onCancel={onClose}
             onQuickCreate={onQuickCreate}
@@ -99,19 +107,15 @@ export function EntryLinkModal({
             key={formKey}
             mode="edit"
             bare
+            currentEntryId={entry.id}
             currentEntryCategory={entry.category}
             presets={presets}
             availableEntries={availableEntriesWithoutSelf}
             initialData={{
-              presetId: editingLink.presetId,
-              preset: editingLink.preset,
+              ...editingLink,
               toEntryId: editingLink.fromEntryId === entry.id
                 ? editingLink.toEntryId
                 : editingLink.fromEntryId,
-              meta: editingLink.meta,
-              note: editingLink.note ?? undefined,
-              startEpisode: editingLink.startEpisode ?? undefined,
-              endEpisode: editingLink.endEpisode ?? undefined,
             }}
             onSubmit={handleEditSubmit}
             onCancel={onClose}

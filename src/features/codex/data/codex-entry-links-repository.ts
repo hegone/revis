@@ -3,9 +3,8 @@ import type {
   CodexEntryLink,
   CodexEntryLinkWithDetails,
   EntryLinkSource,
-  RelationshipPreset,
 } from "@/core/types/codex";
-import { codexCategorySchema, codexEntryLinkRecordSchema, relationshipPresetRecordSchema } from "@/core/types/codex";
+import { codexCategorySchema, codexEntryLinkRecordSchema } from "@/core/types/codex";
 import { createRepositoryError } from "@/core/db/create-repository-error";
 import { RepositoryError } from "@/core/db/repository-error";
 
@@ -25,34 +24,17 @@ function mapEntryLinkRecord(
   return {
     id: record.id,
     workId: record.work_id,
-    presetId: record.preset_id,
+    presetKey: record.preset_key,
     fromEntryId: record.from_entry_id,
     toEntryId: record.to_entry_id,
-    meta: record.meta,
-    note: record.note,
+    properties: record.properties,
+    description: record.description,
     startEpisode: record.start_episode,
     endEpisode: record.end_episode,
     source: record.source,
     suggestionId: record.suggestion_id,
     createdAt: record.created_at,
     updatedAt: record.updated_at,
-  };
-}
-
-function mapPresetRecord(
-  record: z.infer<typeof relationshipPresetRecordSchema>,
-): RelationshipPreset {
-  return {
-    id: record.id,
-    slug: record.slug,
-    sourceCategory: record.source_category,
-    targetCategory: record.target_category,
-    label: record.label,
-    reverseLabel: record.reverse_label,
-    metaSchema: record.meta_schema,
-    sortOrder: record.sort_order,
-    isActive: record.is_active,
-    createdAt: record.created_at,
   };
 }
 
@@ -82,9 +64,9 @@ export interface CodexEntryLinksRepository {
     input: {
       fromEntryId: string;
       toEntryId: string;
-      presetId: string;
-      meta?: Record<string, unknown>;
-      note?: string;
+      presetKey: string;
+      properties?: Record<string, unknown>;
+      description?: string;
       startEpisode?: number;
       endEpisode?: number;
       source: EntryLinkSource;
@@ -96,9 +78,9 @@ export interface CodexEntryLinksRepository {
     workId: string,
     linkId: string,
     input: {
-      presetId?: string;
-      meta?: Record<string, unknown>;
-      note?: string | null;
+      presetKey?: string;
+      properties?: Record<string, unknown>;
+      description?: string | null;
       startEpisode?: number | null;
       endEpisode?: number | null;
     },
@@ -198,7 +180,6 @@ export const codexEntryLinksRepository: CodexEntryLinksRepository = {
       .from("codex_entry_links")
       .select(`
         *,
-        preset:relationship_presets(*),
         from_entry:codex_entries!codex_entry_links_from_entry_id_fkey(id, name, category),
         to_entry:codex_entries!codex_entry_links_to_entry_id_fkey(id, name, category)
       `)
@@ -220,16 +201,6 @@ export const codexEntryLinksRepository: CodexEntryLinksRepository = {
         throw new RepositoryError(
           "ENTRY_LINKS_DETAILS_PARSE_FAILED",
           "항목 연결 상세 파싱에 실패했습니다.",
-        );
-      }
-
-      const presetParsed = relationshipPresetRecordSchema.safeParse(
-        (row as Record<string, unknown>).preset,
-      );
-      if (!presetParsed.success) {
-        throw new RepositoryError(
-          "ENTRY_LINKS_PRESET_PARSE_FAILED",
-          "프리셋 파싱에 실패했습니다.",
         );
       }
 
@@ -255,7 +226,6 @@ export const codexEntryLinksRepository: CodexEntryLinksRepository = {
 
       return {
         ...mapEntryLinkRecord(linkParsed.data),
-        preset: mapPresetRecord(presetParsed.data),
         fromEntry: fromEntryParsed.data,
         toEntry: toEntryParsed.data,
       };
@@ -269,9 +239,9 @@ export const codexEntryLinksRepository: CodexEntryLinksRepository = {
         work_id: workId,
         from_entry_id: input.fromEntryId,
         to_entry_id: input.toEntryId,
-        preset_id: input.presetId,
-        meta: input.meta ?? {},
-        note: input.note ?? null,
+        preset_key: input.presetKey,
+        properties: input.properties ?? {},
+        description: input.description ?? null,
         start_episode: input.startEpisode ?? null,
         end_episode: input.endEpisode ?? null,
         source: input.source,
@@ -301,9 +271,9 @@ export const codexEntryLinksRepository: CodexEntryLinksRepository = {
 
   async updateForWork(supabaseClient, workId, linkId, input) {
     const updatePayload: Record<string, unknown> = {};
-    if (input.presetId !== undefined) updatePayload.preset_id = input.presetId;
-    if (input.meta !== undefined) updatePayload.meta = input.meta;
-    if (input.note !== undefined) updatePayload.note = input.note;
+    if (input.presetKey !== undefined) updatePayload.preset_key = input.presetKey;
+    if (input.properties !== undefined) updatePayload.properties = input.properties;
+    if (input.description !== undefined) updatePayload.description = input.description;
     if (input.startEpisode !== undefined) updatePayload.start_episode = input.startEpisode;
     if (input.endEpisode !== undefined) updatePayload.end_episode = input.endEpisode;
 

@@ -26,12 +26,10 @@ vi.mock("@/features/codex/ui/components/quick-create-modal", () => ({
   QuickCreateModal: () => null,
 }));
 
-const mockListPresetsAction = vi.fn();
 const mockListCodexEntriesAction = vi.fn();
 const mockCreateCodexEntryAction = vi.fn();
 const mockCreateEntryLinkAction = vi.fn();
 vi.mock("@/features/codex/actions", () => ({
-  listPresetsAction: (...args: unknown[]) => mockListPresetsAction(...args),
   listCodexEntriesAction: (...args: unknown[]) => mockListCodexEntriesAction(...args),
   createCodexEntryAction: (...args: unknown[]) => mockCreateCodexEntryAction(...args),
   createEntryLinkAction: (...args: unknown[]) => mockCreateEntryLinkAction(...args),
@@ -42,15 +40,14 @@ import NewCodexEntryPage from "../../../../../../app/(auth)/codex/[workId]/new/p
 describe("NewCodexEntryPage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockListPresetsAction.mockResolvedValue({ success: true, data: { presets: [] } });
     mockListCodexEntriesAction.mockResolvedValue({ success: true, data: { entries: [] } });
   });
 
   it("does not throw when relationship preload actions reject", async () => {
-    mockListPresetsAction.mockRejectedValueOnce(new Error("network"));
     mockListCodexEntriesAction.mockRejectedValueOnce(new Error("network"));
 
-    render(<NewCodexEntryPage />);
+    const element = await NewCodexEntryPage({ params: Promise.resolve({ workId: "work-1" }) });
+    render(element);
 
     await waitFor(() => {
       expect(mockLoggerWarn).toHaveBeenCalled();
@@ -60,7 +57,8 @@ describe("NewCodexEntryPage", () => {
   it("resets creating and shows toast when createCodexEntryAction throws", async () => {
     mockCreateCodexEntryAction.mockRejectedValueOnce(new Error("network"));
 
-    render(<NewCodexEntryPage />);
+    const element = await NewCodexEntryPage({ params: Promise.resolve({ workId: "work-1" }) });
+    render(element);
 
     fireEvent.click(screen.getByText("등장인물"));
     fireEvent.change(screen.getByLabelText("이름"), { target: { value: "홍길동" } });
@@ -72,4 +70,3 @@ describe("NewCodexEntryPage", () => {
     expect(screen.queryByText("설정을 생성하는 중...")).not.toBeInTheDocument();
   });
 });
-

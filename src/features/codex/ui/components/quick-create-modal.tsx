@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useRef, useEffect, useMemo } from "react";
 import type { CodexCategory, CodexEntry } from "@/core/types/codex";
 import { Modal } from "@/core/ui/modal";
 import { Button } from "@/core/ui/button";
@@ -9,12 +9,15 @@ import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/c
 import { quickCreateEntryAction } from "@/features/codex/actions";
 import { useToast } from "@/core/ui/toast";
 import { cn } from "@/core/utils/cn";
+import { useRouter } from "next/navigation";
 
 interface QuickCreateModalProps {
   open: boolean;
   onClose: () => void;
   workId: string;
-  defaultCategory?: CodexCategory;
+  redirectOnCreated?: boolean;
+  initialCategory?: CodexCategory;
+  allowedCategories?: CodexCategory[];
   onCreated: (entry: CodexEntry) => void;
 }
 
@@ -23,7 +26,16 @@ const CATEGORIES: CodexCategory[] = [
   "faction", "race", "rule", "timeline", "quest", "title",
 ];
 
-export function QuickCreateModal({ open, onClose, workId, defaultCategory, onCreated }: QuickCreateModalProps) {
+export function QuickCreateModal({
+  open,
+  onClose,
+  workId,
+  redirectOnCreated = false,
+  initialCategory,
+  allowedCategories,
+  onCreated,
+}: QuickCreateModalProps) {
+  const router = useRouter();
   const { addToast } = useToast();
   const nameInputRef = useRef<HTMLInputElement>(null);
 
@@ -31,7 +43,14 @@ export function QuickCreateModal({ open, onClose, workId, defaultCategory, onCre
   const [entryName, setEntryName] = useState("");
   const [creating, setCreating] = useState(false);
 
-  const selectedCategory = defaultCategory ?? userSelectedCategory;
+  const selectableCategories = useMemo(() => {
+    const allowed = allowedCategories && allowedCategories.length > 0 ? allowedCategories : CATEGORIES;
+    const allowedSet = new Set<CodexCategory>(allowed);
+    if (initialCategory) allowedSet.add(initialCategory);
+    return CATEGORIES.filter((category) => allowedSet.has(category));
+  }, [allowedCategories, initialCategory]);
+
+  const selectedCategory = initialCategory ?? userSelectedCategory;
 
   // Focus name input when step 2 appears
   useEffect(() => {
@@ -64,9 +83,13 @@ export function QuickCreateModal({ open, onClose, workId, defaultCategory, onCre
       });
 
       if (actionResult.success) {
-        onCreated(actionResult.data.entry);
+        const createdEntry = actionResult.data.entry;
+        onCreated(createdEntry);
         addToast("설정이 생성되었습니다.", "success");
         handleClose();
+        if (redirectOnCreated) {
+          router.push(`/codex/${workId}/${createdEntry.id}`);
+        }
       } else {
         setCreating(false);
         const errorCode = actionResult.error.code;
@@ -85,7 +108,7 @@ export function QuickCreateModal({ open, onClose, workId, defaultCategory, onCre
       );
       addToast("설정 생성 중 오류가 발생했습니다.", "error");
     }
-  }, [selectedCategory, entryName, creating, workId, onCreated, addToast, handleClose]);
+  }, [selectedCategory, entryName, creating, workId, onCreated, addToast, handleClose, redirectOnCreated, router]);
 
   return (
     <Modal open={open} onClose={handleClose} maxWidth="xl" ariaLabel="새 설정 등록">
@@ -97,7 +120,7 @@ export function QuickCreateModal({ open, onClose, workId, defaultCategory, onCre
       {!selectedCategory ? (
         /* Step 1: Category selection */
         <div className="grid grid-cols-4 gap-3 px-6 pb-6">
-          {CATEGORIES.map((cat) => (
+          {selectableCategories.map((cat) => (
             <button
               key={cat}
               type="button"
@@ -115,8 +138,8 @@ export function QuickCreateModal({ open, onClose, workId, defaultCategory, onCre
       ) : (
         /* Step 2: Name + submit */
         <div className="space-y-4 px-6 pb-6">
-          {/* Selected category chip — when defaultCategory is set, skip category change */}
-          {defaultCategory ? (
+          {/* Selected category chip — when initialCategory is set, skip category change */}
+          {initialCategory ? (
             <div className="inline-flex items-center gap-1.5 rounded-lg bg-bg-alt px-3 py-1.5 text-sm font-medium text-ink">
               <CategoryIcon category={selectedCategory} size={16} showBackground />
               {getCategoryLabel(selectedCategory)}

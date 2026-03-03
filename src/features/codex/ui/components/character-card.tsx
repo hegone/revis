@@ -13,6 +13,8 @@ interface CharacterCardProps {
   workId: string;
   linkCount: number;
   epRange: { from: number | null; to: number | null };
+  membershipSummary?: string;
+  skillSummaries?: string[];
 }
 
 const GRADE_GRADIENT_COLORS: Record<string, string> = {
@@ -37,11 +39,12 @@ export function CharacterCard({
   workId,
   linkCount,
   epRange,
+  membershipSummary,
+  skillSummaries,
 }: CharacterCardProps) {
   const attrs = entry.attributes;
   const grade = typeof attrs.grade === "string" ? attrs.grade : undefined;
   const role = typeof attrs.role === "string" ? attrs.role : undefined;
-  const affiliation = typeof attrs.affiliation === "string" ? attrs.affiliation : undefined;
   const appearance = Array.isArray(attrs.appearance)
     ? attrs.appearance.filter((v) => typeof v === "string").join(", ")
     : typeof attrs.appearance === "string"
@@ -57,7 +60,12 @@ export function CharacterCard({
 
   // Pick top 2 inline attributes
   const inlineAttrs: { label: string; value: string }[] = [];
-  if (affiliation) inlineAttrs.push({ label: "소속", value: affiliation });
+  if (membershipSummary) inlineAttrs.push({ label: "소속", value: membershipSummary });
+  if (skillSummaries && skillSummaries.length > 0) {
+    const visible = skillSummaries.slice(0, 2);
+    const suffix = skillSummaries.length > 2 ? ` +${skillSummaries.length - 2}` : "";
+    inlineAttrs.push({ label: "스킬", value: `${visible.join(", ")}${suffix}` });
+  }
   if (age) inlineAttrs.push({ label: "나이", value: age });
   const hasEpisodeRange = entry.firstEpisode || entry.lastEpisode;
 

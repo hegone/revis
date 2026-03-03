@@ -97,4 +97,4 @@ CREATE POLICY relationship_presets_read_all
   ON public.relationship_presets
   FOR SELECT
   TO authenticated
-  USING (true);
+  USING (true);;

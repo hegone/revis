@@ -10,7 +10,7 @@ import type {
   CodexEntryLink,
   CodexEntryLinkWithDetails,
   CodexSuggestion,
-  RelationshipPreset,
+  RelationPreset,
 } from "@/core/types/codex";
 import { cn } from "@/core/utils/cn";
 import { useCodexAutoSave } from "@/features/codex/ui/hooks/use-codex-auto-save";
@@ -38,7 +38,7 @@ interface CodexEntryPageContentProps {
   entryLinks: CodexEntryLinkWithDetails[];
   allEntries: CodexEntry[];
   workId: string;
-  presets: RelationshipPreset[];
+  presets: RelationPreset[];
   pendingSuggestions?: CodexSuggestion[];
 }
 
@@ -145,9 +145,15 @@ export function CodexEntryPageContent({
   // Quick-create modal state
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [quickCreateCategory, setQuickCreateCategory] = useState<CodexCategory | null>(null);
+  const [quickCreateAllowedCategories, setQuickCreateAllowedCategories] = useState<CodexCategory[] | null>(null);
+  const [preselectedToEntryId, setPreselectedToEntryId] = useState<string | null>(null);
 
-  const handleQuickCreate = useCallback((targetCategory: CodexCategory) => {
-    setQuickCreateCategory(targetCategory);
+  const handleQuickCreate = useCallback((options?: {
+    initialCategory?: CodexCategory;
+    allowedCategories?: CodexCategory[];
+  }) => {
+    setQuickCreateCategory(options?.initialCategory ?? null);
+    setQuickCreateAllowedCategories(options?.allowedCategories ?? null);
     setQuickCreateOpen(true);
   }, []);
 
@@ -403,6 +409,7 @@ export function CodexEntryPageContent({
               router.push(`/codex/${workId}/${entryId}`)
             }
             onQuickCreate={handleQuickCreate}
+            preselectedToEntryId={preselectedToEntryId}
           />
 
           {/* ─── Link Suggestions Section ────────────────── */}
@@ -433,6 +440,7 @@ export function CodexEntryPageContent({
       <EntrySidebar
         entry={localEntry}
         links={links}
+        presets={presets}
         allEntries={allEntries}
         onEntryClick={(entryId) => router.push(`/codex/${workId}/${entryId}`)}
       />
@@ -443,11 +451,15 @@ export function CodexEntryPageContent({
         onClose={() => {
           setQuickCreateOpen(false);
           setQuickCreateCategory(null);
+          setQuickCreateAllowedCategories(null);
         }}
         workId={workId}
-        defaultCategory={quickCreateCategory ?? undefined}
+        redirectOnCreated={false}
+        initialCategory={quickCreateCategory ?? undefined}
+        allowedCategories={quickCreateAllowedCategories ?? undefined}
         onCreated={(newEntry) => {
           setAllEntries((prev) => [newEntry, ...prev]);
+          setPreselectedToEntryId(newEntry.id);
         }}
       />
     </main>

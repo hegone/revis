@@ -4,8 +4,8 @@ import { requireAuthWithClient } from "@/core/auth/auth-session";
 import { codexRepository } from "@/features/codex/data/codex-repository";
 import { codexChangelogRepository } from "@/features/codex/data/codex-changelog-repository";
 import { codexEntryLinksRepository } from "@/features/codex/data/codex-entry-links-repository";
-import { relationshipPresetsRepository } from "@/features/codex/data/relationship-presets-repository";
 import { CodexEntryPageContent } from "@/features/codex/ui/components/codex-entry-page-content";
+import { RELATION_PRESETS } from "@/features/codex/relations/relation-presets";
 
 interface EntryPageProps {
   params: Promise<{ workId: string; entryId: string }>;
@@ -30,12 +30,11 @@ export default async function CodexEntryPage({ params }: EntryPageProps) {
   const { workId, entryId } = await params;
   const { supabaseClient } = await requireAuthWithClient();
 
-  const [entry, changelog, entryLinks, allEntries, presets] = await Promise.all([
+  const [entry, changelog, entryLinks, allEntries] = await Promise.all([
     codexRepository.getCodexEntryByIdForWork(supabaseClient, workId, entryId),
     codexChangelogRepository.listChangelogForEntry(supabaseClient, entryId),
     codexEntryLinksRepository.listForEntryWithDetails(supabaseClient, workId, entryId),
     codexRepository.listCodexEntriesForWork(supabaseClient, workId),
-    relationshipPresetsRepository.listAll(supabaseClient),
   ]);
 
   if (!entry) notFound();
@@ -46,7 +45,7 @@ export default async function CodexEntryPage({ params }: EntryPageProps) {
       changelog={changelog}
       entryLinks={entryLinks}
       allEntries={allEntries}
-      presets={presets}
+      presets={[...RELATION_PRESETS]}
       workId={workId}
     />
   );

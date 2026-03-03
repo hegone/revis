@@ -1,10 +1,12 @@
 import { renderHook, act } from "@testing-library/react";
 import { withNuqsTestingAdapter } from "nuqs/adapters/testing";
-import type { CodexEntry } from "@/core/types/codex";
+import type { CodexEntry, CodexEntryLink, CodexSearchResult } from "@/core/types/codex";
 import { useCodexFilters } from "@/features/codex/ui/hooks/use-codex-filters";
+import { searchCodexEntriesAction, semanticSearchCodexAction } from "@/features/codex/actions";
 
 vi.mock("@/features/codex/actions", () => ({
   searchCodexEntriesAction: vi.fn(),
+  semanticSearchCodexAction: vi.fn(),
 }));
 
 function makeEntry(overrides: Partial<CodexEntry>): CodexEntry {
@@ -19,6 +21,25 @@ function makeEntry(overrides: Partial<CodexEntry>): CodexEntry {
     status: "confirmed",
     firstEpisode: null,
     lastEpisode: null,
+    createdAt: "2026-01-01",
+    updatedAt: "2026-03-01",
+    ...overrides,
+  };
+}
+
+function makeLink(overrides: Partial<CodexEntryLink>): CodexEntryLink {
+  return {
+    id: crypto.randomUUID(),
+    workId: "work-1",
+    presetKey: "related",
+    fromEntryId: "from",
+    toEntryId: "to",
+    properties: {},
+    description: null,
+    startEpisode: null,
+    endEpisode: null,
+    source: "author",
+    suggestionId: null,
     createdAt: "2026-01-01",
     updatedAt: "2026-03-01",
     ...overrides,
@@ -230,5 +251,69 @@ describe("useCodexFilters", () => {
     });
     act(() => result.current.setSearch("강"));
     expect(result.current.searching).toBe(false);
+  });
+
+  it("falls back to keyword search when semantic search returns zero results", async () => {
+    vi.useFakeTimers();
+    const semanticMock = vi.mocked(semanticSearchCodexAction);
+    const keywordMock = vi.mocked(searchCodexEntriesAction);
+
+    semanticMock.mockResolvedValue({
+      success: true,
+      data: { entries: [] },
+    } satisfies Awaited<ReturnType<typeof semanticSearchCodexAction>>);
+    keywordMock.mockResolvedValue({
+      success: true,
+      data: { entries: [entries[0]] },
+    } satisfies Awaited<ReturnType<typeof searchCodexEntriesAction>>);
+
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"), {
+      wrapper: withNuqsTestingAdapter(),
+    });
+
+    act(() => result.current.setSearch("강하"));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+
+    expect(keywordMock).toHaveBeenCalled();
+    expect(result.current.filteredCharacters.map((e) => e.id)).toEqual(["char-1"]);
+    vi.useRealTimers();
+  });
+
+  it("expands server search results with directly linked entries", async () => {
+    vi.useFakeTimers();
+    const semanticMock = vi.mocked(semanticSearchCodexAction);
+
+    const hong = makeEntry({ id: "hong", name: "홍길동", category: "character" });
+    const title = makeEntry({ id: "title", name: "의적", category: "title" });
+    const expandedEntries = [...entries, hong, title];
+    const links: CodexEntryLink[] = [
+      makeLink({ fromEntryId: "hong", toEntryId: "title", presetKey: "holds_title" }),
+    ];
+
+    const semanticEntry: CodexSearchResult = {
+      ...hong,
+      relevanceScore: 1,
+      matchSource: "semantic",
+    };
+
+    semanticMock.mockResolvedValue({
+      success: true,
+      data: { entries: [semanticEntry] },
+    } satisfies Awaited<ReturnType<typeof semanticSearchCodexAction>>);
+
+    const { result } = renderHook(() => useCodexFilters(expandedEntries, "work-1", links), {
+      wrapper: withNuqsTestingAdapter(),
+    });
+
+    act(() => result.current.setSearch("홍길동"));
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+
+    expect(result.current.filteredCharacters.map((e) => e.id)).toEqual(["hong"]);
+    expect(result.current.filteredWorldEntries.map((e) => e.id)).toEqual(["title"]);
+    vi.useRealTimers();
   });
 });

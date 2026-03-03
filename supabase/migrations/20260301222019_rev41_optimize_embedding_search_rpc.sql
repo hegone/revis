@@ -1,3 +1,78 @@
+CREATE OR REPLACE FUNCTION public.search_codex_entries_by_vector_for_work(
+  input_work_id UUID,
+  input_query_embedding TEXT,
+  input_category TEXT DEFAULT NULL,
+  input_status TEXT DEFAULT NULL,
+  input_limit INTEGER DEFAULT 20,
+  input_threshold DOUBLE PRECISION DEFAULT 0.3
+)
+RETURNS TABLE (
+  id UUID,
+  work_id UUID,
+  category TEXT,
+  name TEXT,
+  description TEXT,
+  attributes JSONB,
+  speech_samples TEXT[],
+  status TEXT,
+  first_episode INTEGER,
+  last_episode INTEGER,
+  created_at TIMESTAMPTZ,
+  updated_at TIMESTAMPTZ,
+  relevance_score DOUBLE PRECISION,
+  match_source TEXT
+)
+LANGUAGE sql
+STABLE
+SECURITY INVOKER
+SET search_path = public
+AS $$
+  WITH semantic_scored AS (
+    SELECT
+      entry.id,
+      entry.work_id,
+      entry.category,
+      entry.name,
+      entry.description,
+      entry.attributes,
+      entry.speech_samples,
+      entry.status,
+      entry.first_episode,
+      entry.last_episode,
+      entry.created_at,
+      entry.updated_at,
+      GREATEST(0::DOUBLE PRECISION, 1 - (embedding_row.embedding <=> input_query_embedding::vector)) AS relevance_score,
+      (embedding_row.embedding <=> input_query_embedding::vector) AS distance
+    FROM public.codex_embeddings AS embedding_row
+    JOIN public.codex_entries AS entry
+      ON entry.id = embedding_row.codex_entry_id
+    WHERE embedding_row.work_id = input_work_id
+      AND (input_category IS NULL OR entry.category = input_category)
+      AND (input_status IS NULL OR entry.status = input_status)
+  )
+  SELECT
+    semantic_scored.id,
+    semantic_scored.work_id,
+    semantic_scored.category,
+    semantic_scored.name,
+    semantic_scored.description,
+    semantic_scored.attributes,
+    semantic_scored.speech_samples,
+    semantic_scored.status,
+    semantic_scored.first_episode,
+    semantic_scored.last_episode,
+    semantic_scored.created_at,
+    semantic_scored.updated_at,
+    semantic_scored.relevance_score,
+    'semantic'::TEXT AS match_source
+  FROM semantic_scored
+  WHERE semantic_scored.relevance_score >= COALESCE(input_threshold, 0.3)
+  ORDER BY
+    semantic_scored.distance ASC,
+    semantic_scored.id ASC
+  LIMIT LEAST(GREATEST(COALESCE(input_limit, 20), 1), 200);
+$$;
+
 CREATE OR REPLACE FUNCTION public.search_codex_entries_hybrid_for_work(
   input_work_id UUID,
   input_query_embedding TEXT,
@@ -90,8 +165,7 @@ AS $$
               ELSE '{}'::jsonb
             END
           ) AS attribute_pair
-          WHERE attribute_pair.key ILIKE pattern.keyword_pattern ESCAPE E'\\'
-             OR attribute_pair.value ILIKE pattern.keyword_pattern ESCAPE E'\\'
+          WHERE attribute_pair.value ILIKE pattern.keyword_pattern ESCAPE E'\\'
         ) AS attributes_matches,
         EXISTS (
           SELECT 1
@@ -149,6 +223,10 @@ AS $$
   LIMIT LEAST(GREATEST(COALESCE(input_limit, 20), 1), 200);
 $$;
 
+REVOKE ALL ON FUNCTION public.search_codex_entries_by_vector_for_work(UUID, TEXT, TEXT, TEXT, INTEGER, DOUBLE PRECISION) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.search_codex_entries_by_vector_for_work(UUID, TEXT, TEXT, TEXT, INTEGER, DOUBLE PRECISION) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.search_codex_entries_by_vector_for_work(UUID, TEXT, TEXT, TEXT, INTEGER, DOUBLE PRECISION) TO service_role;
+
 REVOKE ALL ON FUNCTION public.search_codex_entries_hybrid_for_work(UUID, TEXT, TEXT, TEXT, TEXT, INTEGER, DOUBLE PRECISION) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.search_codex_entries_hybrid_for_work(UUID, TEXT, TEXT, TEXT, TEXT, INTEGER, DOUBLE PRECISION) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.search_codex_entries_hybrid_for_work(UUID, TEXT, TEXT, TEXT, TEXT, INTEGER, DOUBLE PRECISION) TO service_role;
+GRANT EXECUTE ON FUNCTION public.search_codex_entries_hybrid_for_work(UUID, TEXT, TEXT, TEXT, TEXT, INTEGER, DOUBLE PRECISION) TO service_role;;

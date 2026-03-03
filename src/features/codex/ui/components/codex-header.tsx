@@ -60,6 +60,14 @@ export function CodexHeader({
   const [showEpPopover, setShowEpPopover] = useState(false);
   const epPopoverRef = useRef<HTMLDivElement>(null);
 
+  const handleSearchValueChange = useCallback(
+    (value: string) => {
+      onSearchChange(value);
+      setActiveIndex(0);
+    },
+    [onSearchChange],
+  );
+
   // Sliding indicator refs
   const statusBtnRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
   const [statusSlider, setStatusSlider] = useState<{ left: number; width: number } | null>(null);
@@ -77,6 +85,15 @@ export function CodexHeader({
     document.addEventListener("keydown", handleKeyboardShortcut);
     return () => document.removeEventListener("keydown", handleKeyboardShortcut);
   }, [handleKeyboardShortcut]);
+
+  // Keep the uncontrolled search input in sync when the query changes externally
+  // (e.g. clear button, URL sync).
+  useEffect(() => {
+    const input = searchInputRef.current;
+    if (!input) return;
+    if (input.value === search) return;
+    input.value = search;
+  }, [search]);
 
   // Close episode popover on outside click
   useEffect(() => {
@@ -267,10 +284,15 @@ export function CodexHeader({
             ref={searchInputRef}
             type="search"
             name="codex-search"
-            value={search}
+            defaultValue={search}
             onChange={(e) => {
-              onSearchChange(e.target.value);
-              setActiveIndex(0);
+              handleSearchValueChange(e.target.value);
+            }}
+            onCompositionUpdate={(e) => {
+              handleSearchValueChange(e.currentTarget.value);
+            }}
+            onCompositionEnd={(e) => {
+              handleSearchValueChange(e.currentTarget.value);
             }}
             onFocus={handleSearchFocus}
             onBlur={handleSearchBlur}

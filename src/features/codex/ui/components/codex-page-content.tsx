@@ -28,7 +28,7 @@ export function CodexPageContent({
   const [entryLinks] = useState(initialEntryLinks);
   const [recentChanges] = useState<CodexChangelog[]>([]);
 
-  const filters = useCodexFilters(entries, workId);
+  const filters = useCodexFilters(entries, workId, entryLinks);
 
   const showViewToggle = true;
 
@@ -41,6 +41,48 @@ export function CodexPageContent({
     }
     return counts;
   }, [entryLinks]);
+
+  const entryById = useMemo(() => new Map(entries.map((e) => [e.id, e] as const)), [entries]);
+
+  const membershipSummaryMap = useMemo(() => {
+    const result = new Map<string, string>();
+    for (const link of entryLinks) {
+      if (link.presetKey !== "belongs_to") continue;
+      const fromEntry = entryById.get(link.fromEntryId);
+      if (!fromEntry || fromEntry.category !== "character") continue;
+      const toEntry = entryById.get(link.toEntryId);
+      if (!toEntry) continue;
+
+      const role = typeof link.properties.role === "string" ? link.properties.role.trim() : "";
+      const summary = role ? `${toEntry.name} (${role})` : toEntry.name;
+      if (!result.has(fromEntry.id)) {
+        result.set(fromEntry.id, summary);
+      }
+    }
+    return result;
+  }, [entryLinks, entryById]);
+
+  const skillSummaryMap = useMemo(() => {
+    const result = new Map<string, string[]>();
+    for (const link of entryLinks) {
+      if (link.presetKey !== "has_skill") continue;
+      const fromEntry = entryById.get(link.fromEntryId);
+      if (!fromEntry || fromEntry.category !== "character") continue;
+      const toEntry = entryById.get(link.toEntryId);
+      if (!toEntry) continue;
+
+      const proficiency =
+        typeof link.properties.proficiency === "string"
+          ? link.properties.proficiency.trim()
+          : "";
+      const skillLabel = proficiency ? `${toEntry.name} (${proficiency})` : toEntry.name;
+
+      const next = result.get(fromEntry.id) ?? [];
+      next.push(skillLabel);
+      result.set(fromEntry.id, next);
+    }
+    return result;
+  }, [entryLinks, entryById]);
 
   // Combined matching entries for quick-jump dropdown
   const matchingEntries = useMemo(() => {
@@ -139,6 +181,8 @@ export function CodexPageContent({
               characters={filters.filteredCharacters}
               workId={workId}
               linkCountMap={linkCountMap}
+              membershipSummaryMap={membershipSummaryMap}
+              skillSummaryMap={skillSummaryMap}
               hasSearchQuery={filters.search.trim().length > 0}
               epRange={filters.epRange}
               viewMode={filters.viewMode}
