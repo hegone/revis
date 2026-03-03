@@ -11,7 +11,7 @@ import type {
 import { Button } from "@/core/ui/button";
 import { CategoryIcon } from "@/features/codex/ui/components/category-icon";
 import { CollapsibleSection } from "@/features/codex/ui/components/collapsible-section";
-import { EntryLinkForm } from "@/features/codex/ui/components/entry-link-form";
+import { EntryLinkModal } from "@/features/codex/ui/components/entry-link-modal";
 import {
   createEntryLinkAction,
   updateEntryLinkAction,
@@ -69,7 +69,8 @@ export function EntryLinksSection({
   onEntryClick,
   onQuickCreate,
 }: EntryLinksSectionProps) {
-  const [showForm, setShowForm] = useState(false);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalMode, setModalMode] = useState<"create" | "edit">("create");
   const [editingLink, setEditingLink] = useState<CodexEntryLinkWithDetails | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -125,7 +126,7 @@ export function EntryLinksSection({
             };
             onLinksChange([fullLink, ...links]);
           }
-          setShowForm(false);
+          setModalOpen(false);
         }
       } finally {
         setIsSubmitting(false);
@@ -164,6 +165,7 @@ export function EntryLinksSection({
             links.map((l) => (l.id === editingLink.id ? fullLink : l)),
           );
           setEditingLink(null);
+          setModalOpen(false);
         }
       } finally {
         setIsSubmitting(false);
@@ -241,7 +243,11 @@ export function EntryLinksSection({
         <div className="flex shrink-0 gap-0.5 opacity-0 transition-opacity duration-200 group-hover:opacity-100">
           <button
             type="button"
-            onClick={() => setEditingLink(link)}
+            onClick={() => {
+              setEditingLink(link);
+              setModalMode("edit");
+              setModalOpen(true);
+            }}
             className="rounded p-1 text-ink-muted transition-colors duration-150 hover:bg-surface hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
             aria-label="관계 편집"
           >
@@ -287,45 +293,35 @@ export function EntryLinksSection({
         <p className="px-3 text-xs text-ink-muted">관계가 없습니다.</p>
       )}
 
-      {/* Add / Edit form */}
-      {editingLink ? (
-        <EntryLinkForm
-          mode="edit"
-          currentEntryCategory={entry.category}
-          availableEntries={allEntries.filter((e) => e.id !== entry.id)}
-          initialData={{
-            presetId: editingLink.presetId,
-            preset: editingLink.preset,
-            meta: editingLink.meta,
-            note: editingLink.note ?? undefined,
-            startEpisode: editingLink.startEpisode ?? undefined,
-            endEpisode: editingLink.endEpisode ?? undefined,
-          }}
-          presets={presets}
-          onSubmit={handleUpdate}
-          onCancel={() => setEditingLink(null)}
-        />
-      ) : showForm ? (
-        <EntryLinkForm
-          mode="create"
-          currentEntryCategory={entry.category}
-          availableEntries={allEntries.filter((e) => e.id !== entry.id)}
-          presets={presets}
-          onSubmit={handleCreate}
-          onCancel={() => setShowForm(false)}
-          onQuickCreate={onQuickCreate}
-        />
-      ) : (
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => setShowForm(true)}
-          className="mt-2 gap-1 text-xs"
-        >
-          <Plus size={14} />
-          관계 추가
-        </Button>
-      )}
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => {
+          setEditingLink(null);
+          setModalMode("create");
+          setModalOpen(true);
+        }}
+        className="mt-2 gap-1 text-xs"
+      >
+        <Plus size={14} />
+        관계 추가
+      </Button>
+
+      <EntryLinkModal
+        open={modalOpen}
+        onClose={() => {
+          setModalOpen(false);
+          setEditingLink(null);
+        }}
+        mode={modalMode}
+        entry={entry}
+        presets={presets}
+        availableEntries={allEntries}
+        editingLink={editingLink}
+        onSubmitCreate={handleCreate}
+        onSubmitEdit={handleUpdate}
+        onQuickCreate={onQuickCreate}
+      />
     </CollapsibleSection>
   );
 }

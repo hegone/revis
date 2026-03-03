@@ -36,6 +36,8 @@ interface EntryLinkFormProps {
   }) => void;
   onCancel: () => void;
   onQuickCreate?: (targetCategory: CodexCategory) => void;
+  /** When true, skips the outer border/padding wrapper (for use inside a modal) */
+  bare?: boolean;
 }
 
 type CreateStep = 1 | 2 | 3 | 4;
@@ -60,6 +62,7 @@ export function EntryLinkForm({
   onSubmit,
   onCancel,
   onQuickCreate,
+  bare = false,
 }: EntryLinkFormProps) {
   // -- Shared state --------------------------------------------------------
   const [meta, setMeta] = useState<Record<string, unknown>>(
@@ -164,7 +167,7 @@ export function EntryLinkForm({
   // -- Render: Edit mode ---------------------------------------------------
   if (mode === "edit") {
     return (
-      <div className="mt-3 rounded-lg border border-border bg-surface p-4">
+      <div className={bare ? "" : "mt-3 rounded-lg border border-border bg-surface p-4"}>
         <div className="space-y-4">
           {/* Pre-filled preset & target (read-only) */}
           {editPreset && (
@@ -219,7 +222,7 @@ export function EntryLinkForm({
 
   // -- Render: Create mode -------------------------------------------------
   return (
-    <div className="mt-3 rounded-lg border border-border bg-surface p-4">
+    <div className={bare ? "" : "mt-3 rounded-lg border border-border bg-surface p-4"}>
       <div className="space-y-4">
         {/* Step indicator */}
         <StepIndicator currentStep={step} />

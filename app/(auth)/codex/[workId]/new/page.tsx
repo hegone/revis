@@ -8,6 +8,7 @@ import type { CodexTemplate } from "@/features/codex/ui/codex-constants";
 import { CATEGORY_TEMPLATES } from "@/features/codex/ui/codex-constants";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
 import { EntryLinkForm } from "@/features/codex/ui/components/entry-link-form";
+import { QuickCreateModal } from "@/features/codex/ui/components/quick-create-modal";
 import {
   createCodexEntryAction,
   createEntryLinkAction,
@@ -49,6 +50,10 @@ export default function NewCodexEntryPage() {
   const [allEntries, setAllEntries] = useState<Array<{ id: string; name: string; category: CodexCategory }>>([]);
   const [pendingLinks, setPendingLinks] = useState<PendingLink[]>([]);
   const [showLinkForm, setShowLinkForm] = useState(false);
+
+  // Quick-create modal state for creating new target entries
+  const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const [quickCreateCategory, setQuickCreateCategory] = useState<CodexCategory | null>(null);
 
   // Fetch presets and entries for relationship form
   useEffect(() => {
@@ -352,6 +357,10 @@ export default function NewCodexEntryPage() {
                     availableEntries={allEntries}
                     onSubmit={handleAddPendingLink}
                     onCancel={() => setShowLinkForm(false)}
+                    onQuickCreate={(targetCat) => {
+                      setQuickCreateCategory(targetCat);
+                      setQuickCreateOpen(true);
+                    }}
                   />
                 ) : (
                   <button
@@ -385,6 +394,19 @@ export default function NewCodexEntryPage() {
           </div>
         )}
       </div>
+
+      <QuickCreateModal
+        open={quickCreateOpen}
+        onClose={() => {
+          setQuickCreateOpen(false);
+          setQuickCreateCategory(null);
+        }}
+        workId={workId}
+        defaultCategory={quickCreateCategory ?? undefined}
+        onCreated={(newEntry) => {
+          setAllEntries((prev) => [newEntry, ...prev]);
+        }}
+      />
     </main>
   );
 }
