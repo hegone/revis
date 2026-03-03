@@ -253,6 +253,7 @@ export function useCodexFilters(
   // Wrappers to clear default values from URL (cleaner URLs)
   const setStatusFilter = useCallback(
     (value: StatusFilterValue) => {
+      if (value === statusFilter) return;
       void setStatusFilterUrl(value === "all" ? null : value);
       if (serverResults === null) return;
       // Server results are scoped by the status filter used at submit time; clear on status changes to avoid
@@ -261,7 +262,7 @@ export function useCodexFilters(
       setServerResults(null);
       setSearching(false);
     },
-    [serverResults, setStatusFilterUrl],
+    [serverResults, setStatusFilterUrl, statusFilter],
   );
 
   const setWorldFilter = useCallback(

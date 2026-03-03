@@ -297,6 +297,37 @@ describe("useCodexFilters", () => {
     expect(result.current.filteredCharacters.map((e) => e.id)).toEqual(["char-1"]);
   });
 
+  it("keeps server results when status filter value is unchanged", async () => {
+    const semanticMock = vi.mocked(semanticSearchCodexAction);
+    const semanticEntry: CodexSearchResult = {
+      ...entries[3],
+      relevanceScore: 1,
+      matchSource: "semantic",
+    };
+
+    semanticMock.mockResolvedValue({
+      success: true,
+      data: { entries: [semanticEntry] },
+    } satisfies Awaited<ReturnType<typeof semanticSearchCodexAction>>);
+
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"), {
+      wrapper: withNuqsTestingAdapter(),
+    });
+
+    act(() => result.current.setSearch("무관"));
+    await act(async () => {
+      await result.current.submitSearch("무관");
+    });
+
+    expect(result.current.filteredCharacters).toHaveLength(0);
+    expect(result.current.filteredWorldEntries.map((entry) => entry.id)).toEqual(["item-1"]);
+
+    act(() => result.current.setStatusFilter("all"));
+
+    expect(result.current.filteredCharacters).toHaveLength(0);
+    expect(result.current.filteredWorldEntries.map((entry) => entry.id)).toEqual(["item-1"]);
+  });
+
   it("expands server search results with directly linked entries", async () => {
     const semanticMock = vi.mocked(semanticSearchCodexAction);
 
