@@ -415,7 +415,7 @@ const linkSuggestionPayloadCurrentSchema = z.object({
 
 const linkSuggestionPayloadLegacySchema = z.object({
   toEntryId: z.string().uuid(),
-  presetSlug: relationPresetKeySchema,
+  presetSlug: z.string().min(1).max(100),
   meta: z.record(z.string(), z.unknown()).optional(),
   note: z.string().max(2000).optional(),
   startEpisode: z.number().int().min(1).optional(),
@@ -427,10 +427,43 @@ export const linkSuggestionPayloadSchema = z
   .transform((input) => {
     if ("presetKey" in input) return input;
 
+    const presetKey: z.infer<typeof relationPresetKeySchema> = (() => {
+      switch (input.presetSlug) {
+        case "belongs_to":
+        case "소속":
+          return "belongs_to";
+        case "has_skill":
+        case "보유 스킬":
+          return "has_skill";
+        case "participates_in":
+        case "참여":
+          return "participates_in";
+        case "holds_title":
+        case "칭호 보유":
+          return "holds_title";
+        case "obtained_at":
+        case "획득 위치":
+          return "obtained_at";
+        case "related":
+        case "관련":
+          return "related";
+        case "has_title":
+          return "holds_title";
+        case "located_at":
+        case "skill_location":
+        case "event_location":
+          return "obtained_at";
+        case "custom":
+          return "related";
+        default:
+          return "related";
+      }
+    })();
+
     return {
       toEntryId: input.toEntryId,
-      presetKey: input.presetSlug,
-      properties: input.meta,
+      presetKey,
+      properties: presetKey === "related" ? undefined : input.meta,
       description: input.note,
       startEpisode: input.startEpisode,
       endEpisode: input.endEpisode,

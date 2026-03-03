@@ -312,4 +312,17 @@ describe("modified link suggestion payload", () => {
     expect(parsed.data.properties).toEqual({ role: "두목" });
     expect(parsed.data.description).toBe("테스트 노트");
   });
+
+  it("maps legacy slugs to current presetKey", () => {
+    const parsed = linkSuggestionPayloadSchema.safeParse({
+      toEntryId: RELATION_ID,
+      presetSlug: "has_title",
+      meta: { any: "value" },
+    });
+
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+
+    expect(parsed.data.presetKey).toBe("holds_title");
+  });
 });
