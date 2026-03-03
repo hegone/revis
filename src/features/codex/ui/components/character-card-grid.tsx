@@ -93,16 +93,32 @@ export function CharacterCardGrid({
   characterSort = "updated",
   onCharacterSortChange,
 }: CharacterCardGridProps) {
-  const [sortDir, setSortDir] = useState<"asc" | "desc">(() => DEFAULT_SORT_DIR[characterSort]);
+  const [sortState, setSortState] = useState<{
+    sortKey: CharacterSortKey;
+    dir: "asc" | "desc";
+  }>(() => ({
+    sortKey: characterSort,
+    dir: DEFAULT_SORT_DIR[characterSort],
+  }));
+
+  const effectiveSortDir =
+    sortState.sortKey === characterSort ? sortState.dir : DEFAULT_SORT_DIR[characterSort];
 
   const handleDirectionToggle = useCallback(() => {
-    setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
-  }, []);
+    setSortState((prev) => {
+      const baseDir =
+        prev.sortKey === characterSort ? prev.dir : DEFAULT_SORT_DIR[characterSort];
+      return {
+        sortKey: characterSort,
+        dir: baseDir === "asc" ? "desc" : "asc",
+      };
+    });
+  }, [characterSort]);
 
   // Compute algorithmic sort first so DnD baseline matches visual order
   const algorithmicSorted = useMemo(
-    () => sortCharacters(characters, characterSort, sortDir),
-    [characters, characterSort, sortDir],
+    () => sortCharacters(characters, characterSort, effectiveSortDir),
+    [characters, characterSort, effectiveSortDir],
   );
 
   // Per-section DnD + sort order — pass sorted entries so first drag preserves visual order
@@ -141,7 +157,7 @@ export function CharacterCardGrid({
   const handleSortChange = useCallback(
     (value: CharacterSortKey) => {
       clearCustomOrder();
-      setSortDir(DEFAULT_SORT_DIR[value]);
+      setSortState({ sortKey: value, dir: DEFAULT_SORT_DIR[value] });
       onCharacterSortChange?.(value);
     },
     [clearCustomOrder, onCharacterSortChange],
@@ -192,7 +208,7 @@ export function CharacterCardGrid({
             value={characterSort}
             onChange={handleSortChange}
             customActive={hasCustomOrder}
-            direction={sortDir}
+            direction={effectiveSortDir}
             onDirectionToggle={handleDirectionToggle}
           />
         )}
