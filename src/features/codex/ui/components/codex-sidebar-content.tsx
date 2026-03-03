@@ -227,32 +227,42 @@ export function CodexSidebarContent({ workId }: CodexSidebarContentProps) {
     let cancelled = false;
     async function loadInitialData() {
       try {
-        const [entriesResult, linksResult] = await Promise.all([
+        const [entriesSettled, linksSettled] = await Promise.allSettled([
           listCodexEntriesAction({ workId }),
           listEntryLinksAction({ workId }),
         ]);
         if (cancelled) return;
 
-        if (entriesResult.success) {
-          setAllEntries(entriesResult.data.entries);
+        if (entriesSettled.status === "fulfilled") {
+          const entriesResult = entriesSettled.value;
+          if (entriesResult.success) {
+            setAllEntries(entriesResult.data.entries);
+          } else {
+            logger.error("codex_sidebar.initial_load.failed", {
+              workId,
+              errorCode: entriesResult.error.code,
+            });
+          }
         } else {
-          logger.error("codex_sidebar.initial_load.failed", {
-            workId,
-            errorCode: entriesResult.error.code,
-          });
+          logger.error("codex_sidebar.initial_entries.transport_error", { workId }, entriesSettled.reason);
         }
 
-        if (linksResult.success) {
-          setAllLinks(linksResult.data.links);
+        if (linksSettled.status === "fulfilled") {
+          const linksResult = linksSettled.value;
+          if (linksResult.success) {
+            setAllLinks(linksResult.data.links);
+          } else {
+            logger.warn("codex_sidebar.initial_links.failed", {
+              workId,
+              errorCode: linksResult.error.code,
+            });
+          }
         } else {
-          logger.warn("codex_sidebar.initial_links.failed", {
-            workId,
-            errorCode: linksResult.error.code,
-          });
+          logger.warn("codex_sidebar.initial_links.transport_error", { workId }, linksSettled.reason);
         }
       } catch (error) {
         if (cancelled) return;
-        logger.error("codex_sidebar.initial_load.transport_error", { workId }, error);
+        logger.error("codex_sidebar.initial_load.unexpected_error", { workId }, error);
       } finally {
         if (!cancelled) setIsInitialLoading(false);
       }
