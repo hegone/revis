@@ -74,19 +74,20 @@ export function getCategoryColor(category: CodexCategory): string {
   return CATEGORY_CONFIG[category].text;
 }
 
+// Must match the Tailwind text classes in CATEGORY_CONFIG above
 const CATEGORY_HEX_COLORS: Record<CodexCategory, string> = {
-  character: "#8B5CF6",
-  place: "#22C55E",
-  item: "#64748B",
-  skill: "#3B82F6",
-  organization: "#EF4444",
-  event: "#EC4899",
-  faction: "#F43F5E",
-  race: "#06B6D4",
-  rule: "#F59E0B",
-  timeline: "#6366F1",
-  quest: "#10B981",
-  title: "#F97316",
+  character: "#8B5CF6", // violet-500
+  place: "#16A34A",     // green-600
+  item: "#475569",      // slate-600
+  skill: "#3B82F6",     // blue-500
+  organization: "#EF4444", // red-500
+  event: "#EC4899",     // pink-500
+  faction: "#F43F5E",   // rose-500
+  race: "#0891B2",      // cyan-600
+  rule: "#D97706",      // amber-600
+  timeline: "#6366F1",  // indigo-500
+  quest: "#059669",     // emerald-600
+  title: "#F97316",     // orange-500
 };
 
 export function getCategoryHexColor(category: CodexCategory): string {

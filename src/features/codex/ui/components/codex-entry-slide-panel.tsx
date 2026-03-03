@@ -2,11 +2,13 @@
 
 import { ArrowLeft } from "lucide-react";
 import type { CodexCategory, CodexEntry, CodexEntryLink } from "@/core/types/codex";
+import { logger } from "@/core/utils/logger";
 import { CategoryIcon } from "./category-icon";
 import { GradeBadge } from "./grade-badge";
 import { CollapsibleSection } from "./collapsible-section";
 import { CATEGORY_FIELDS } from "../codex-constants";
-import { getRelationPreset } from "../../relations/relation-presets";
+import { getRelationPreset } from "@/features/codex/relations/relation-presets";
+import { stringifyRelationProperty, formatFieldValue } from "@/features/codex/ui/codex-utils";
 
 type EntryStub = { name: string; category: CodexCategory };
 
@@ -54,7 +56,8 @@ export function CodexEntrySlidePanel({
     );
   }
 
-  const grade = (entry.attributes.grade as string) ?? undefined;
+  const rawGrade = entry.attributes.grade;
+  const grade = typeof rawGrade === "string" ? rawGrade : undefined;
   const fields = CATEGORY_FIELDS[entry.category];
   const quickFields = fields.slice(0, 3);
   const remainingFields = fields.slice(3);
@@ -202,23 +205,6 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
   );
 }
 
-function stringifyRelationProperty(key: string, value: unknown): string | null {
-  if (value === undefined || value === null || value === "") return null;
-  const normalizedValue = String(value).trim();
-  if (normalizedValue.length === 0) return null;
-
-  switch (key) {
-    case "role":
-      return `직책: ${normalizedValue}`;
-    case "proficiency":
-      return `숙련도: ${normalizedValue}`;
-    case "condition":
-      return `상태: ${normalizedValue}`;
-    default:
-      return normalizedValue;
-  }
-}
-
 function RelationsSection({
   entry,
   links,
@@ -253,7 +239,8 @@ function RelationsSection({
         try {
           const preset = getRelationPreset(link.presetKey);
           label = isOutgoing ? preset.label : preset.reverseLabel;
-        } catch {
+        } catch (error) {
+          logger.warn("codex_slide_panel.unknown_preset", { presetKey: link.presetKey }, error);
           label = link.presetKey;
         }
 
@@ -289,16 +276,3 @@ function RelationsSection({
   );
 }
 
-function formatFieldValue(value: unknown): string | null {
-  if (!value) return null;
-
-  if (Array.isArray(value)) {
-    return value.length > 0 ? value.join(", ") : null;
-  }
-
-  if (typeof value === "string" && value.trim().length > 0) {
-    return value;
-  }
-
-  return null;
-}

@@ -4,6 +4,7 @@ import type { CodexEntry } from "@/core/types/codex";
 import { CategoryIcon, getCategoryHexColor } from "./category-icon";
 import { GradeBadge } from "./grade-badge";
 import { CATEGORY_FIELDS } from "../codex-constants";
+import { formatFieldValue } from "@/features/codex/ui/codex-utils";
 
 interface CodexSearchResultCardProps {
   entry: CodexEntry;
@@ -20,11 +21,12 @@ export function CodexSearchResultCard({
   relationContext,
   onClick,
 }: CodexSearchResultCardProps) {
-  const grade = (entry.attributes.grade as string) ?? undefined;
+  const rawGrade = entry.attributes.grade;
+  const grade = typeof rawGrade === "string" ? rawGrade : undefined;
   const fields = CATEGORY_FIELDS[entry.category];
   const firstField = fields[0];
   const previewValue = firstField
-    ? getFieldPreview(entry.attributes, firstField.key)
+    ? formatFieldValue(entry.attributes[firstField.key])
     : null;
 
   // relationContext explains WHY this entry appeared (via link expansion / relation match)
@@ -72,19 +74,4 @@ export function CodexSearchResultCard({
       </div>
     </button>
   );
-}
-
-function getFieldPreview(attributes: Record<string, unknown>, fieldKey: string): string | null {
-  const value = attributes[fieldKey];
-  if (!value) return null;
-
-  if (Array.isArray(value)) {
-    return value.length > 0 ? value.join(", ") : null;
-  }
-
-  if (typeof value === "string" && value.trim().length > 0) {
-    return value;
-  }
-
-  return null;
 }

@@ -10,6 +10,7 @@ import type { CodexCategory, CodexEntry, CodexEntryLink, CodexStatus } from "@/c
 import { logger } from "@/core/utils/logger";
 import type { WorldSortKey } from "@/features/codex/ui/components/world-entry-list";
 import { searchCodexEntriesAction, semanticSearchCodexAction } from "@/features/codex/actions";
+import { matchesSearch } from "@/features/codex/ui/codex-utils";
 
 type StatusFilterValue = CodexStatus | "all";
 type WorldFilterValue = Exclude<CodexCategory, "character"> | "all";
@@ -69,17 +70,6 @@ interface UseCodexFiltersReturn {
   epRange: EpRange;
   filteredCharacters: CodexEntry[];
   filteredWorldEntries: CodexEntry[];
-}
-
-function matchesSearch(entry: CodexEntry, query: string): boolean {
-  const lower = query.toLowerCase();
-  if (entry.name.toLowerCase().includes(lower)) return true;
-  if (entry.description?.toLowerCase().includes(lower)) return true;
-  for (const val of Object.values(entry.attributes)) {
-    if (typeof val === "string" && val.toLowerCase().includes(lower)) return true;
-    if (Array.isArray(val) && val.some((v) => typeof v === "string" && v.toLowerCase().includes(lower))) return true;
-  }
-  return false;
 }
 
 function matchesStatus(entry: CodexEntry, filter: StatusFilterValue): boolean {

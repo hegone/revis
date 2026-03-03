@@ -7,50 +7,13 @@ import { logger } from "@/core/utils/logger";
 import {
   listCodexEntriesAction,
   listEntryLinksAction,
-} from "../../actions";
+} from "@/features/codex/actions";
+import { matchesSearch, toSearchTokens, stringifyRelationProperty } from "@/features/codex/ui/codex-utils";
 import { CodexSearchResultCard } from "./codex-search-result-card";
 import { CodexEntrySlidePanel } from "./codex-entry-slide-panel";
 
 interface CodexSidebarContentProps {
   workId: string;
-}
-
-/* ---------- Search helpers (mirrored from codex-header.tsx) ---------- */
-
-function matchesSearch(entry: CodexEntry, query: string): boolean {
-  const lower = query.toLowerCase();
-  if (entry.name.toLowerCase().includes(lower)) return true;
-  if (entry.description?.toLowerCase().includes(lower)) return true;
-  for (const val of Object.values(entry.attributes)) {
-    if (typeof val === "string" && val.toLowerCase().includes(lower)) return true;
-    if (Array.isArray(val) && val.some((v) => typeof v === "string" && v.toLowerCase().includes(lower))) return true;
-  }
-  return false;
-}
-
-function toSearchTokens(query: string): string[] {
-  return query
-    .trim()
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((token) => token.length > 0);
-}
-
-function stringifyRelationProperty(key: string, value: unknown): string | null {
-  if (value === undefined || value === null || value === "") return null;
-  const normalizedValue = String(value).trim();
-  if (normalizedValue.length === 0) return null;
-
-  switch (key) {
-    case "role":
-      return `직책: ${normalizedValue}`;
-    case "proficiency":
-      return `숙련도: ${normalizedValue}`;
-    case "condition":
-      return `상태: ${normalizedValue}`;
-    default:
-      return normalizedValue;
-  }
 }
 
 /* ---------- Component ---------- */
@@ -154,21 +117,31 @@ export function CodexSidebarContent({ workId }: CodexSidebarContentProps) {
     }
 
     // Step 3: link expansion — for each direct match, include linked entries
+    const entryById = new Map(allEntries.map((e) => [e.id, e] as const));
+    const candidatesByTargetId = new Map<string, typeof relationCandidates>();
+    for (const c of relationCandidates) {
+      let list = candidatesByTargetId.get(c.targetId);
+      if (!list) {
+        list = [];
+        candidatesByTargetId.set(c.targetId, list);
+      }
+      list.push(c);
+    }
+
     const expandedIds = new Set<string>();
     for (const matchedId of directMatchIds) {
       const linkedIds = linkedEntryIdsByEntryId.get(matchedId);
       if (!linkedIds) continue;
-      const matchedName = allEntries.find((e) => e.id === matchedId)?.name ?? "";
+      const matchedName = entryById.get(matchedId)?.name ?? "";
 
       for (const linkedId of linkedIds) {
         if (directMatchIds.has(linkedId) || relationMatchIds.has(linkedId)) continue;
         expandedIds.add(linkedId);
 
         if (!contexts.has(linkedId)) {
-          // Find the best subtitle for this link
-          const subtitle = relationCandidates.find(
-            (c) => c.targetId === linkedId && c.relationText.includes(matchedName.toLowerCase()),
-          )?.subtitle;
+          const subtitle = candidatesByTargetId.get(linkedId)
+            ?.find((c) => c.relationText.includes(matchedName.toLowerCase()))
+            ?.subtitle;
           contexts.set(linkedId, subtitle ?? matchedName);
         }
       }
@@ -253,31 +226,36 @@ export function CodexSidebarContent({ workId }: CodexSidebarContentProps) {
   useEffect(() => {
     let cancelled = false;
     async function loadInitialData() {
-      const [entriesResult, linksResult] = await Promise.all([
-        listCodexEntriesAction({ workId }),
-        listEntryLinksAction({ workId }),
-      ]);
-      if (cancelled) return;
+      try {
+        const [entriesResult, linksResult] = await Promise.all([
+          listCodexEntriesAction({ workId }),
+          listEntryLinksAction({ workId }),
+        ]);
+        if (cancelled) return;
 
-      if (entriesResult.success) {
-        setAllEntries(entriesResult.data.entries);
-      } else {
-        logger.error("codex_sidebar.initial_load.failed", {
-          workId,
-          errorCode: entriesResult.error.code,
-        });
+        if (entriesResult.success) {
+          setAllEntries(entriesResult.data.entries);
+        } else {
+          logger.error("codex_sidebar.initial_load.failed", {
+            workId,
+            errorCode: entriesResult.error.code,
+          });
+        }
+
+        if (linksResult.success) {
+          setAllLinks(linksResult.data.links);
+        } else {
+          logger.warn("codex_sidebar.initial_links.failed", {
+            workId,
+            errorCode: linksResult.error.code,
+          });
+        }
+      } catch (error) {
+        if (cancelled) return;
+        logger.error("codex_sidebar.initial_load.transport_error", { workId }, error);
+      } finally {
+        if (!cancelled) setIsInitialLoading(false);
       }
-
-      if (linksResult.success) {
-        setAllLinks(linksResult.data.links);
-      } else {
-        logger.warn("codex_sidebar.initial_links.failed", {
-          workId,
-          errorCode: linksResult.error.code,
-        });
-      }
-
-      setIsInitialLoading(false);
     }
 
     void loadInitialData();
