@@ -108,6 +108,7 @@ export function CodexHeader({
   const [showEpPopover, setShowEpPopover] = useState(false);
   const epPopoverRef = useRef<HTMLDivElement>(null);
   const [draftSearch, setDraftSearch] = useState(search);
+  const lastSyncedSearchRef = useRef(search);
   const userNavigatedDropdownRef = useRef(false);
 
   const handleDraftSearchChange = useCallback((value: string) => {
@@ -116,6 +117,19 @@ export function CodexHeader({
     userNavigatedDropdownRef.current = false;
     setActiveIndex(0);
   }, []);
+
+  // Keep draft/uncontrolled input in sync when `search` changes externally (e.g., browser back/forward).
+  useEffect(() => {
+    const prevSynced = lastSyncedSearchRef.current;
+    if (prevSynced === search) return;
+    lastSyncedSearchRef.current = search;
+
+    setDraftSearch((prev) => (prev === prevSynced ? search : prev));
+    const input = searchInputRef.current;
+    if (input && input.value === prevSynced) {
+      input.value = search;
+    }
+  }, [search]);
 
   // Sliding indicator refs
   const statusBtnRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
@@ -134,6 +148,12 @@ export function CodexHeader({
     document.addEventListener("keydown", handleKeyboardShortcut);
     return () => document.removeEventListener("keydown", handleKeyboardShortcut);
   }, [handleKeyboardShortcut]);
+
+  useEffect(() => {
+    return () => {
+      if (blurTimeoutRef.current) clearTimeout(blurTimeoutRef.current);
+    };
+  }, []);
 
   // Close episode popover on outside click
   useEffect(() => {
@@ -411,7 +431,7 @@ export function CodexHeader({
           <button
             type="button"
             aria-label="검색 실행"
-            disabled={draftSearch.trim().length < 2 || searching}
+            disabled={searching}
             onClick={() => {
               const query = searchInputRef.current?.value ?? draftSearch;
               void onSearchSubmit(query);

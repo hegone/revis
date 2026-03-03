@@ -240,6 +240,9 @@ export function useCodexFilters(
           setServerResults(keywordResult.data.entries);
         } else if (semanticResult?.success) {
           setServerResults([]);
+        } else {
+          // Both semantic and keyword search failed. Clear stale server results and fall back to local filtering.
+          setServerResults(null);
         }
         setSearching(false);
       });
@@ -251,8 +254,14 @@ export function useCodexFilters(
   const setStatusFilter = useCallback(
     (value: StatusFilterValue) => {
       void setStatusFilterUrl(value === "all" ? null : value);
+      if (serverResults === null) return;
+      // Server results are scoped by the status filter used at submit time; clear on status changes to avoid
+      // mismatched result sets until the user explicitly re-submits the search.
+      requestIdRef.current += 1;
+      setServerResults(null);
+      setSearching(false);
     },
-    [setStatusFilterUrl],
+    [serverResults, setStatusFilterUrl],
   );
 
   const setWorldFilter = useCallback(

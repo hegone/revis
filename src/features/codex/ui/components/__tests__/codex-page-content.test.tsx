@@ -5,7 +5,7 @@ import type { ActionResult } from "@/core/types/api-error";
 import type { CodexEntry, CodexSearchResult } from "@/core/types/codex";
 import { ToastProvider } from "@/core/ui/toast";
 import { CodexPageContent } from "@/features/codex/ui/components/codex-page-content";
-import { semanticSearchCodexAction } from "@/features/codex/actions";
+import { searchCodexEntriesAction, semanticSearchCodexAction } from "@/features/codex/actions";
 
 const mockPush = vi.fn();
 
@@ -248,6 +248,44 @@ describe("CodexPageContent", () => {
 
     await waitFor(() => {
       expect(screen.queryByText("검색 결과를 불러오는 중…")).not.toBeInTheDocument();
+    });
+  });
+
+  it("clears previous server results when the submitted search fails", async () => {
+    vi.mocked(semanticSearchCodexAction).mockResolvedValueOnce({
+      success: true,
+      data: {
+        entries: [
+          {
+            ...MOCK_ENTRIES[3],
+            relevanceScore: 1,
+            matchSource: "semantic",
+          },
+        ],
+      },
+    });
+
+    renderPage();
+    const searchInput = screen.getByPlaceholderText(/설정 검색/);
+    await userEvent.click(searchInput);
+    await userEvent.type(searchInput, "성검{enter}");
+
+    await waitFor(() => {
+      expect(screen.getAllByText("성검").length).toBeGreaterThanOrEqual(1);
+    });
+
+    vi.mocked(semanticSearchCodexAction).mockImplementationOnce(() => {
+      throw new Error("network");
+    });
+    vi.mocked(searchCodexEntriesAction).mockImplementationOnce(() => {
+      throw new Error("network");
+    });
+
+    await userEvent.clear(searchInput);
+    await userEvent.type(searchInput, "zzz{enter}");
+
+    await waitFor(() => {
+      expect(screen.queryByText("성검")).not.toBeInTheDocument();
     });
   });
 
