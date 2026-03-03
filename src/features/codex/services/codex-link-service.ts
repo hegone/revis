@@ -6,13 +6,14 @@ import type {
   CodexSuggestion,
   EntryLinkSource,
   LinkSuggestionPayload,
-  MetaFieldDefinition,
-  RelationshipPreset,
+  RelationPresetKey,
   SuggestionType,
 } from "@/core/types/codex";
 import { linkSuggestionPayloadSchema } from "@/core/types/codex";
 import { triggerEmbeddingRefreshForEntryInBackground } from "./codex-search-service";
 import { logger } from "@/core/utils/logger";
+import { getRelationPreset } from "@/features/codex/relations/relation-presets";
+import { validateRelationProperties } from "@/features/codex/relations/relation-validators";
 
 type ServerSupabaseClient = Awaited<
   ReturnType<typeof import("@/core/db/supabase/server").createServerSupabaseClient>
@@ -47,9 +48,9 @@ type EntryLinksRepository = {
     input: {
       fromEntryId: string;
       toEntryId: string;
-      presetId: string;
-      meta?: Record<string, unknown>;
-      note?: string;
+      presetKey: string;
+      properties?: Record<string, unknown>;
+      description?: string;
       startEpisode?: number;
       endEpisode?: number;
       source: EntryLinkSource;
@@ -61,9 +62,9 @@ type EntryLinksRepository = {
     workId: string,
     linkId: string,
     input: {
-      presetId?: string;
-      meta?: Record<string, unknown>;
-      note?: string | null;
+      presetKey?: string;
+      properties?: Record<string, unknown>;
+      description?: string | null;
       startEpisode?: number | null;
       endEpisode?: number | null;
     },
@@ -92,17 +93,6 @@ type SuggestionsRepository = {
     suggestionId: string,
     status: "approved" | "rejected" | "modified",
   ) => Promise<CodexSuggestion | null>;
-};
-
-type PresetsRepository = {
-  getById: (
-    supabaseClient: ServerSupabaseClient,
-    id: string,
-  ) => Promise<RelationshipPreset | null>;
-  getBySlug: (
-    supabaseClient: ServerSupabaseClient,
-    slug: string,
-  ) => Promise<RelationshipPreset | null>;
 };
 
 type EmbeddingsWriteRepository = {
@@ -141,7 +131,6 @@ export interface CodexLinkServiceContext {
   codexRepository: CodexRepository;
   entryLinksRepository: EntryLinksRepository;
   suggestionsRepository: SuggestionsRepository;
-  presetsRepository: PresetsRepository;
   embeddingsRepository?: EmbeddingsWriteRepository;
   embeddingClient?: EmbeddingClient;
   entryLinksWithDetailsRepository?: EntryLinksWithDetailsRepository;
@@ -152,34 +141,6 @@ function createUnexpectedError(): ApiError {
     code: "UNEXPECTED_ERROR",
     message: "요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.",
   };
-}
-
-function validateMetaAgainstSchema(
-  meta: Record<string, unknown>,
-  schema: MetaFieldDefinition[],
-): { valid: boolean; error?: string } {
-  const allowedKeys = new Set(schema.map((f) => f.key));
-  for (const key of Object.keys(meta)) {
-    if (!allowedKeys.has(key)) {
-      return { valid: false, error: `허용되지 않는 메타 필드: ${key}` };
-    }
-  }
-  for (const field of schema) {
-    const value = meta[field.key];
-    if (value === undefined || value === null) continue;
-    if (field.type === "text" && typeof value !== "string") {
-      return { valid: false, error: `${field.label}은(는) 문자열이어야 합니다.` };
-    }
-    if (field.type === "number" && typeof value !== "number") {
-      return { valid: false, error: `${field.label}은(는) 숫자여야 합니다.` };
-    }
-    if (field.type === "select") {
-      if (typeof value !== "string" || !field.options?.includes(value)) {
-        return { valid: false, error: `${field.label}은(는) 유효한 선택지여야 합니다.` };
-      }
-    }
-  }
-  return { valid: true };
 }
 
 /**
@@ -222,9 +183,9 @@ export async function createEntryLinkForWorkForUser(
     workId: string;
     fromEntryId: string;
     toEntryId: string;
-    presetId: string;
-    meta?: Record<string, unknown>;
-    note?: string;
+    presetKey: RelationPresetKey;
+    properties?: Record<string, unknown>;
+    description?: string;
     startEpisode?: number;
     endEpisode?: number;
   },
@@ -241,17 +202,7 @@ export async function createEntryLinkForWorkForUser(
   }
 
   try {
-    // Validate preset exists
-    const preset = await context.presetsRepository.getById(
-      context.supabaseClient,
-      input.presetId,
-    );
-    if (!preset) {
-      return {
-        success: false,
-        error: { code: "NOT_FOUND", message: "프리셋을 찾을 수 없습니다." },
-      };
-    }
+    const preset = getRelationPreset(input.presetKey);
 
     const [fromEntry, toEntry] = await Promise.all([
       context.codexRepository.getCodexEntryByIdForWork(
@@ -273,29 +224,27 @@ export async function createEntryLinkForWorkForUser(
       };
     }
 
-    // Validate category match
-    if (preset.sourceCategory !== "*" && preset.sourceCategory !== fromEntry.category) {
+    // Validate category pair against preset
+    if (!preset.fromCategories.includes(fromEntry.category)) {
       return {
         success: false,
-        error: { code: "VALIDATION_ERROR", message: "프리셋의 소스 카테고리가 일치하지 않습니다." },
+        error: { code: "VALIDATION_ERROR", message: "허용되지 않는 관계입니다." },
       };
     }
-    if (preset.targetCategory !== "*" && preset.targetCategory !== toEntry.category) {
+    if (!preset.toCategories.includes(toEntry.category)) {
       return {
         success: false,
-        error: { code: "VALIDATION_ERROR", message: "프리셋의 대상 카테고리가 일치하지 않습니다." },
+        error: { code: "VALIDATION_ERROR", message: "허용되지 않는 관계입니다." },
       };
     }
 
-    // Validate meta fields
-    if (input.meta && Object.keys(input.meta).length > 0) {
-      const metaValidation = validateMetaAgainstSchema(input.meta, preset.metaSchema);
-      if (!metaValidation.valid) {
-        return {
-          success: false,
-          error: { code: "VALIDATION_ERROR", message: metaValidation.error! },
-        };
-      }
+    const properties = input.properties ?? {};
+    const propertiesValidation = validateRelationProperties(preset.key, properties);
+    if (!propertiesValidation.valid) {
+      return {
+        success: false,
+        error: { code: "VALIDATION_ERROR", message: propertiesValidation.error },
+      };
     }
 
     const link = await context.entryLinksRepository.createForWork(
@@ -304,9 +253,9 @@ export async function createEntryLinkForWorkForUser(
       {
         fromEntryId: input.fromEntryId,
         toEntryId: input.toEntryId,
-        presetId: input.presetId,
-        meta: input.meta,
-        note: input.note,
+        presetKey: preset.key,
+        properties,
+        description: input.description,
         startEpisode: input.startEpisode,
         endEpisode: input.endEpisode,
         source: "author",
@@ -330,49 +279,94 @@ export async function updateEntryLinkForWorkForUser(
   input: {
     workId: string;
     linkId: string;
-    presetId?: string;
-    meta?: Record<string, unknown>;
-    note?: string | null;
+    presetKey?: RelationPresetKey;
+    properties?: Record<string, unknown>;
+    description?: string | null;
     startEpisode?: number | null;
     endEpisode?: number | null;
   },
   context: CodexLinkServiceContext,
 ): Promise<ActionResult<{ link: CodexEntryLink }>> {
   try {
-    // If changing preset, validate it exists and validate meta against new schema
-    if (input.presetId) {
-      const preset = await context.presetsRepository.getById(
+    const existing = await context.entryLinksRepository.getByIdForWork(
+      context.supabaseClient,
+      input.workId,
+      input.linkId,
+    );
+    if (!existing) {
+      return {
+        success: false,
+        error: { code: "NOT_FOUND", message: "연결을 찾을 수 없습니다." },
+      };
+    }
+
+    const effectivePresetKey =
+      input.presetKey !== undefined ? input.presetKey : existing.presetKey;
+    const isSwitchingPreset = input.presetKey !== undefined && input.presetKey !== existing.presetKey;
+
+    const preset = getRelationPreset(effectivePresetKey);
+
+    const [fromEntry, toEntry] = await Promise.all([
+      context.codexRepository.getCodexEntryByIdForWork(
         context.supabaseClient,
-        input.presetId,
-      );
-      if (!preset) {
+        input.workId,
+        existing.fromEntryId,
+      ),
+      context.codexRepository.getCodexEntryByIdForWork(
+        context.supabaseClient,
+        input.workId,
+        existing.toEntryId,
+      ),
+    ]);
+
+    if (!fromEntry || !toEntry) {
+      return {
+        success: false,
+        error: { code: "NOT_FOUND", message: "연결할 항목을 찾을 수 없습니다." },
+      };
+    }
+
+    if (!preset.fromCategories.includes(fromEntry.category) || !preset.toCategories.includes(toEntry.category)) {
+      return {
+        success: false,
+        error: { code: "VALIDATION_ERROR", message: "허용되지 않는 관계입니다." },
+      };
+    }
+
+    const shouldUpdateProperties = input.properties !== undefined || isSwitchingPreset;
+    const propertiesToUpdate =
+      input.properties !== undefined ? input.properties : isSwitchingPreset ? {} : undefined;
+
+    if (shouldUpdateProperties) {
+      const propertiesValidation = validateRelationProperties(preset.key, propertiesToUpdate ?? {});
+      if (!propertiesValidation.valid) {
         return {
           success: false,
-          error: { code: "NOT_FOUND", message: "프리셋을 찾을 수 없습니다." },
+          error: { code: "VALIDATION_ERROR", message: propertiesValidation.error },
         };
       }
-      if (input.meta && Object.keys(input.meta).length > 0) {
-        const metaValidation = validateMetaAgainstSchema(input.meta, preset.metaSchema);
-        if (!metaValidation.valid) {
-          return {
-            success: false,
-            error: { code: "VALIDATION_ERROR", message: metaValidation.error! },
-          };
-        }
-      }
     }
+
+    const updateInput: {
+      presetKey?: string;
+      properties?: Record<string, unknown>;
+      description?: string | null;
+      startEpisode?: number | null;
+      endEpisode?: number | null;
+    } = {
+      description: input.description,
+      startEpisode: input.startEpisode,
+      endEpisode: input.endEpisode,
+    };
+
+    if (input.presetKey !== undefined) updateInput.presetKey = input.presetKey;
+    if (propertiesToUpdate !== undefined) updateInput.properties = propertiesToUpdate;
 
     const updated = await context.entryLinksRepository.updateForWork(
       context.supabaseClient,
       input.workId,
       input.linkId,
-      {
-        presetId: input.presetId,
-        meta: input.meta,
-        note: input.note,
-        startEpisode: input.startEpisode,
-        endEpisode: input.endEpisode,
-      },
+      updateInput,
     );
 
     if (!updated) {
@@ -554,11 +548,25 @@ export async function resolveLinkSuggestionForWorkForUser(
       return { success: true, data: { suggestion: updated ?? suggestion } };
     }
 
-    // Approve or modify: resolve preset by slug, create link, then update status
-    const payload =
+    // Approve or modify: validate payload, create link, then update status
+    const payloadResult =
       input.resolution === "modified" && input.modifiedPayload
-        ? input.modifiedPayload
-        : linkSuggestionPayloadSchema.parse(suggestion.suggestedData);
+        ? { success: true as const, data: input.modifiedPayload }
+        : linkSuggestionPayloadSchema.safeParse(suggestion.suggestedData);
+
+    if (!payloadResult.success) {
+      logger.warn(
+        "codex_link_service.resolve_suggestion.invalid_payload",
+        { userId: context.user.id, workId: input.workId, suggestionId: input.suggestionId },
+        payloadResult.error,
+      );
+      return {
+        success: false,
+        error: { code: "VALIDATION_ERROR", message: "제안 데이터 형식이 올바르지 않습니다." },
+      };
+    }
+
+    const payload = payloadResult.data;
 
     const fromEntryId = suggestion.targetEntryId;
     if (!fromEntryId) {
@@ -568,17 +576,7 @@ export async function resolveLinkSuggestionForWorkForUser(
       };
     }
 
-    // Look up preset by slug
-    const preset = await context.presetsRepository.getBySlug(
-      context.supabaseClient,
-      payload.presetSlug,
-    );
-    if (!preset) {
-      return {
-        success: false,
-        error: { code: "NOT_FOUND", message: `프리셋을 찾을 수 없습니다: ${payload.presetSlug}` },
-      };
-    }
+    const preset = getRelationPreset(payload.presetKey);
 
     // Validate both entries exist
     const [fromEntry, toEntry] = await Promise.all([
@@ -601,17 +599,21 @@ export async function resolveLinkSuggestionForWorkForUser(
       };
     }
 
-    // Validate category match
-    if (preset.sourceCategory !== "*" && preset.sourceCategory !== fromEntry.category) {
+    if (!preset.fromCategories.includes(fromEntry.category) || !preset.toCategories.includes(toEntry.category)) {
       return {
         success: false,
-        error: { code: "VALIDATION_ERROR", message: "프리셋의 소스 카테고리가 일치하지 않습니다." },
+        error: { code: "VALIDATION_ERROR", message: "허용되지 않는 관계입니다." },
       };
     }
-    if (preset.targetCategory !== "*" && preset.targetCategory !== toEntry.category) {
+
+    const propertiesValidation = validateRelationProperties(
+      preset.key,
+      payload.properties ?? {},
+    );
+    if (!propertiesValidation.valid) {
       return {
         success: false,
-        error: { code: "VALIDATION_ERROR", message: "프리셋의 대상 카테고리가 일치하지 않습니다." },
+        error: { code: "VALIDATION_ERROR", message: propertiesValidation.error },
       };
     }
 
@@ -621,12 +623,12 @@ export async function resolveLinkSuggestionForWorkForUser(
       {
         fromEntryId,
         toEntryId: payload.toEntryId,
-        presetId: preset.id,
-        meta: payload.meta,
-        note: payload.note,
+        presetKey: preset.key,
+        properties: payload.properties ?? {},
+        description: payload.description,
         startEpisode: payload.startEpisode,
         endEpisode: payload.endEpisode,
-        source: "ai" as EntryLinkSource,
+        source: "ai",
         suggestionId: input.suggestionId,
       },
     );

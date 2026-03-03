@@ -43,4 +43,4 @@ DROP TRIGGER IF EXISTS trg_enforce_free_plan_codex_entry_limit ON public.codex_e
 CREATE TRIGGER trg_enforce_free_plan_codex_entry_limit
 BEFORE INSERT ON public.codex_entries
 FOR EACH ROW
-EXECUTE FUNCTION public.enforce_free_plan_codex_entry_limit();
+EXECUTE FUNCTION public.enforce_free_plan_codex_entry_limit();;

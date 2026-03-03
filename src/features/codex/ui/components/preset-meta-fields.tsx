@@ -1,9 +1,9 @@
 "use client";
 
-import type { MetaFieldDefinition } from "@/core/types/codex";
+import type { RelationPropertyField } from "@/core/types/codex";
 
 interface PresetMetaFieldsProps {
-  schema: MetaFieldDefinition[];
+  schema: RelationPropertyField[];
   values: Record<string, unknown>;
   onChange: (values: Record<string, unknown>) => void;
   disabled?: boolean;
@@ -55,6 +55,18 @@ export function PresetMetaFields({ schema, values, onChange, disabled }: PresetM
                 </option>
               ))}
             </select>
+          )}
+          {field.type === "boolean" && (
+            <label className="flex items-center gap-2 text-sm text-ink-muted">
+              <input
+                type="checkbox"
+                className="h-4 w-4"
+                checked={Boolean(values[field.key])}
+                onChange={(e) => handleChange(field.key, e.target.checked)}
+                disabled={disabled}
+              />
+              <span>{field.label}</span>
+            </label>
           )}
         </div>
       ))}

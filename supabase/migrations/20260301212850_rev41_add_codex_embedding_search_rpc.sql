@@ -1,3 +1,7 @@
+CREATE UNIQUE INDEX IF NOT EXISTS idx_codex_embeddings_codex_entry_id
+  ON public.codex_embeddings(codex_entry_id);
+
+DROP FUNCTION IF EXISTS public.search_codex_entries_by_vector_for_work(UUID, TEXT, TEXT, TEXT, INTEGER, DOUBLE PRECISION);
 CREATE OR REPLACE FUNCTION public.search_codex_entries_by_vector_for_work(
   input_work_id UUID,
   input_query_embedding TEXT,
@@ -27,52 +31,35 @@ STABLE
 SECURITY INVOKER
 SET search_path = public
 AS $$
-  WITH semantic_scored AS (
-    SELECT
-      entry.id,
-      entry.work_id,
-      entry.category,
-      entry.name,
-      entry.description,
-      entry.attributes,
-      entry.speech_samples,
-      entry.status,
-      entry.first_episode,
-      entry.last_episode,
-      entry.created_at,
-      entry.updated_at,
-      GREATEST(0::DOUBLE PRECISION, 1 - (embedding_row.embedding <=> input_query_embedding::vector)) AS relevance_score,
-      (embedding_row.embedding <=> input_query_embedding::vector) AS distance
-    FROM public.codex_embeddings AS embedding_row
-    JOIN public.codex_entries AS entry
-      ON entry.id = embedding_row.codex_entry_id
-    WHERE embedding_row.work_id = input_work_id
-      AND (input_category IS NULL OR entry.category = input_category)
-      AND (input_status IS NULL OR entry.status = input_status)
-  )
   SELECT
-    semantic_scored.id,
-    semantic_scored.work_id,
-    semantic_scored.category,
-    semantic_scored.name,
-    semantic_scored.description,
-    semantic_scored.attributes,
-    semantic_scored.speech_samples,
-    semantic_scored.status,
-    semantic_scored.first_episode,
-    semantic_scored.last_episode,
-    semantic_scored.created_at,
-    semantic_scored.updated_at,
-    semantic_scored.relevance_score,
+    entry.id,
+    entry.work_id,
+    entry.category,
+    entry.name,
+    entry.description,
+    entry.attributes,
+    entry.speech_samples,
+    entry.status,
+    entry.first_episode,
+    entry.last_episode,
+    entry.created_at,
+    entry.updated_at,
+    GREATEST(0::DOUBLE PRECISION, 1 - (embedding_row.embedding <=> input_query_embedding::vector)) AS relevance_score,
     'semantic'::TEXT AS match_source
-  FROM semantic_scored
-  WHERE semantic_scored.relevance_score >= COALESCE(input_threshold, 0.3)
+  FROM public.codex_embeddings AS embedding_row
+  JOIN public.codex_entries AS entry
+    ON entry.id = embedding_row.codex_entry_id
+  WHERE embedding_row.work_id = input_work_id
+    AND (input_category IS NULL OR entry.category = input_category)
+    AND (input_status IS NULL OR entry.status = input_status)
+    AND GREATEST(0::DOUBLE PRECISION, 1 - (embedding_row.embedding <=> input_query_embedding::vector)) >= COALESCE(input_threshold, 0.3)
   ORDER BY
-    semantic_scored.distance ASC,
-    semantic_scored.id ASC
+    embedding_row.embedding <=> input_query_embedding::vector ASC,
+    entry.id ASC
   LIMIT LEAST(GREATEST(COALESCE(input_limit, 20), 1), 200);
 $$;
 
+DROP FUNCTION IF EXISTS public.search_codex_entries_hybrid_for_work(UUID, TEXT, TEXT, TEXT, TEXT, INTEGER, DOUBLE PRECISION);
 CREATE OR REPLACE FUNCTION public.search_codex_entries_hybrid_for_work(
   input_work_id UUID,
   input_query_embedding TEXT,
@@ -106,21 +93,7 @@ AS $$
   WITH normalized_query AS (
     SELECT NULLIF(BTRIM(input_keyword_query), '') AS keyword_query
   ),
-  escaped_query AS (
-    SELECT
-      REPLACE(
-        REPLACE(
-          REPLACE(query.keyword_query, E'\\', E'\\\\'),
-          '%',
-          E'\\%'
-        ),
-        '_',
-        E'\\_'
-      ) AS escaped_keyword_query
-    FROM normalized_query AS query
-    WHERE query.keyword_query IS NOT NULL
-  ),
-  semantic_scored AS (
+  semantic_results AS (
     SELECT
       entry.id AS entry_id,
       GREATEST(0::DOUBLE PRECISION, 1 - (embedding_row.embedding <=> input_query_embedding::vector)) AS semantic_score
@@ -130,57 +103,40 @@ AS $$
     WHERE embedding_row.work_id = input_work_id
       AND (input_category IS NULL OR entry.category = input_category)
       AND (input_status IS NULL OR entry.status = input_status)
-  ),
-  semantic_results AS (
-    SELECT
-      semantic_scored.entry_id,
-      semantic_scored.semantic_score
-    FROM semantic_scored
-    WHERE semantic_scored.semantic_score >= COALESCE(input_threshold, 0.3)
+      AND GREATEST(0::DOUBLE PRECISION, 1 - (embedding_row.embedding <=> input_query_embedding::vector)) >= COALESCE(input_threshold, 0.3)
   ),
   keyword_results AS (
     SELECT
       entry.id AS entry_id,
       GREATEST(
-        CASE WHEN keyword_match.name_matches THEN 1.0 ELSE 0.0 END,
-        CASE WHEN keyword_match.description_matches THEN 0.85 ELSE 0.0 END,
-        CASE WHEN keyword_match.attributes_matches THEN 0.65 ELSE 0.0 END,
-        CASE WHEN keyword_match.speech_matches THEN 0.65 ELSE 0.0 END
+        CASE WHEN entry.name ILIKE '%' || query.keyword_query || '%' THEN 1.0 ELSE 0.0 END,
+        CASE WHEN COALESCE(entry.description, '') ILIKE '%' || query.keyword_query || '%' THEN 0.85 ELSE 0.0 END,
+        CASE WHEN entry.attributes::TEXT ILIKE '%' || query.keyword_query || '%' THEN 0.65 ELSE 0.0 END,
+        CASE
+          WHEN EXISTS (
+            SELECT 1
+            FROM UNNEST(entry.speech_samples) AS sample
+            WHERE sample ILIKE '%' || query.keyword_query || '%'
+          )
+          THEN 0.65
+          ELSE 0.0
+        END
       )::DOUBLE PRECISION AS keyword_score
     FROM public.codex_entries AS entry
-    JOIN escaped_query AS query
-      ON TRUE
-    CROSS JOIN LATERAL (
-      SELECT '%' || query.escaped_keyword_query || '%' AS keyword_pattern
-    ) AS pattern
-    CROSS JOIN LATERAL (
-      SELECT
-        entry.name ILIKE pattern.keyword_pattern ESCAPE E'\\' AS name_matches,
-        COALESCE(entry.description, '') ILIKE pattern.keyword_pattern ESCAPE E'\\' AS description_matches,
-        EXISTS (
-          SELECT 1
-          FROM jsonb_each_text(
-            CASE
-              WHEN jsonb_typeof(entry.attributes) = 'object' THEN entry.attributes
-              ELSE '{}'::jsonb
-            END
-          ) AS attribute_pair
-          WHERE attribute_pair.value ILIKE pattern.keyword_pattern ESCAPE E'\\'
-        ) AS attributes_matches,
-        EXISTS (
-          SELECT 1
-          FROM UNNEST(entry.speech_samples) AS sample
-          WHERE sample ILIKE pattern.keyword_pattern ESCAPE E'\\'
-        ) AS speech_matches
-    ) AS keyword_match
-    WHERE entry.work_id = input_work_id
+    CROSS JOIN normalized_query AS query
+    WHERE query.keyword_query IS NOT NULL
+      AND entry.work_id = input_work_id
       AND (input_category IS NULL OR entry.category = input_category)
       AND (input_status IS NULL OR entry.status = input_status)
       AND (
-        keyword_match.name_matches
-        OR keyword_match.description_matches
-        OR keyword_match.attributes_matches
-        OR keyword_match.speech_matches
+        entry.name ILIKE '%' || query.keyword_query || '%'
+        OR COALESCE(entry.description, '') ILIKE '%' || query.keyword_query || '%'
+        OR entry.attributes::TEXT ILIKE '%' || query.keyword_query || '%'
+        OR EXISTS (
+          SELECT 1
+          FROM UNNEST(entry.speech_samples) AS sample
+          WHERE sample ILIKE '%' || query.keyword_query || '%'
+        )
       )
   ),
   combined AS (
@@ -229,4 +185,4 @@ GRANT EXECUTE ON FUNCTION public.search_codex_entries_by_vector_for_work(UUID, T
 
 REVOKE ALL ON FUNCTION public.search_codex_entries_hybrid_for_work(UUID, TEXT, TEXT, TEXT, TEXT, INTEGER, DOUBLE PRECISION) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.search_codex_entries_hybrid_for_work(UUID, TEXT, TEXT, TEXT, TEXT, INTEGER, DOUBLE PRECISION) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.search_codex_entries_hybrid_for_work(UUID, TEXT, TEXT, TEXT, TEXT, INTEGER, DOUBLE PRECISION) TO service_role;
+GRANT EXECUTE ON FUNCTION public.search_codex_entries_hybrid_for_work(UUID, TEXT, TEXT, TEXT, TEXT, INTEGER, DOUBLE PRECISION) TO service_role;;

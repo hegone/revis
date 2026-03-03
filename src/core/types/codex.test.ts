@@ -2,18 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   codexCategorySchema,
   codexEntryLinkRecordSchema,
-  createCharacterRelationInputSchema,
   createCodexEntryInputSchema,
   createEntryLinkInputSchema,
   getCodexChangelogInputSchema,
   getRecentCodexChangesInputSchema,
   linkSuggestionPayloadSchema,
-  listCharacterRelationsInputSchema,
-  metaFieldDefinitionSchema,
-  relationshipPresetRecordSchema,
+  relationPropertyFieldSchema,
   semanticSearchParamsSchema,
   searchCodexEntriesInputSchema,
-  updateCharacterRelationInputSchema,
   updateCodexEntryInputSchema,
   updateEntryLinkInputSchema,
 } from "@/core/types/codex";
@@ -21,7 +17,6 @@ import {
 const WORK_ID = "3f8608dc-17ce-4219-974f-d5cb74e6f55e";
 const ENTRY_ID = "8d7d7c52-ae97-4c73-9d3a-7759ed600b31";
 const RELATION_ID = "5c5b4cbb-bd15-4e09-9f12-c9c68b758b9d";
-const PRESET_ID = "a1b2c3d4-e5f6-7890-abcd-ef1234567890";
 
 describe("codex schemas", () => {
   it("rejects unknown codex categories", () => {
@@ -150,73 +145,7 @@ describe("codex schemas", () => {
     expect(parsed.success).toBe(false);
   });
 
-  it("accepts valid createCharacterRelationInputSchema payload", () => {
-    const parsed = createCharacterRelationInputSchema.safeParse({
-      workId: WORK_ID,
-      characterAId: ENTRY_ID,
-      characterBId: "8eaaf090-f0e8-4538-9f0f-7bb95d6f5588",
-      relationType: "동료",
-      startEpisode: 1,
-    });
-
-    expect(parsed.success).toBe(true);
-  });
-
-  it("rejects invalid createCharacterRelationInputSchema payload", () => {
-    const parsed = createCharacterRelationInputSchema.safeParse({
-      workId: WORK_ID,
-      characterAId: ENTRY_ID,
-      characterBId: "not-uuid",
-      relationType: "",
-    });
-
-    expect(parsed.success).toBe(false);
-  });
-
-  it("rejects inverted start/end episodes for createCharacterRelationInputSchema", () => {
-    const parsed = createCharacterRelationInputSchema.safeParse({
-      workId: WORK_ID,
-      characterAId: ENTRY_ID,
-      characterBId: "8eaaf090-f0e8-4538-9f0f-7bb95d6f5588",
-      relationType: "동료",
-      startEpisode: 15,
-      endEpisode: 4,
-    });
-
-    expect(parsed.success).toBe(false);
-  });
-
-  it("requires at least one field for updateCharacterRelationInputSchema", () => {
-    const parsed = updateCharacterRelationInputSchema.safeParse({
-      workId: WORK_ID,
-      relationId: RELATION_ID,
-    });
-
-    expect(parsed.success).toBe(false);
-  });
-
-  it("allows clearing episode bounds in updateCharacterRelationInputSchema", () => {
-    const parsed = updateCharacterRelationInputSchema.safeParse({
-      workId: WORK_ID,
-      relationId: RELATION_ID,
-      startEpisode: null,
-    });
-
-    expect(parsed.success).toBe(true);
-  });
-
-  it("rejects inverted start/end episodes for updateCharacterRelationInputSchema", () => {
-    const parsed = updateCharacterRelationInputSchema.safeParse({
-      workId: WORK_ID,
-      relationId: RELATION_ID,
-      startEpisode: 9,
-      endEpisode: 5,
-    });
-
-    expect(parsed.success).toBe(false);
-  });
-
-  it("accepts valid changelog and relation query schemas", () => {
+  it("accepts valid changelog query schemas", () => {
     const changelogParsed = getCodexChangelogInputSchema.safeParse({
       workId: WORK_ID,
       entryId: ENTRY_ID,
@@ -225,14 +154,9 @@ describe("codex schemas", () => {
       workId: WORK_ID,
       limit: 50,
     });
-    const relationListParsed = listCharacterRelationsInputSchema.safeParse({
-      workId: WORK_ID,
-      characterId: ENTRY_ID,
-    });
 
     expect(changelogParsed.success).toBe(true);
     expect(recentParsed.success).toBe(true);
-    expect(relationListParsed.success).toBe(true);
   });
 
   it("applies default limit and threshold for semanticSearchParamsSchema", () => {
@@ -256,62 +180,55 @@ describe("codex schemas", () => {
   });
 });
 
-describe("relationship preset schemas", () => {
-  it("accepts valid MetaFieldDefinition with text type", () => {
-    const parsed = metaFieldDefinitionSchema.safeParse({
-      key: "position",
+describe("relation property field schema", () => {
+  it("accepts valid text field", () => {
+    const parsed = relationPropertyFieldSchema.safeParse({
+      key: "role",
       label: "직책",
       type: "text",
     });
     expect(parsed.success).toBe(true);
   });
 
-  it("accepts valid MetaFieldDefinition with select type and options", () => {
-    const parsed = metaFieldDefinitionSchema.safeParse({
+  it("accepts valid select field with options", () => {
+    const parsed = relationPropertyFieldSchema.safeParse({
       key: "proficiency",
       label: "숙련도",
       type: "select",
-      options: ["하", "중", "상", "최상"],
+      options: ["입문", "초급", "중급"],
     });
     expect(parsed.success).toBe(true);
   });
 
-  it("rejects MetaFieldDefinition with unknown type", () => {
-    const parsed = metaFieldDefinitionSchema.safeParse({
+  it("accepts valid boolean field", () => {
+    const parsed = relationPropertyFieldSchema.safeParse({
+      key: "confirmed",
+      label: "확정",
+      type: "boolean",
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("rejects unknown field type", () => {
+    const parsed = relationPropertyFieldSchema.safeParse({
       key: "foo",
       label: "Foo",
       type: "date",
     });
     expect(parsed.success).toBe(false);
   });
-
-  it("accepts valid relationship preset record", () => {
-    const parsed = relationshipPresetRecordSchema.safeParse({
-      id: PRESET_ID,
-      slug: "belongs_to",
-      source_category: "character",
-      target_category: "organization",
-      label: "소속",
-      reverse_label: "구성원",
-      meta_schema: [{ key: "position", label: "직책", type: "text" }],
-      sort_order: 1,
-      is_active: true,
-      created_at: "2026-03-02T00:00:00Z",
-    });
-    expect(parsed.success).toBe(true);
-  });
 });
 
 describe("modified codex entry link schemas", () => {
-  it("accepts entry link record with preset_id and meta", () => {
+  it("accepts entry link record with preset_key + properties", () => {
     const parsed = codexEntryLinkRecordSchema.safeParse({
       id: ENTRY_ID,
       work_id: WORK_ID,
-      preset_id: PRESET_ID,
+      preset_key: "belongs_to",
       from_entry_id: ENTRY_ID,
       to_entry_id: RELATION_ID,
-      meta: { position: "두목" },
-      note: null,
+      properties: { role: "두목" },
+      description: null,
       start_episode: 1,
       end_episode: 50,
       source: "author",
@@ -322,13 +239,13 @@ describe("modified codex entry link schemas", () => {
     expect(parsed.success).toBe(true);
   });
 
-  it("rejects entry link record missing preset_id", () => {
+  it("rejects entry link record missing preset_key", () => {
     const parsed = codexEntryLinkRecordSchema.safeParse({
       id: ENTRY_ID,
       work_id: WORK_ID,
       from_entry_id: ENTRY_ID,
       to_entry_id: RELATION_ID,
-      meta: {},
+      properties: {},
       source: "author",
       suggestion_id: null,
       created_at: "2026-03-02T00:00:00Z",
@@ -337,13 +254,13 @@ describe("modified codex entry link schemas", () => {
     expect(parsed.success).toBe(false);
   });
 
-  it("accepts createEntryLinkInput with presetId and meta", () => {
+  it("accepts createEntryLinkInput with presetKey and properties", () => {
     const parsed = createEntryLinkInputSchema.safeParse({
       workId: WORK_ID,
       fromEntryId: ENTRY_ID,
       toEntryId: RELATION_ID,
-      presetId: PRESET_ID,
-      meta: { position: "두목" },
+      presetKey: "belongs_to",
+      properties: { role: "두목" },
     });
     expect(parsed.success).toBe(true);
   });
@@ -353,29 +270,59 @@ describe("modified codex entry link schemas", () => {
       workId: WORK_ID,
       fromEntryId: ENTRY_ID,
       toEntryId: ENTRY_ID,
-      presetId: PRESET_ID,
+      presetKey: "belongs_to",
     });
     expect(parsed.success).toBe(false);
   });
 
-  it("accepts updateEntryLinkInput with presetId and meta", () => {
+  it("accepts updateEntryLinkInput with presetKey and properties", () => {
     const parsed = updateEntryLinkInputSchema.safeParse({
       workId: WORK_ID,
       linkId: RELATION_ID,
-      presetId: PRESET_ID,
-      meta: { position: "부두목" },
+      presetKey: "belongs_to",
+      properties: { role: "부두목" },
     });
     expect(parsed.success).toBe(true);
   });
 });
 
 describe("modified link suggestion payload", () => {
-  it("accepts payload with presetSlug", () => {
+  it("accepts payload with presetKey", () => {
+    const parsed = linkSuggestionPayloadSchema.safeParse({
+      toEntryId: RELATION_ID,
+      presetKey: "belongs_to",
+      properties: { role: "두목" },
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("accepts legacy payload with presetSlug/meta/note", () => {
     const parsed = linkSuggestionPayloadSchema.safeParse({
       toEntryId: RELATION_ID,
       presetSlug: "belongs_to",
-      meta: { position: "두목" },
+      meta: { role: "두목" },
+      note: "테스트 노트",
     });
+
     expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+
+    expect(parsed.data.toEntryId).toBe(RELATION_ID);
+    expect(parsed.data.presetKey).toBe("belongs_to");
+    expect(parsed.data.properties).toEqual({ role: "두목" });
+    expect(parsed.data.description).toBe("테스트 노트");
+  });
+
+  it("maps legacy slugs to current presetKey", () => {
+    const parsed = linkSuggestionPayloadSchema.safeParse({
+      toEntryId: RELATION_ID,
+      presetSlug: "has_title",
+      meta: { any: "value" },
+    });
+
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+
+    expect(parsed.data.presetKey).toBe("holds_title");
   });
 });

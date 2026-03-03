@@ -218,42 +218,6 @@ export interface CodexEntry {
 }
 
 /**
- * Parses `character_relations` table records.
- * @deprecated Use `codexEntryLinkRecordSchema` and `CodexEntryLink` instead.
- * Will be removed after `character_relations` table is dropped.
- */
-export const characterRelationRecordSchema = z.object({
-  id: z.string().uuid(),
-  work_id: z.string().uuid(),
-  character_a_id: z.string().uuid(),
-  character_b_id: z.string().uuid(),
-  relation_type: z.string().min(1),
-  description: z.string().nullable(),
-  start_episode: z.number().int().nullable(),
-  end_episode: z.number().int().nullable(),
-  created_at: z.string(),
-  updated_at: z.string(),
-});
-
-/**
- * Represents a domain character relation model.
- * @deprecated Use `CodexEntryLink` instead. Will be removed after
- * `character_relations` table is dropped.
- */
-export interface CharacterRelation {
-  id: string;
-  workId: string;
-  characterAId: string;
-  characterBId: string;
-  relationType: string;
-  description: string | null;
-  startEpisode: number | null;
-  endEpisode: number | null;
-  createdAt: string;
-  updatedAt: string;
-}
-
-/**
  * Parses `codex_changelog` table records.
  */
 export const codexChangelogRecordSchema = z.object({
@@ -308,52 +272,47 @@ export interface CodexEmbedding {
 }
 
 // ---------------------------------------------------------------------------
-// Meta Field Schema Types (for relationship presets)
+// Relationship Presets (code-defined registry; no user-defined presets)
 // ---------------------------------------------------------------------------
 
-export const metaFieldTypeSchema = z.enum(["text", "number", "select"]);
-export type MetaFieldType = z.infer<typeof metaFieldTypeSchema>;
+export const relationPresetKeySchema = z.enum([
+  "belongs_to",
+  "has_skill",
+  "participates_in",
+  "holds_title",
+  "obtained_at",
+  "related",
+]);
+export type RelationPresetKey = z.infer<typeof relationPresetKeySchema>;
 
-export const metaFieldDefinitionSchema = z.object({
+export const relationPropertyFieldTypeSchema = z.enum([
+  "text",
+  "select",
+  "number",
+  "boolean",
+]);
+export type RelationPropertyFieldType = z.infer<typeof relationPropertyFieldTypeSchema>;
+
+export const relationPropertyFieldSchema = z.object({
   key: z.string().min(1),
   label: z.string().min(1),
-  type: metaFieldTypeSchema,
+  type: relationPropertyFieldTypeSchema,
+  required: z.boolean().optional(),
   options: z.array(z.string()).optional(),
 });
-export type MetaFieldDefinition = z.infer<typeof metaFieldDefinitionSchema>;
+export type RelationPropertyField = z.infer<typeof relationPropertyFieldSchema>;
 
-// ---------------------------------------------------------------------------
-// Relationship Presets
-// ---------------------------------------------------------------------------
-
-export const relationshipPresetRecordSchema = z.object({
-  id: z.string().uuid(),
-  slug: z.string().min(1),
-  source_category: z.string().min(1),
-  target_category: z.string().min(1),
-  label: z.string().min(1),
-  reverse_label: z.string().min(1),
-  meta_schema: z.array(metaFieldDefinitionSchema),
-  sort_order: z.number().int(),
-  is_active: z.boolean(),
-  created_at: z.string(),
-});
-
-export interface RelationshipPreset {
-  id: string;
-  slug: string;
-  sourceCategory: string;
-  targetCategory: string;
+export interface RelationPreset {
+  key: RelationPresetKey;
   label: string;
   reverseLabel: string;
-  metaSchema: MetaFieldDefinition[];
-  sortOrder: number;
-  isActive: boolean;
-  createdAt: string;
+  fromCategories: CodexCategory[];
+  toCategories: CodexCategory[];
+  propertyFields: RelationPropertyField[];
 }
 
 // ---------------------------------------------------------------------------
-// Entry Links (unified cross-category link model — REV-43)
+// Entry Links (relationship-first contract)
 // ---------------------------------------------------------------------------
 
 export const entryLinkSourceSchema = z.enum(["author", "ai"]);
@@ -362,11 +321,11 @@ export type EntryLinkSource = z.infer<typeof entryLinkSourceSchema>;
 export const codexEntryLinkRecordSchema = z.object({
   id: z.string().uuid(),
   work_id: z.string().uuid(),
-  preset_id: z.string().uuid(),
+  preset_key: relationPresetKeySchema,
   from_entry_id: z.string().uuid(),
   to_entry_id: z.string().uuid(),
-  meta: z.record(z.string(), z.unknown()).default({}),
-  note: z.string().nullable(),
+  properties: z.record(z.string(), z.unknown()).default({}),
+  description: z.string().nullable(),
   start_episode: z.number().int().nullable(),
   end_episode: z.number().int().nullable(),
   source: entryLinkSourceSchema,
@@ -378,11 +337,11 @@ export const codexEntryLinkRecordSchema = z.object({
 export interface CodexEntryLink {
   id: string;
   workId: string;
-  presetId: string;
+  presetKey: RelationPresetKey;
   fromEntryId: string;
   toEntryId: string;
-  meta: Record<string, unknown>;
-  note: string | null;
+  properties: Record<string, unknown>;
+  description: string | null;
   startEpisode: number | null;
   endEpisode: number | null;
   source: EntryLinkSource;
@@ -392,7 +351,6 @@ export interface CodexEntryLink {
 }
 
 export interface CodexEntryLinkWithDetails extends CodexEntryLink {
-  preset: RelationshipPreset;
   fromEntry: { id: string; name: string; category: CodexCategory };
   toEntry: { id: string; name: string; category: CodexCategory };
 }
@@ -446,7 +404,16 @@ export interface CodexSuggestion {
 /**
  * Validates the `suggested_data` JSON for `new_relation` suggestions.
  */
-export const linkSuggestionPayloadSchema = z.object({
+const linkSuggestionPayloadCurrentSchema = z.object({
+  toEntryId: z.string().uuid(),
+  presetKey: relationPresetKeySchema,
+  properties: z.record(z.string(), z.unknown()).optional(),
+  description: z.string().max(2000).optional(),
+  startEpisode: z.number().int().min(1).optional(),
+  endEpisode: z.number().int().min(1).optional(),
+});
+
+const linkSuggestionPayloadLegacySchema = z.object({
   toEntryId: z.string().uuid(),
   presetSlug: z.string().min(1).max(100),
   meta: z.record(z.string(), z.unknown()).optional(),
@@ -454,6 +421,54 @@ export const linkSuggestionPayloadSchema = z.object({
   startEpisode: z.number().int().min(1).optional(),
   endEpisode: z.number().int().min(1).optional(),
 });
+
+export const linkSuggestionPayloadSchema = z
+  .union([linkSuggestionPayloadCurrentSchema, linkSuggestionPayloadLegacySchema])
+  .transform((input) => {
+    if ("presetKey" in input) return input;
+
+    const presetKey: z.infer<typeof relationPresetKeySchema> = (() => {
+      switch (input.presetSlug) {
+        case "belongs_to":
+        case "소속":
+          return "belongs_to";
+        case "has_skill":
+        case "보유 스킬":
+          return "has_skill";
+        case "participates_in":
+        case "참여":
+          return "participates_in";
+        case "holds_title":
+        case "칭호 보유":
+          return "holds_title";
+        case "obtained_at":
+        case "획득 위치":
+          return "obtained_at";
+        case "related":
+        case "관련":
+          return "related";
+        case "has_title":
+          return "holds_title";
+        case "located_at":
+        case "skill_location":
+        case "event_location":
+          return "obtained_at";
+        case "custom":
+          return "related";
+        default:
+          return "related";
+      }
+    })();
+
+    return {
+      toEntryId: input.toEntryId,
+      presetKey,
+      properties: presetKey === "related" ? undefined : input.meta,
+      description: input.note,
+      startEpisode: input.startEpisode,
+      endEpisode: input.endEpisode,
+    };
+  });
 
 export type LinkSuggestionPayload = z.infer<typeof linkSuggestionPayloadSchema>;
 
@@ -630,94 +645,6 @@ export const semanticSearchParamsSchema = z.object({
   threshold: z.number().min(0).max(1).default(0.3),
 });
 
-const characterRelationBaseSchema = z.object({
-  workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
-  characterAId: z.string().uuid("캐릭터 ID 형식이 올바르지 않습니다."),
-  characterBId: z.string().uuid("캐릭터 ID 형식이 올바르지 않습니다."),
-  relationType: z
-    .string()
-    .trim()
-    .min(1, "관계 유형을 입력해주세요.")
-    .max(100, "관계 유형은 100자 이내여야 합니다."),
-  description: z.string().trim().max(2000, "설명은 2000자 이내여야 합니다.").optional(),
-  startEpisode: episodeRangeSchema.optional(),
-  endEpisode: episodeRangeSchema.optional(),
-});
-
-/**
- * Parses create-character-relation action input payloads.
- */
-export const createCharacterRelationInputSchema = characterRelationBaseSchema.superRefine(
-  (value, ctx) => {
-    if (
-      value.startEpisode !== undefined &&
-      value.endEpisode !== undefined &&
-      value.startEpisode > value.endEpisode
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["endEpisode"],
-        message: "관계 시작 회차는 종료 회차보다 클 수 없습니다.",
-      });
-    }
-  },
-);
-
-/**
- * Parses update-character-relation action input payloads.
- */
-export const updateCharacterRelationInputSchema = z
-  .object({
-    workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
-    relationId: z.string().uuid("관계 ID 형식이 올바르지 않습니다."),
-    relationType: characterRelationBaseSchema.shape.relationType.optional(),
-    description: characterRelationBaseSchema.shape.description.optional(),
-    startEpisode: nullableEpisodeRangeSchema.optional(),
-    endEpisode: nullableEpisodeRangeSchema.optional(),
-  })
-  .refine(
-    (value) =>
-      value.relationType !== undefined ||
-      value.description !== undefined ||
-      value.startEpisode !== undefined ||
-      value.endEpisode !== undefined,
-    {
-      message: "수정할 항목을 하나 이상 전달해주세요.",
-      path: ["relationId"],
-    },
-  )
-  .superRefine((value, ctx) => {
-    if (
-      value.startEpisode !== undefined &&
-      value.startEpisode !== null &&
-      value.endEpisode !== undefined &&
-      value.endEpisode !== null &&
-      value.startEpisode > value.endEpisode
-    ) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["endEpisode"],
-        message: "관계 시작 회차는 종료 회차보다 클 수 없습니다.",
-      });
-    }
-  });
-
-/**
- * Parses delete-character-relation action input payloads.
- */
-export const deleteCharacterRelationInputSchema = z.object({
-  workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
-  relationId: z.string().uuid("관계 ID 형식이 올바르지 않습니다."),
-});
-
-/**
- * Parses list-character-relations action input payloads.
- */
-export const listCharacterRelationsInputSchema = z.object({
-  workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
-  characterId: z.string().uuid("캐릭터 ID 형식이 올바르지 않습니다.").optional(),
-});
-
 /**
  * Parses codex changelog action input payloads.
  */
@@ -745,10 +672,6 @@ export type GetCodexEntryInput = z.infer<typeof getCodexEntryInputSchema>;
 export type DeleteCodexEntryInput = z.infer<typeof deleteCodexEntryInputSchema>;
 export type SearchCodexEntriesInput = z.infer<typeof searchCodexEntriesInputSchema>;
 export type SemanticSearchParams = z.infer<typeof semanticSearchParamsSchema>;
-export type CreateCharacterRelationInput = z.infer<typeof createCharacterRelationInputSchema>;
-export type UpdateCharacterRelationInput = z.infer<typeof updateCharacterRelationInputSchema>;
-export type DeleteCharacterRelationInput = z.infer<typeof deleteCharacterRelationInputSchema>;
-export type ListCharacterRelationsInput = z.infer<typeof listCharacterRelationsInputSchema>;
 export type GetCodexChangelogInput = z.infer<typeof getCodexChangelogInputSchema>;
 export type GetRecentCodexChangesInput = z.infer<typeof getRecentCodexChangesInputSchema>;
 export type RefreshCodexEmbeddingsInput = z.infer<typeof refreshCodexEmbeddingsInputSchema>;
@@ -761,9 +684,9 @@ const entryLinkBaseSchema = z.object({
   workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
   fromEntryId: z.string().uuid("시작 항목 ID 형식이 올바르지 않습니다."),
   toEntryId: z.string().uuid("대상 항목 ID 형식이 올바르지 않습니다."),
-  presetId: z.string().uuid("프리셋 ID 형식이 올바르지 않습니다."),
-  meta: z.record(z.string(), z.unknown()).optional().default({}),
-  note: z.string().trim().max(2000, "메모는 2000자 이내여야 합니다.").optional(),
+  presetKey: relationPresetKeySchema,
+  properties: z.record(z.string(), z.unknown()).optional().default({}),
+  description: z.string().trim().max(2000, "메모는 2000자 이내여야 합니다.").optional(),
   startEpisode: episodeRangeSchema.optional(),
   endEpisode: episodeRangeSchema.optional(),
 });
@@ -793,17 +716,17 @@ export const updateEntryLinkInputSchema = z
   .object({
     workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
     linkId: z.string().uuid("연결 ID 형식이 올바르지 않습니다."),
-    presetId: z.string().uuid("프리셋 ID 형식이 올바르지 않습니다.").optional(),
-    meta: z.record(z.string(), z.unknown()).optional(),
-    note: z.string().trim().max(2000, "메모는 2000자 이내여야 합니다.").nullable().optional(),
+    presetKey: relationPresetKeySchema.optional(),
+    properties: z.record(z.string(), z.unknown()).optional(),
+    description: z.string().trim().max(2000, "메모는 2000자 이내여야 합니다.").nullable().optional(),
     startEpisode: nullableEpisodeRangeSchema.optional(),
     endEpisode: nullableEpisodeRangeSchema.optional(),
   })
   .refine(
     (value) =>
-      value.presetId !== undefined ||
-      value.meta !== undefined ||
-      value.note !== undefined ||
+      value.presetKey !== undefined ||
+      value.properties !== undefined ||
+      value.description !== undefined ||
       value.startEpisode !== undefined ||
       value.endEpisode !== undefined,
     {
@@ -837,11 +760,6 @@ export const listEntryLinksInputSchema = z.object({
   entryId: z.string().uuid("항목 ID 형식이 올바르지 않습니다.").optional(),
 });
 
-// Preset-related input schemas
-export const listPresetsInputSchema = z.object({
-  sourceCategory: codexCategorySchema.optional(),
-});
-
 export const quickCreateEntryInputSchema = z.object({
   workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
   name: z.string().trim().min(1, "이름을 입력해주세요.").max(200, "이름은 200자 이내여야 합니다."),
@@ -868,7 +786,6 @@ export type CreateEntryLinkInput = z.infer<typeof createEntryLinkInputSchema>;
 export type UpdateEntryLinkInput = z.infer<typeof updateEntryLinkInputSchema>;
 export type DeleteEntryLinkInput = z.infer<typeof deleteEntryLinkInputSchema>;
 export type ListEntryLinksInput = z.infer<typeof listEntryLinksInputSchema>;
-export type ListPresetsInput = z.infer<typeof listPresetsInputSchema>;
 export type QuickCreateEntryInput = z.infer<typeof quickCreateEntryInputSchema>;
 export type ListPendingSuggestionsInput = z.infer<typeof listPendingSuggestionsInputSchema>;
 export type ResolveSuggestionInput = z.infer<typeof resolveSuggestionInputSchema>;

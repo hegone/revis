@@ -28,7 +28,6 @@ const MOCK_CHARACTER: CodexEntry = {
     appearance: "검은 머리, 키 180cm",
     grade: "S",
     traits: ["검술", "마법"],
-    affiliation: "검의 학교",
   },
   speechSamples: ["내가 지킨다."],
   status: "confirmed",
@@ -44,6 +43,7 @@ describe("CharacterCard", () => {
     workId: "work-1",
     linkCount: 0,
     epRange: { from: null, to: null },
+    membershipSummary: "검의 학교",
   };
 
   it("renders character name and grade", () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import type { CodexEntry, CodexEntryLinkWithDetails } from "@/core/types/codex";
+import type { CodexEntry, CodexEntryLinkWithDetails, RelationPreset } from "@/core/types/codex";
 import { GradeBadge } from "@/features/codex/ui/components/grade-badge";
 import { CodexStatusBadge } from "@/features/codex/ui/components/codex-status-badge";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
@@ -11,6 +11,7 @@ import { cn } from "@/core/utils/cn";
 interface EntrySidebarProps {
   entry: CodexEntry;
   links: CodexEntryLinkWithDetails[];
+  presets: RelationPreset[];
   allEntries?: CodexEntry[];
   onEntryClick: (entryId: string) => void;
   onAddLink?: () => void;
@@ -33,17 +34,23 @@ function formatRelativeTime(dateString: string): string {
 export function EntrySidebar({
   entry,
   links,
+  presets,
   onEntryClick,
   onAddLink,
 }: EntrySidebarProps) {
   const grade = (entry.attributes.grade as string) ?? undefined;
+  const presetByKey = useMemo(
+    () => new Map(presets.map((p) => [p.key, p] as const)),
+    [presets],
+  );
 
   // Build linked entries with direction-aware labels
   const linkedEntries = useMemo(() => {
     return links.map((link) => {
       const isOutgoing = link.fromEntryId === entry.id;
       const targetId = isOutgoing ? link.toEntryId : link.fromEntryId;
-      const label = isOutgoing ? link.preset.label : link.preset.reverseLabel;
+      const preset = presetByKey.get(link.presetKey);
+      const label = isOutgoing ? preset?.label ?? link.presetKey : preset?.reverseLabel ?? link.presetKey;
       const targetEntry = isOutgoing ? link.toEntry : link.fromEntry;
       return {
         linkId: link.id,
@@ -52,7 +59,7 @@ export function EntrySidebar({
         targetEntry,
       };
     });
-  }, [links, entry.id]);
+  }, [links, entry.id, presetByKey]);
 
   return (
     <aside className="hidden w-72 shrink-0 overflow-y-auto border-l border-border bg-surface lg:block">

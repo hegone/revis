@@ -6,7 +6,8 @@ import type {
   CodexCategory,
   CodexEntry,
   CodexEntryLinkWithDetails,
-  RelationshipPreset,
+  RelationPreset,
+  RelationPresetKey,
 } from "@/core/types/codex";
 import { Button } from "@/core/ui/button";
 import { logger } from "@/core/utils/logger";
@@ -23,12 +24,13 @@ import {
 interface EntryLinksSectionProps {
   entry: CodexEntry;
   links: CodexEntryLinkWithDetails[];
-  presets: RelationshipPreset[];
+  presets: RelationPreset[];
   allEntries: Array<{ id: string; name: string; category: CodexCategory }>;
   workId: string;
   onLinksChange: (links: CodexEntryLinkWithDetails[]) => void;
   onEntryClick: (entryId: string) => void;
-  onQuickCreate: (targetCategory: CodexCategory) => void;
+  onQuickCreate: (options?: { initialCategory?: CodexCategory; allowedCategories?: CodexCategory[] }) => void;
+  preselectedToEntryId?: string | null;
 }
 
 function formatEpisodeRange(start: number | null, end: number | null): string | null {
@@ -38,15 +40,15 @@ function formatEpisodeRange(start: number | null, end: number | null): string | 
   return `~${end}화`;
 }
 
-/** Renders inline meta values, e.g. "직책: 두목" */
-function renderMetaValues(
-  meta: Record<string, unknown>,
-  preset: RelationshipPreset,
+/** Renders inline property values, e.g. "직책: 두목" */
+function renderPropertyValues(
+  properties: Record<string, unknown>,
+  preset: RelationPreset,
 ): React.ReactNode[] {
   const chips: React.ReactNode[] = [];
 
-  for (const field of preset.metaSchema) {
-    const value = meta[field.key];
+  for (const field of preset.propertyFields) {
+    const value = properties[field.key];
     if (value === undefined || value === null || value === "") continue;
     chips.push(
       <span
@@ -70,6 +72,7 @@ export function EntryLinksSection({
   onLinksChange,
   onEntryClick,
   onQuickCreate,
+  preselectedToEntryId,
 }: EntryLinksSectionProps) {
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
@@ -78,19 +81,25 @@ export function EntryLinksSection({
   const { addToast } = useToast();
   const entryId = entry.id;
 
-  // Group links by preset
+  const presetByKey = useMemo(
+    () => new Map(presets.map((p) => [p.key, p] as const)),
+    [presets],
+  );
+
+  // Group links by presetKey.
   const groupedLinks = useMemo(() => {
     const groups = new Map<
-      string,
-      { preset: RelationshipPreset; links: CodexEntryLinkWithDetails[] }
+      RelationPresetKey,
+      { presetKey: RelationPresetKey; links: CodexEntryLinkWithDetails[] }
     >();
 
     for (const link of links) {
-      const existing = groups.get(link.presetId);
+      const key = link.presetKey;
+      const existing = groups.get(key);
       if (existing) {
         existing.links.push(link);
       } else {
-        groups.set(link.presetId, { preset: link.preset, links: [link] });
+        groups.set(key, { presetKey: link.presetKey, links: [link] });
       }
     }
 
@@ -100,9 +109,9 @@ export function EntryLinksSection({
   const handleCreate = useCallback(
     async (formData: {
       toEntryId: string;
-      presetId: string;
-      meta?: Record<string, unknown>;
-      note?: string;
+      presetKey: RelationPresetKey;
+      properties: Record<string, unknown>;
+      description?: string;
       startEpisode?: number;
       endEpisode?: number;
     }) => {
@@ -112,9 +121,9 @@ export function EntryLinksSection({
           workId,
           fromEntryId: entry.id,
           toEntryId: formData.toEntryId,
-          presetId: formData.presetId,
-          meta: formData.meta ?? {},
-          note: formData.note,
+          presetKey: formData.presetKey,
+          properties: formData.properties,
+          description: formData.description,
           startEpisode: formData.startEpisode,
           endEpisode: formData.endEpisode,
         });
@@ -123,12 +132,10 @@ export function EntryLinksSection({
           return;
         }
 
-        const matchedPreset = presets.find((p) => p.id === formData.presetId);
         const targetEntry = allEntries.find((e) => e.id === formData.toEntryId);
-        if (matchedPreset && targetEntry) {
+        if (targetEntry) {
           const fullLink: CodexEntryLinkWithDetails = {
             ...actionResult.data.link,
-            preset: matchedPreset,
             fromEntry: { id: entry.id, name: entry.name, category: entry.category },
             toEntry: { id: targetEntry.id, name: targetEntry.name, category: targetEntry.category },
           };
@@ -146,14 +153,14 @@ export function EntryLinksSection({
         setIsSubmitting(false);
       }
     },
-    [workId, entry, links, presets, allEntries, onLinksChange, addToast],
+    [workId, entry, links, allEntries, onLinksChange, addToast],
   );
 
   const handleUpdate = useCallback(
     async (formData: {
-      presetId?: string;
-      meta?: Record<string, unknown>;
-      note?: string | null;
+      presetKey?: RelationPresetKey;
+      properties?: Record<string, unknown>;
+      description?: string | null;
       startEpisode?: number | null;
       endEpisode?: number | null;
     }) => {
@@ -170,12 +177,8 @@ export function EntryLinksSection({
           return;
         }
 
-        const updatedPreset = formData.presetId
-          ? presets.find((p) => p.id === formData.presetId) ?? editingLink.preset
-          : editingLink.preset;
         const fullLink: CodexEntryLinkWithDetails = {
           ...actionResult.data.link,
-          preset: updatedPreset,
           fromEntry: editingLink.fromEntry,
           toEntry: editingLink.toEntry,
         };
@@ -195,7 +198,7 @@ export function EntryLinksSection({
         setIsSubmitting(false);
       }
     },
-    [workId, entryId, editingLink, links, presets, onLinksChange, addToast],
+    [workId, entryId, editingLink, links, onLinksChange, addToast],
   );
 
   const handleDelete = useCallback(
@@ -228,8 +231,9 @@ export function EntryLinksSection({
   /** Resolve direction-aware display label and the other entry's info */
   const resolveDirection = (link: CodexEntryLinkWithDetails) => {
     const isOutgoing = link.fromEntryId === entryId;
+    const preset = presetByKey.get(link.presetKey);
     return {
-      label: isOutgoing ? link.preset.label : link.preset.reverseLabel,
+      label: isOutgoing ? preset?.label ?? link.presetKey : preset?.reverseLabel ?? link.presetKey,
       otherEntry: isOutgoing ? link.toEntry : link.fromEntry,
     };
   };
@@ -237,7 +241,8 @@ export function EntryLinksSection({
   const renderLinkRow = (link: CodexEntryLinkWithDetails) => {
     const { label, otherEntry } = resolveDirection(link);
     const episodeRange = formatEpisodeRange(link.startEpisode, link.endEpisode);
-    const metaChips = renderMetaValues(link.meta, link.preset);
+    const preset = presetByKey.get(link.presetKey);
+    const metaChips = preset ? renderPropertyValues(link.properties, preset) : [];
 
     return (
       <div
@@ -258,7 +263,7 @@ export function EntryLinksSection({
           </span>
         </button>
 
-        {/* Inline meta values */}
+        {/* Inline property values */}
         {metaChips.length > 0 && (
           <div className="flex shrink-0 items-center gap-1">{metaChips}</div>
         )}
@@ -311,16 +316,17 @@ export function EntryLinksSection({
     >
       {hasLinks ? (
         <div className="space-y-4">
-          {groupedLinks.map(({ preset, links: groupLinks }) => (
-            <div key={preset.id}>
-              <div className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-                {preset.label} / {preset.reverseLabel}
+          {groupedLinks.map(({ presetKey, links: groupLinks }) => {
+            const preset = presetByKey.get(presetKey);
+            return (
+              <div key={presetKey}>
+                <div className="mb-1 px-3 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                  {preset ? `${preset.label} / ${preset.reverseLabel}` : presetKey}
+                </div>
+                <div className="space-y-0.5">{groupLinks.map(renderLinkRow)}</div>
               </div>
-              <div className="space-y-0.5">
-                {groupLinks.map(renderLinkRow)}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <p className="px-3 text-xs text-ink-muted">관계가 없습니다.</p>
@@ -354,6 +360,7 @@ export function EntryLinksSection({
         onSubmitCreate={handleCreate}
         onSubmitEdit={handleUpdate}
         onQuickCreate={onQuickCreate}
+        preselectedToEntryId={preselectedToEntryId}
       />
     </CollapsibleSection>
   );

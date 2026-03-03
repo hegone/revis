@@ -12,13 +12,20 @@ interface CharacterListRowProps {
   entry: CodexEntry;
   workId: string;
   epRange: { from: number | null; to: number | null };
+  membershipSummary?: string;
+  skillSummaries?: string[];
 }
 
-export function CharacterListRow({ entry, workId, epRange }: CharacterListRowProps) {
+export function CharacterListRow({
+  entry,
+  workId,
+  epRange,
+  membershipSummary,
+  skillSummaries,
+}: CharacterListRowProps) {
   const attrs = entry.attributes;
   const grade = typeof attrs.grade === "string" ? attrs.grade : undefined;
   const role = typeof attrs.role === "string" ? attrs.role : undefined;
-  const affiliation = typeof attrs.affiliation === "string" ? attrs.affiliation : undefined;
   const appearance = typeof attrs.appearance === "string" ? attrs.appearance : undefined;
   const age = typeof attrs.age === "string" ? attrs.age : undefined;
   const traits = Array.isArray(attrs.traits) ? (attrs.traits as string[]) : undefined;
@@ -28,7 +35,12 @@ export function CharacterListRow({ entry, workId, epRange }: CharacterListRowPro
 
   // Inline attribute chips
   const inlineAttrs: { label: string; value: string }[] = [];
-  if (affiliation) inlineAttrs.push({ label: "소속", value: affiliation });
+  if (membershipSummary) inlineAttrs.push({ label: "소속", value: membershipSummary });
+  if (skillSummaries && skillSummaries.length > 0) {
+    const visible = skillSummaries.slice(0, 2);
+    const suffix = skillSummaries.length > 2 ? ` +${skillSummaries.length - 2}` : "";
+    inlineAttrs.push({ label: "스킬", value: `${visible.join(", ")}${suffix}` });
+  }
   if (age) inlineAttrs.push({ label: "나이", value: age });
   if (role) inlineAttrs.push({ label: "역할", value: role });
 

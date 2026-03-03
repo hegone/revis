@@ -8,6 +8,7 @@ import type {
   CodexStatus,
 } from "@/core/types/codex";
 import { logger } from "@/core/utils/logger";
+import { getRelationPreset } from "@/features/codex/relations/relation-presets";
 
 type ServerSupabaseClient = Awaited<
   ReturnType<typeof import("@/core/db/supabase/server").createServerSupabaseClient>
@@ -186,13 +187,14 @@ export function prepareTextChunkForEmbedding(
     for (const link of links) {
       const isOutgoing = link.fromEntryId === entry.id;
       const targetName = isOutgoing ? link.toEntry.name : link.fromEntry.name;
-      const label = isOutgoing ? link.preset.label : link.preset.reverseLabel;
+      const preset = getRelationPreset(link.presetKey);
+      const label = isOutgoing ? preset.label : preset.reverseLabel;
 
       let sentence = `${entry.name}의 ${label}: ${targetName}`;
 
       const metaParts: string[] = [];
-      for (const field of link.preset.metaSchema) {
-        const value = link.meta[field.key];
+      for (const field of preset.propertyFields) {
+        const value = link.properties[field.key];
         if (value !== undefined && value !== null) {
           metaParts.push(`${field.label}: ${String(value)}`);
         }

@@ -59,6 +59,49 @@ describe("codex search service", () => {
     expect(chunk).toContain("그건 내가 처리하지.");
   });
 
+  it("includes relation context lines in embedding chunk when links are provided", () => {
+    const chunk = prepareTextChunkForEmbedding(baseEntry, [
+      {
+        id: "8aee0b9a-3f01-4e5b-b5c4-94f1c7249e6d",
+        workId: baseEntry.workId,
+        presetKey: "belongs_to",
+        fromEntryId: baseEntry.id,
+        toEntryId: "8a8601f1-46bc-4a67-8a5d-3d733dc51b67",
+        properties: { role: "두목" },
+        description: null,
+        startEpisode: null,
+        endEpisode: null,
+        source: "author",
+        suggestionId: null,
+        createdAt: "2026-03-01T00:00:00.000Z",
+        updatedAt: "2026-03-01T00:00:00.000Z",
+        fromEntry: { id: baseEntry.id, name: baseEntry.name, category: baseEntry.category },
+        toEntry: { id: "8a8601f1-46bc-4a67-8a5d-3d733dc51b67", name: "활빈당", category: "organization" },
+      },
+      {
+        id: "e3aaad8c-0308-4a19-9e4e-3b5c9f4d5e5e",
+        workId: baseEntry.workId,
+        presetKey: "belongs_to",
+        fromEntryId: "8a8601f1-46bc-4a67-8a5d-3d733dc51b67",
+        toEntryId: baseEntry.id,
+        properties: {},
+        description: null,
+        startEpisode: null,
+        endEpisode: null,
+        source: "author",
+        suggestionId: null,
+        createdAt: "2026-03-01T00:00:00.000Z",
+        updatedAt: "2026-03-01T00:00:00.000Z",
+        fromEntry: { id: "8a8601f1-46bc-4a67-8a5d-3d733dc51b67", name: "활빈당", category: "organization" },
+        toEntry: { id: baseEntry.id, name: baseEntry.name, category: baseEntry.category },
+      },
+    ]);
+
+    expect(chunk).toContain("김도현의 소속: 활빈당");
+    expect(chunk).toContain("직책: 두목");
+    expect(chunk).toContain("김도현의 구성원: 활빈당");
+  });
+
   it("serializes object items inside attribute arrays in embedding chunk", () => {
     const chunk = prepareTextChunkForEmbedding({
       ...baseEntry,

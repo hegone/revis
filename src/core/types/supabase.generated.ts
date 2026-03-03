@@ -99,67 +99,6 @@ export type Database = {
           },
         ]
       }
-      character_relations: {
-        Row: {
-          character_a_id: string
-          character_b_id: string
-          created_at: string
-          description: string | null
-          end_episode: number | null
-          id: string
-          relation_type: string
-          start_episode: number | null
-          updated_at: string
-          work_id: string
-        }
-        Insert: {
-          character_a_id: string
-          character_b_id: string
-          created_at?: string
-          description?: string | null
-          end_episode?: number | null
-          id?: string
-          relation_type: string
-          start_episode?: number | null
-          updated_at?: string
-          work_id: string
-        }
-        Update: {
-          character_a_id?: string
-          character_b_id?: string
-          created_at?: string
-          description?: string | null
-          end_episode?: number | null
-          id?: string
-          relation_type?: string
-          start_episode?: number | null
-          updated_at?: string
-          work_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "character_relations_character_a_id_fkey"
-            columns: ["character_a_id"]
-            isOneToOne: false
-            referencedRelation: "codex_entries"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "character_relations_character_b_id_fkey"
-            columns: ["character_b_id"]
-            isOneToOne: false
-            referencedRelation: "codex_entries"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "character_relations_work_id_fkey"
-            columns: ["work_id"]
-            isOneToOne: false
-            referencedRelation: "works"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       codex_changelog: {
         Row: {
           change_type: string
@@ -309,12 +248,12 @@ export type Database = {
       codex_entry_links: {
         Row: {
           created_at: string
+          description: string | null
           end_episode: number | null
           from_entry_id: string
           id: string
-          meta: Json
-          note: string | null
-          preset_id: string
+          preset_key: string
+          properties: Json
           source: string
           start_episode: number | null
           suggestion_id: string | null
@@ -324,12 +263,12 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          description?: string | null
           end_episode?: number | null
           from_entry_id: string
           id?: string
-          meta?: Json
-          note?: string | null
-          preset_id: string
+          preset_key?: string
+          properties?: Json
           source: string
           start_episode?: number | null
           suggestion_id?: string | null
@@ -339,12 +278,12 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          description?: string | null
           end_episode?: number | null
           from_entry_id?: string
           id?: string
-          meta?: Json
-          note?: string | null
-          preset_id?: string
+          preset_key?: string
+          properties?: Json
           source?: string
           start_episode?: number | null
           suggestion_id?: string | null
@@ -358,13 +297,6 @@ export type Database = {
             columns: ["from_entry_id"]
             isOneToOne: false
             referencedRelation: "codex_entries"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "codex_entry_links_preset_id_fkey"
-            columns: ["preset_id"]
-            isOneToOne: false
-            referencedRelation: "relationship_presets"
             referencedColumns: ["id"]
           },
           {
@@ -709,45 +641,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      relationship_presets: {
-        Row: {
-          created_at: string
-          id: string
-          is_active: boolean
-          label: string
-          meta_schema: Json
-          reverse_label: string
-          slug: string
-          sort_order: number
-          source_category: string
-          target_category: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          is_active?: boolean
-          label: string
-          meta_schema?: Json
-          reverse_label: string
-          slug: string
-          sort_order?: number
-          source_category: string
-          target_category: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          is_active?: boolean
-          label?: string
-          meta_schema?: Json
-          reverse_label?: string
-          slug?: string
-          sort_order?: number
-          source_category?: string
-          target_category?: string
-        }
-        Relationships: []
       }
       usage_counters: {
         Row: {
