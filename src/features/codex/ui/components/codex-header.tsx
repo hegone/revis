@@ -445,6 +445,8 @@ export function CodexHeader({
             aria-label="검색 실행"
             disabled={searching}
             onClick={() => {
+              userNavigatedDropdownRef.current = false;
+              setActiveIndex(0);
               const query = searchInputRef.current?.value ?? draftSearch;
               void onSearchSubmit(query);
             }}

@@ -362,6 +362,19 @@ describe("CodexPageContent", () => {
     expect(mockPush).not.toHaveBeenCalled();
   });
 
+  it("keeps Enter as submit after clicking the search icon", async () => {
+    renderPage();
+    const searchInput = screen.getByPlaceholderText(/설정 검색/);
+    await userEvent.click(searchInput);
+    await userEvent.type(searchInput, "강");
+
+    fireEvent.keyDown(searchInput, { key: "ArrowDown" });
+    await userEvent.click(screen.getByRole("button", { name: "검색 실행" }));
+    fireEvent.keyDown(searchInput, { key: "Enter" });
+
+    expect(mockPush).not.toHaveBeenCalled();
+  });
+
   it("shows related entries in the dropdown when searching by linked entry name", async () => {
     const entries: CodexEntry[] = [
       {
