@@ -58,6 +58,10 @@ export function stringifyRelationProperty(key: string, value: unknown): string |
 /**
  * Detects which codex entries appear in the given text by name substring match.
  * Returns matched entries ordered by first appearance in text.
+ *
+ * Longer names take priority: if "파멸의 검" and "검" both match at the same
+ * position, only "파멸의 검" is reported. This prevents short names from
+ * inflating the detected-entity list when they only appear as part of longer names.
  */
 export function detectEntitiesInText(
   text: string,
@@ -65,21 +69,29 @@ export function detectEntitiesInText(
 ): CodexEntry[] {
   if (!text || entries.length === 0) return [];
 
-  // Sort by name length desc to avoid prefix collisions
+  // Sort by name length desc — longest first so they claim match ranges first
   const sorted = [...entries].sort((a, b) => b.name.length - a.name.length);
 
-  const matched: { entry: CodexEntry; firstIndex: number }[] = [];
+  // Collect all match spans for each entry (first occurrence only)
+  const matched: { entry: CodexEntry; from: number; to: number }[] = [];
 
   for (const entry of sorted) {
     if (!entry.name) continue;
     const idx = text.indexOf(entry.name);
-    if (idx !== -1) {
-      matched.push({ entry, firstIndex: idx });
-    }
+    if (idx === -1) continue;
+
+    const from = idx;
+    const to = idx + entry.name.length;
+
+    // Skip if this match is fully contained within an already-claimed longer match
+    const subsumed = matched.some((m) => m.from <= from && m.to >= to);
+    if (subsumed) continue;
+
+    matched.push({ entry, from, to });
   }
 
   // Order by first appearance
-  matched.sort((a, b) => a.firstIndex - b.firstIndex);
+  matched.sort((a, b) => a.from - b.from);
 
   return matched.map((m) => m.entry);
 }
