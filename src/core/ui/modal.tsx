@@ -4,6 +4,9 @@ import { useEffect, useCallback, useRef } from "react";
 import { cn } from "@/core/utils/cn";
 import { useSidebarOptional } from "@/core/ui/layout/sidebar-context";
 
+let nextModalInstanceId = 1;
+const modalStack: number[] = [];
+
 interface ModalProps {
   open: boolean;
   onClose: () => void;
@@ -31,6 +34,10 @@ export function Modal({
   const overlayRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const previousActiveElementRef = useRef<HTMLElement | null>(null);
+  const modalInstanceIdRef = useRef<number>(0);
+  if (modalInstanceIdRef.current === 0) {
+    modalInstanceIdRef.current = nextModalInstanceId++;
+  }
 
   const getFocusableElements = useCallback((): HTMLElement[] => {
     const dialog = dialogRef.current;
@@ -51,6 +58,9 @@ export function Modal({
 
   const handleKeyDown = useCallback(
     (event: KeyboardEvent) => {
+      // Only the top-most (most recently opened) modal should handle keyboard events.
+      if (modalStack[modalStack.length - 1] !== modalInstanceIdRef.current) return;
+
       if (event.key === "Escape") {
         onClose();
         return;
@@ -87,6 +97,8 @@ export function Modal({
 
   useEffect(() => {
     if (!open) return;
+
+    modalStack.push(modalInstanceIdRef.current);
     previousActiveElementRef.current = document.activeElement as HTMLElement | null;
     document.addEventListener("keydown", handleKeyDown);
     document.body.style.overflow = "hidden";
@@ -99,6 +111,9 @@ export function Modal({
       document.removeEventListener("keydown", handleKeyDown);
       document.body.style.overflow = "";
       previousActiveElementRef.current?.focus?.();
+
+      const stackIndex = modalStack.lastIndexOf(modalInstanceIdRef.current);
+      if (stackIndex !== -1) modalStack.splice(stackIndex, 1);
     };
   }, [open, handleKeyDown, getFocusableElements]);
 

@@ -138,7 +138,7 @@ export function CodexPageContent({
             <CharacterCardGrid
               characters={filters.filteredCharacters}
               workId={workId}
-              entryLinks={entryLinks}
+              linkCountMap={linkCountMap}
               hasSearchQuery={filters.search.trim().length > 0}
               epRange={filters.epRange}
               viewMode={filters.viewMode}

@@ -9,6 +9,7 @@ import type {
   RelationshipPreset,
 } from "@/core/types/codex";
 import { Button } from "@/core/ui/button";
+import { logger } from "@/core/utils/logger";
 import { useToast } from "@/core/ui/toast";
 import { CategoryIcon } from "@/features/codex/ui/components/category-icon";
 import { CollapsibleSection } from "@/features/codex/ui/components/collapsible-section";
@@ -75,6 +76,7 @@ export function EntryLinksSection({
   const [editingLink, setEditingLink] = useState<CodexEntryLinkWithDetails | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { addToast } = useToast();
+  const entryId = entry.id;
 
   // Group links by preset
   const groupedLinks = useMemo(() => {
@@ -133,7 +135,12 @@ export function EntryLinksSection({
           onLinksChange([fullLink, ...links]);
           setModalOpen(false);
         }
-      } catch {
+      } catch (error) {
+        logger.error(
+          "codex_entry_links_section.create_failed",
+          { workId, entryId: entry.id },
+          error,
+        );
         addToast("관계 추가 중 오류가 발생했습니다.", "error");
       } finally {
         setIsSubmitting(false);
@@ -177,13 +184,18 @@ export function EntryLinksSection({
         );
         setEditingLink(null);
         setModalOpen(false);
-      } catch {
+      } catch (error) {
+        logger.error(
+          "codex_entry_links_section.update_failed",
+          { workId, entryId, linkId: editingLink.id },
+          error,
+        );
         addToast("관계 편집 중 오류가 발생했습니다.", "error");
       } finally {
         setIsSubmitting(false);
       }
     },
-    [workId, editingLink, links, presets, onLinksChange, addToast],
+    [workId, entryId, editingLink, links, presets, onLinksChange, addToast],
   );
 
   const handleDelete = useCallback(
@@ -199,18 +211,23 @@ export function EntryLinksSection({
           return;
         }
         onLinksChange(links.filter((l) => l.id !== linkId));
-      } catch {
+      } catch (error) {
+        logger.error(
+          "codex_entry_links_section.delete_failed",
+          { workId, entryId, linkId },
+          error,
+        );
         addToast("관계 삭제 중 오류가 발생했습니다.", "error");
       } finally {
         setIsSubmitting(false);
       }
     },
-    [workId, links, onLinksChange, addToast],
+    [workId, entryId, links, onLinksChange, addToast],
   );
 
   /** Resolve direction-aware display label and the other entry's info */
   const resolveDirection = (link: CodexEntryLinkWithDetails) => {
-    const isOutgoing = link.fromEntryId === entry.id;
+    const isOutgoing = link.fromEntryId === entryId;
     return {
       label: isOutgoing ? link.preset.label : link.preset.reverseLabel,
       otherEntry: isOutgoing ? link.toEntry : link.fromEntry,

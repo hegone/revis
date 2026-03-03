@@ -4,6 +4,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import type { CodexCategory, CodexEntry } from "@/core/types/codex";
 import { Modal } from "@/core/ui/modal";
 import { Button } from "@/core/ui/button";
+import { logger } from "@/core/utils/logger";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
 import { quickCreateEntryAction } from "@/features/codex/actions";
 import { useToast } from "@/core/ui/toast";
@@ -75,8 +76,13 @@ export function QuickCreateModal({ open, onClose, workId, defaultCategory, onCre
           addToast(actionResult.error.message, "error");
         }
       }
-    } catch {
+    } catch (error) {
       setCreating(false);
+      logger.error(
+        "codex_quick_create_modal.submit_failed",
+        { workId, category: selectedCategory },
+        error,
+      );
       addToast("설정 생성 중 오류가 발생했습니다.", "error");
     }
   }, [selectedCategory, entryName, creating, workId, onCreated, addToast, handleClose]);

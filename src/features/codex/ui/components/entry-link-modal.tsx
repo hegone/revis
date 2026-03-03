@@ -50,20 +50,6 @@ export function EntryLinkModal({
 }: EntryLinkModalProps) {
   const formKey = `${mode}:${editingLink?.id ?? "new"}`;
 
-  const handleCreateSubmit = useCallback(
-    (formData: {
-      presetId: string;
-      toEntryId: string;
-      meta: Record<string, unknown>;
-      note?: string;
-      startEpisode?: number;
-      endEpisode?: number;
-    }) => {
-      onSubmitCreate(formData);
-    },
-    [onSubmitCreate],
-  );
-
   const handleEditSubmit = useCallback(
     (formData: {
       presetId: string;
@@ -100,7 +86,7 @@ export function EntryLinkModal({
             currentEntryCategory={entry.category}
             presets={presets}
             availableEntries={availableEntries.filter((e) => e.id !== entry.id)}
-            onSubmit={handleCreateSubmit}
+            onSubmit={onSubmitCreate}
             onCancel={onClose}
             onQuickCreate={onQuickCreate}
           />
