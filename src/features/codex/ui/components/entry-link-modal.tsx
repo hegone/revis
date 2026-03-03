@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import type {
   CodexCategory,
   CodexEntry,
@@ -49,6 +49,10 @@ export function EntryLinkModal({
   onQuickCreate,
 }: EntryLinkModalProps) {
   const formKey = `${mode}:${editingLink?.id ?? "new"}`;
+  const availableEntriesWithoutSelf = useMemo(
+    () => availableEntries.filter((e) => e.id !== entry.id),
+    [availableEntries, entry.id],
+  );
 
   const handleEditSubmit = useCallback(
     (formData: {
@@ -85,7 +89,7 @@ export function EntryLinkModal({
             bare
             currentEntryCategory={entry.category}
             presets={presets}
-            availableEntries={availableEntries.filter((e) => e.id !== entry.id)}
+            availableEntries={availableEntriesWithoutSelf}
             onSubmit={onSubmitCreate}
             onCancel={onClose}
             onQuickCreate={onQuickCreate}
@@ -97,7 +101,7 @@ export function EntryLinkModal({
             bare
             currentEntryCategory={entry.category}
             presets={presets}
-            availableEntries={availableEntries.filter((e) => e.id !== entry.id)}
+            availableEntries={availableEntriesWithoutSelf}
             initialData={{
               presetId: editingLink.presetId,
               preset: editingLink.preset,

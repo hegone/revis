@@ -48,7 +48,9 @@ export function CharacterCard({
       ? attrs.appearance
       : undefined;
   const age = typeof attrs.age === "string" ? attrs.age : undefined;
-  const traits = Array.isArray(attrs.traits) ? (attrs.traits as string[]) : undefined;
+  const traits = Array.isArray(attrs.traits)
+    ? attrs.traits.filter((v) => typeof v === "string")
+    : undefined;
   const inRange = isInEpRange(entry, epRange);
   const hasActiveRange = epRange.from !== null || epRange.to !== null;
   const dimmed = hasActiveRange && !inRange;

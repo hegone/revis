@@ -248,14 +248,24 @@ export function useCodexFilters(
       if (saved && (VIEW_VALUES as readonly string[]).includes(saved)) {
         void setViewModeUrl(saved === "grid" ? null : saved);
       }
-    } catch { /* localStorage unavailable */ }
+    } catch (error) {
+      logger.debug("codex_filters.view_mode_restore_failed", {
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only
   }, []);
 
   const setViewMode = useCallback(
     (value: CodexViewMode) => {
       void setViewModeUrl(value === "grid" ? null : value);
-      try { localStorage.setItem("codex-view-mode", value); } catch { /* localStorage unavailable */ }
+      try {
+        localStorage.setItem("codex-view-mode", value);
+      } catch (error) {
+        logger.debug("codex_filters.view_mode_persist_failed", {
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
     },
     [setViewModeUrl],
   );
