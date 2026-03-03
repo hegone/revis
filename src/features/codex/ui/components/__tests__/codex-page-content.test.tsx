@@ -251,6 +251,48 @@ describe("CodexPageContent", () => {
     });
   });
 
+  it("ignores repeated Enter submits while the server search is pending", async () => {
+    type SemanticSearchResponse = ActionResult<{ entries: CodexSearchResult[] }>;
+    let resolveSearch = (
+      _value: SemanticSearchResponse | PromiseLike<SemanticSearchResponse>,
+    ): void => {
+      void _value;
+      throw new Error("Expected semantic search resolver to be set.");
+    };
+    vi.mocked(semanticSearchCodexAction).mockImplementationOnce(
+      () =>
+        new Promise<SemanticSearchResponse>((resolve) => {
+          resolveSearch = resolve;
+        }),
+    );
+
+    renderPage();
+    const searchInput = screen.getByPlaceholderText(/설정 검색/);
+    await userEvent.click(searchInput);
+    await userEvent.type(searchInput, "강하늘{enter}");
+
+    await waitFor(() => {
+      expect(vi.mocked(semanticSearchCodexAction)).toHaveBeenCalledTimes(1);
+    });
+    expect(screen.getByText("검색 결과를 불러오는 중…")).toBeInTheDocument();
+
+    fireEvent.keyDown(searchInput, { key: "Enter" });
+
+    await waitFor(() => {
+      expect(vi.mocked(semanticSearchCodexAction)).toHaveBeenCalledTimes(1);
+    });
+    expect(mockPush).not.toHaveBeenCalled();
+
+    resolveSearch({
+      success: true,
+      data: { entries: [] },
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByText("검색 결과를 불러오는 중…")).not.toBeInTheDocument();
+    });
+  });
+
   it("clears previous server results when the submitted search fails", async () => {
     vi.mocked(semanticSearchCodexAction).mockResolvedValueOnce({
       success: true,

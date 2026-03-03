@@ -290,6 +290,10 @@ export function CodexHeader({
           setShowDropdown(false);
           return;
         }
+        if (searching) {
+          setShowDropdown(false);
+          return;
+        }
         const query = searchInputRef.current?.value ?? draftSearch;
         void onSearchSubmit(query);
         setShowDropdown(false);
@@ -300,7 +304,7 @@ export function CodexHeader({
         searchInputRef.current?.blur();
       }
     },
-    [dropdownItems, dropdownVisible, safeActiveIndex, onQuickSelect, onSearchSubmit, draftSearch],
+    [dropdownItems, dropdownVisible, safeActiveIndex, onQuickSelect, onSearchSubmit, draftSearch, searching],
   );
 
   const handleSearchFocus = useCallback(() => {
