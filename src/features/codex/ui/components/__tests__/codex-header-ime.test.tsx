@@ -51,4 +51,54 @@ describe("CodexHeader (IME)", () => {
     expect(listbox).toBeInTheDocument();
     expect(screen.getByText("홍길동")).toBeInTheDocument();
   });
+
+  it("does not submit on Enter while IME composition is active", () => {
+    const onSearchSubmit = vi.fn().mockResolvedValue(undefined);
+    const onQuickSelect = vi.fn();
+    const entries: CodexEntry[] = [
+      {
+        id: "hong",
+        workId: "work-1",
+        category: "character",
+        name: "홍길동",
+        description: null,
+        attributes: {},
+        speechSamples: [],
+        status: "confirmed",
+        firstEpisode: null,
+        lastEpisode: null,
+        createdAt: "2026-01-01",
+        updatedAt: "2026-03-01",
+      },
+    ];
+
+    render(
+      <CodexHeader
+        search=""
+        onSearchSubmit={onSearchSubmit}
+        searching={false}
+        statusFilter="all"
+        onStatusFilterChange={() => {}}
+        viewMode="grid"
+        onViewModeChange={() => {}}
+        showViewToggle={false}
+        epFrom=""
+        epTo=""
+        onEpFromChange={() => {}}
+        onEpToChange={() => {}}
+        onCreateClick={() => {}}
+        entries={entries}
+        entryLinks={[]}
+        onQuickSelect={onQuickSelect}
+      />,
+    );
+
+    const input = screen.getByLabelText("코덱스 설정 검색");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "홍길동" } });
+    fireEvent.keyDown(input, { key: "Enter", isComposing: true });
+
+    expect(onSearchSubmit).not.toHaveBeenCalled();
+    expect(onQuickSelect).not.toHaveBeenCalled();
+  });
 });

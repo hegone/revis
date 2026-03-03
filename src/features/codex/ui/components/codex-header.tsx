@@ -284,6 +284,9 @@ export function CodexHeader({
         userNavigatedDropdownRef.current = true;
         setActiveIndex((prev) => (wasNavigated ? Math.max(prev - 1, 0) : dropdownItems.length - 1));
       } else if (event.key === "Enter") {
+        if (event.nativeEvent.isComposing) {
+          return;
+        }
         event.preventDefault();
         if (dropdownVisible && userNavigatedDropdownRef.current) {
           onQuickSelect(dropdownItems[safeActiveIndex].entry);
