@@ -339,10 +339,9 @@ export function useCodexFilters(
 
   const applyStatusFilter = useCallback(
     (entry: CodexEntry): boolean => {
-      if (serverResults !== null) return true;
       return matchesStatus(entry, statusFilter);
     },
-    [statusFilter, serverResults],
+    [statusFilter],
   );
 
   const filteredCharacters = useMemo(

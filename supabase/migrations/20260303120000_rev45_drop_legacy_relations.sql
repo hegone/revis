@@ -3,6 +3,13 @@
 -- - Drop legacy link_type column and uniqueness/indexes
 -- - Drop legacy character_relations table
 
+-- Drop indexes that may conflict with preset_key backfill/dedup.
+DROP INDEX IF EXISTS idx_codex_entry_links_work_type;
+DROP INDEX IF EXISTS codex_entry_links_work_from_to_link_type_unique;
+DROP INDEX IF EXISTS codex_entry_links_work_from_to_preset_key_unique;
+DROP INDEX IF EXISTS idx_codex_entry_links_work_preset_key;
+DROP INDEX IF EXISTS idx_codex_entry_links_work_preset;
+
 DO $$
 BEGIN
   IF EXISTS (
@@ -36,6 +43,24 @@ BEGIN
       SET preset_key = 'related'
       WHERE preset_key IS NULL;
     END IF;
+
+    -- Deduplicate potential collisions created by collapsing multiple legacy types into one preset_key.
+    DELETE FROM public.codex_entry_links cel
+    USING (
+      SELECT id
+      FROM (
+        SELECT
+          id,
+          row_number() OVER (
+            PARTITION BY work_id, from_entry_id, to_entry_id, preset_key
+            ORDER BY updated_at DESC, created_at DESC, id DESC
+          ) AS rn
+        FROM public.codex_entry_links
+        WHERE preset_key IS NOT NULL
+      ) ranked
+      WHERE ranked.rn > 1
+    ) duplicates
+    WHERE cel.id = duplicates.id;
 
     -- Enforce allowed preset keys (no user-defined presets in this phase).
     ALTER TABLE public.codex_entry_links
@@ -98,4 +123,3 @@ ALTER TABLE public.codex_entry_links
 
 -- Drop legacy character_relations table and its data.
 DROP TABLE IF EXISTS public.character_relations;
-
