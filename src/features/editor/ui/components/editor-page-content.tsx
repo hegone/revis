@@ -34,12 +34,18 @@ import { useEditorApi } from "../hooks/use-editor-api";
 import { useAutosave } from "../hooks/use-autosave";
 import { useWritingTimer } from "../hooks/use-writing-timer";
 import { useLocalBackup } from "../hooks/use-local-backup";
+import {
+  createEntityHighlightPlugin,
+  setHighlightEntitiesImmediate,
+} from "@/core/ui/editor/entity-highlight-plugin";
+import type { HighlightEntity } from "@/core/ui/editor/entity-highlight-plugin";
 
 interface EditorPageContentProps {
   work: Work;
   episode: Episode;
   episodes: EpisodeSummary[];
   codexSidebar?: React.ReactNode;
+  textSelectionBar?: React.ReactNode;
 }
 
 function updateCharCounts(editor: Editor) {
@@ -100,6 +106,7 @@ export function EditorPageContent({
   episode: initialEpisode,
   episodes: initialEpisodes,
   codexSidebar,
+  textSelectionBar,
 }: EditorPageContentProps) {
   const router = useRouter();
   const { addToast } = useToast();
@@ -296,6 +303,90 @@ export function EditorPageContent({
     clearBackupRef.current = localBackupControls.clearBackup;
   }, [localBackupControls.clearBackup]);
 
+  // --- Entity highlight plugin ---
+  const editorAreaRef = useRef<HTMLDivElement>(null);
+
+  // Stable entity-click handler: opens sidebar panel + broadcasts event
+  const handleEntityClick = useCallback(
+    (entityId: string) => {
+      // Ensure codex sidebar is visible before dispatching open event
+      setRightOpen(true);
+      setRightTab("codex");
+      if (focusMode) setFocusMode(false);
+      requestAnimationFrame(() => {
+        window.dispatchEvent(
+          new CustomEvent("codex-open-entry", { detail: { entryId: entityId } }),
+        );
+      });
+    },
+    [focusMode],
+  );
+
+  // Create plugin once (stable ref to avoid re-registering)
+  const highlightPluginRef = useRef<ReturnType<typeof createEntityHighlightPlugin> | null>(null);
+  if (!highlightPluginRef.current) {
+    highlightPluginRef.current = createEntityHighlightPlugin({
+      onEntityClick: (entityId) => {
+        // Use a dispatch to avoid stale closure
+        window.dispatchEvent(
+          new CustomEvent("entity-highlight-click", { detail: { entityId } }),
+        );
+      },
+    });
+  }
+
+  // Bridge plugin click event to the actual handler (avoids stale closure in plugin)
+  useEffect(() => {
+    function handlePluginClick(event: Event) {
+      const entityId = (event as CustomEvent<{ entityId: string }>).detail?.entityId;
+      if (entityId) handleEntityClick(entityId);
+    }
+    window.addEventListener("entity-highlight-click", handlePluginClick);
+    return () => window.removeEventListener("entity-highlight-click", handlePluginClick);
+  }, [handleEntityClick]);
+
+  // Ensure codex sidebar is visible when requested (e.g. from TextSelectionBar search/create)
+  const ensureCodexVisible = useCallback(() => {
+    setRightOpen(true);
+    setRightTab("codex");
+    if (focusMode) setFocusMode(false);
+  }, [focusMode]);
+
+  useEffect(() => {
+    function handleEnsureVisible() {
+      ensureCodexVisible();
+    }
+    window.addEventListener("codex-ensure-visible", handleEnsureVisible);
+    return () => window.removeEventListener("codex-ensure-visible", handleEnsureVisible);
+  }, [ensureCodexVisible]);
+
+  // Buffer entities if they arrive before editor is ready
+  const pendingEntitiesRef = useRef<HighlightEntity[] | null>(null);
+
+  // Listen for codex-entities-loaded to update highlight decorations
+  useEffect(() => {
+    function handleEntitiesLoaded(event: Event) {
+      const entities = (
+        event as CustomEvent<{
+          entities: HighlightEntity[];
+        }>
+      ).detail?.entities;
+      if (!entities) return;
+
+      const editor = editorRef.current;
+      if (!editor?.view) {
+        // Editor not ready yet — buffer for replay in handleEditorReady
+        pendingEntitiesRef.current = entities;
+        return;
+      }
+
+      setHighlightEntitiesImmediate(editor.view, entities);
+    }
+
+    window.addEventListener("codex-entities-loaded", handleEntitiesLoaded);
+    return () => window.removeEventListener("codex-entities-loaded", handleEntitiesLoaded);
+  }, []);
+
   // --- Editor callbacks ---
   const handleEditorUpdate = useCallback((editor: Editor) => {
     setCharCounts(updateCharCounts(editor));
@@ -305,6 +396,17 @@ export function EditorPageContent({
     editorRef.current = editor;
     setEditorInstance(editor);
     setCharCounts(updateCharCounts(editor));
+
+    // Register entity highlight plugin
+    if (highlightPluginRef.current) {
+      editor.registerPlugin(highlightPluginRef.current);
+    }
+
+    // Replay buffered entities that arrived before editor was ready
+    if (pendingEntitiesRef.current && editor.view) {
+      setHighlightEntitiesImmediate(editor.view, pendingEntitiesRef.current);
+      pendingEntitiesRef.current = null;
+    }
   }, []);
 
   // --- Title bar callbacks ---
@@ -566,6 +668,13 @@ export function EditorPageContent({
       setVersions([]);
       writingTimer.reset(newEpisode.writingTimeSeconds);
 
+      // Notify codex sidebar of new episode text so detected entities update
+      window.dispatchEvent(
+        new CustomEvent("codex-episode-text-changed", {
+          detail: { text: newEpisode.contentText ?? "" },
+        }),
+      );
+
       // Update URL without server navigation
       window.history.pushState(null, "", `/editor/${work.id}/${targetEpisodeId}`);
     },
@@ -805,7 +914,13 @@ export function EditorPageContent({
       )}
 
       {/* Main content area: left sidebar + editor + right sidebar */}
-      <div className="flex flex-1 overflow-hidden">
+      <div
+        className="flex flex-1 overflow-hidden"
+        style={{
+          "--modal-offset-left": `${!focusMode && leftOpen ? leftResize.width + 5 : 0}px`,
+          "--modal-offset-right": `${!focusMode && rightOpen ? rightResize.width + 5 : 0}px`,
+        } as React.CSSProperties}
+      >
         {/* Episode sidebar (left) */}
         <LazyEpisodeSidebar
           episodes={sidebarEpisodes}
@@ -830,7 +945,10 @@ export function EditorPageContent({
         )}
 
         {/* Editor area */}
-        <div className={`flex flex-1 justify-center overflow-y-auto transition-opacity duration-150${documentSettings.smoothScroll ? " smooth-scroll" : ""}${isSwitchingEpisode ? " pointer-events-none opacity-40" : ""}`}>
+        <div
+          ref={editorAreaRef}
+          className={`relative flex flex-1 justify-center overflow-y-auto transition-opacity duration-150${documentSettings.smoothScroll ? " smooth-scroll" : ""}${isSwitchingEpisode ? " pointer-events-none opacity-40" : ""}`}
+        >
           <div className="w-full max-w-[875px] px-10 py-8">
             <TiptapEditor
               initialContent={episode.contentJson as JSONContent | null}
@@ -847,6 +965,7 @@ export function EditorPageContent({
               onEditorReady={handleEditorReady}
             />
           </div>
+          {textSelectionBar}
         </div>
 
         {/* Assistant sidebar (right) */}

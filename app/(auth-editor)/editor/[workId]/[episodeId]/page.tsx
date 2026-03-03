@@ -9,6 +9,7 @@ import {
 } from "@/features/works/services/works-service";
 import { EditorPageContent } from "@/features/editor/ui/components/editor-page-content";
 import { CodexSidebarContent } from "@/features/codex/ui/components/codex-sidebar-content";
+import { TextSelectionBar } from "@/features/codex/ui/components/text-selection-bar";
 
 export const metadata = {
   title: "에디터 — Revis",
@@ -47,7 +48,9 @@ export default async function EditorPage({
     notFound();
   }
 
-  const codexSidebar = <CodexSidebarContent workId={workId} />;
+  const episodeText = episode.contentText ?? "";
+  const codexSidebar = <CodexSidebarContent workId={workId} episodeText={episodeText} />;
+  const textSelectionBar = <TextSelectionBar workId={workId} />;
 
   return (
     <EditorPageContent
@@ -55,6 +58,7 @@ export default async function EditorPage({
       episode={episode}
       episodes={episodesResult.data.episodes}
       codexSidebar={codexSidebar}
+      textSelectionBar={textSelectionBar}
     />
   );
 }

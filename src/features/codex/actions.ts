@@ -517,6 +517,7 @@ export async function quickCreateEntryAction(
       workId: parsedInput.data.workId,
       category: parsedInput.data.category,
       name: parsedInput.data.name,
+      description: parsedInput.data.description,
       attributes: {},
     },
     {
