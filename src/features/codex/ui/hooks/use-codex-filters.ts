@@ -169,10 +169,12 @@ export function useCodexFilters(
   const [searching, setSearching] = useState(false);
   const [serverResults, setServerResults] = useState<CodexEntry[] | null>(null);
   const requestIdRef = useRef(0);
+  const processedSearchRef = useRef<string | null>(null);
   const lastStableBaseEntriesRef = useRef<CodexEntry[]>(entries);
 
   const setSearch = useCallback(
     (value: string) => {
+      processedSearchRef.current = value.trim() || null;
       void setSearchUrl(value || null);
       setServerResults(null);
       requestIdRef.current += 1;
@@ -186,6 +188,7 @@ export function useCodexFilters(
       const trimmed = query.trim();
 
       if (!trimmed) {
+        processedSearchRef.current = null;
         void setSearchUrl(null);
         requestIdRef.current += 1;
         setServerResults(null);
@@ -194,6 +197,7 @@ export function useCodexFilters(
       }
 
       if (trimmed.length < SERVER_SEARCH_MIN_LENGTH) {
+        processedSearchRef.current = trimmed;
         void setSearchUrl(trimmed);
         requestIdRef.current += 1;
         setServerResults(null);
@@ -201,6 +205,7 @@ export function useCodexFilters(
         return;
       }
 
+      processedSearchRef.current = trimmed;
       setSearching(true);
       void setSearchUrl(trimmed);
       const currentRequestId = ++requestIdRef.current;
@@ -250,6 +255,19 @@ export function useCodexFilters(
     },
     [setSearchUrl, statusFilter, workId],
   );
+
+  // Rehydrate submitted searches from URL on first load/back-forward so deep links (`?q=...`) show server-backed results.
+  useEffect(() => {
+    const trimmed = search.trim();
+    if (!trimmed || trimmed.length < SERVER_SEARCH_MIN_LENGTH) {
+      processedSearchRef.current = trimmed || null;
+      return;
+    }
+    if (searching) return;
+    if (processedSearchRef.current === trimmed) return;
+    processedSearchRef.current = trimmed;
+    void submitSearch(trimmed);
+  }, [search, searching, submitSearch]);
 
   // Wrappers to clear default values from URL (cleaner URLs)
   const setStatusFilter = useCallback(

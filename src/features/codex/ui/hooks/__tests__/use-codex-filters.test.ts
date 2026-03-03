@@ -1,4 +1,4 @@
-import { renderHook, act } from "@testing-library/react";
+import { renderHook, act, waitFor } from "@testing-library/react";
 import { withNuqsTestingAdapter } from "nuqs/adapters/testing";
 import type { CodexEntry, CodexEntryLink, CodexSearchResult } from "@/core/types/codex";
 import { useCodexFilters } from "@/features/codex/ui/hooks/use-codex-filters";
@@ -269,6 +269,33 @@ describe("useCodexFilters", () => {
     });
     act(() => result.current.setSearch("강"));
     expect(result.current.searching).toBe(false);
+  });
+
+  it("runs server search on initial load when URL has q parameter", async () => {
+    const semanticMock = vi.mocked(semanticSearchCodexAction);
+    const semanticEntry: CodexSearchResult = {
+      ...entries[0],
+      relevanceScore: 1,
+      matchSource: "semantic",
+    };
+
+    semanticMock.mockResolvedValue({
+      success: true,
+      data: { entries: [semanticEntry] },
+    } satisfies Awaited<ReturnType<typeof semanticSearchCodexAction>>);
+
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"), {
+      wrapper: withNuqsTestingAdapter({ searchParams: { q: "홍길동" } }),
+    });
+
+    await waitFor(() => {
+      expect(semanticMock).toHaveBeenCalledWith({
+        workId: "work-1",
+        query: "홍길동",
+        status: undefined,
+      });
+    });
+    expect(result.current.search).toBe("홍길동");
   });
 
   it("falls back to keyword search when semantic search returns zero results", async () => {
