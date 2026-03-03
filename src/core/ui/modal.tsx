@@ -109,11 +109,14 @@ export function Modal({
 
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = "";
-      previousActiveElementRef.current?.focus?.();
 
       const stackIndex = modalStack.lastIndexOf(modalInstanceIdRef.current);
       if (stackIndex !== -1) modalStack.splice(stackIndex, 1);
+
+      if (modalStack.length === 0) {
+        document.body.style.overflow = "";
+      }
+      previousActiveElementRef.current?.focus?.();
     };
   }, [open, handleKeyDown, getFocusableElements]);
 
