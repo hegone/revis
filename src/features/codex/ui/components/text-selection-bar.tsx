@@ -139,9 +139,11 @@ export function TextSelectionBar({ workId }: TextSelectionBarProps) {
     (entry: CodexEntry) => {
       // Ensure codex sidebar is visible before dispatching open event
       window.dispatchEvent(new CustomEvent("codex-ensure-visible"));
-      window.dispatchEvent(
-        new CustomEvent("codex-open-entry", { detail: { entryId: entry.id } }),
-      );
+      requestAnimationFrame(() => {
+        window.dispatchEvent(
+          new CustomEvent("codex-open-entry", { detail: { entryId: entry.id } }),
+        );
+      });
       addToast(`"${entry.name}" 설정이 등록되었습니다.`);
     },
     [addToast],
