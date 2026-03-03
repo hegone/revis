@@ -97,6 +97,7 @@ export function CharacterCardGrid({
   characterSort = "updated",
   onCharacterSortChange,
 }: CharacterCardGridProps) {
+  const enableDnd = !hasSearchQuery;
   const [sortState, setSortState] = useState<{
     sortKey: CharacterSortKey;
     dir: "asc" | "desc";
@@ -218,50 +219,80 @@ export function CharacterCardGrid({
         )}
       </div>
 
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-        <SortableContext items={entryIds} strategy={strategy}>
-          {viewMode === "list" ? (
-            <div className="flex flex-col">
-              {sorted.map((character, index) => (
-                <SortableItem key={character.id} id={character.id}>
-                  <div
-                    className={hasAnimated ? undefined : "animate-card-enter"}
-                    style={hasAnimated ? undefined : { animationDelay: `${index * 60}ms` }}
-                  >
-                    <CharacterListRow
-                      entry={character}
-                      workId={workId}
-                      epRange={epRange}
-                      membershipSummary={membershipSummaryMap?.get(character.id)}
-                      skillSummaries={skillSummaryMap?.get(character.id)}
-                    />
-                  </div>
-                </SortableItem>
-              ))}
+      {enableDnd ? (
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <SortableContext items={entryIds} strategy={strategy}>
+            {viewMode === "list" ? (
+              <div className="flex flex-col">
+                {sorted.map((character, index) => (
+                  <SortableItem key={character.id} id={character.id}>
+                    <div
+                      className={hasAnimated ? undefined : "animate-card-enter"}
+                      style={hasAnimated ? undefined : { animationDelay: `${index * 60}ms` }}
+                    >
+                      <CharacterListRow
+                        entry={character}
+                        workId={workId}
+                        epRange={epRange}
+                        membershipSummary={membershipSummaryMap?.get(character.id)}
+                        skillSummaries={skillSummaryMap?.get(character.id)}
+                      />
+                    </div>
+                  </SortableItem>
+                ))}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {sorted.map((character, index) => (
+                  <SortableItem key={character.id} id={character.id}>
+                    <div
+                      className={hasAnimated ? "h-full" : "h-full animate-card-enter"}
+                      style={hasAnimated ? undefined : { animationDelay: `${index * 60}ms` }}
+                    >
+                      <CharacterCard
+                        entry={character}
+                        workId={workId}
+                        linkCount={linkCountMap.get(character.id) ?? 0}
+                        epRange={epRange}
+                        membershipSummary={membershipSummaryMap?.get(character.id)}
+                        skillSummaries={skillSummaryMap?.get(character.id)}
+                      />
+                    </div>
+                  </SortableItem>
+                ))}
+              </div>
+            )}
+          </SortableContext>
+        </DndContext>
+      ) : viewMode === "list" ? (
+        <div className="flex flex-col">
+          {sorted.map((character) => (
+            <CharacterListRow
+              key={character.id}
+              entry={character}
+              workId={workId}
+              epRange={epRange}
+              membershipSummary={membershipSummaryMap?.get(character.id)}
+              skillSummaries={skillSummaryMap?.get(character.id)}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {sorted.map((character) => (
+            <div key={character.id} className="h-full">
+              <CharacterCard
+                entry={character}
+                workId={workId}
+                linkCount={linkCountMap.get(character.id) ?? 0}
+                epRange={epRange}
+                membershipSummary={membershipSummaryMap?.get(character.id)}
+                skillSummaries={skillSummaryMap?.get(character.id)}
+              />
             </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {sorted.map((character, index) => (
-                <SortableItem key={character.id} id={character.id}>
-                  <div
-                    className={hasAnimated ? "h-full" : "h-full animate-card-enter"}
-                    style={hasAnimated ? undefined : { animationDelay: `${index * 60}ms` }}
-                  >
-                    <CharacterCard
-                      entry={character}
-                      workId={workId}
-                      linkCount={linkCountMap.get(character.id) ?? 0}
-                      epRange={epRange}
-                      membershipSummary={membershipSummaryMap?.get(character.id)}
-                      skillSummaries={skillSummaryMap?.get(character.id)}
-                    />
-                  </div>
-                </SortableItem>
-              ))}
-            </div>
-          )}
-        </SortableContext>
-      </DndContext>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
