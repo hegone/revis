@@ -93,13 +93,7 @@ export function CharacterCardGrid({
   characterSort = "updated",
   onCharacterSortChange,
 }: CharacterCardGridProps) {
-  // Direction state — reset to default when sort key changes
-  const [sortDir, setSortDir] = useState<"asc" | "desc">(DEFAULT_SORT_DIR[characterSort]);
-  const [prevCharSort, setPrevCharSort] = useState(characterSort);
-  if (prevCharSort !== characterSort) {
-    setPrevCharSort(characterSort);
-    setSortDir(DEFAULT_SORT_DIR[characterSort]);
-  }
+  const [sortDir, setSortDir] = useState<"asc" | "desc">(() => DEFAULT_SORT_DIR[characterSort]);
 
   const handleDirectionToggle = useCallback(() => {
     setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));

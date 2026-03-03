@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireAuthWithClient } from "@/core/auth/auth-session";
+import { logger } from "@/core/utils/logger";
 import { listCodexEntriesForWorkForUser } from "@/features/codex/services/codex-service";
 import { codexRepository } from "@/features/codex/data/codex-repository";
 import { codexEntryLinksRepository } from "@/features/codex/data/codex-entry-links-repository";
@@ -25,7 +26,14 @@ export default async function CodexPage({ params }: CodexPageProps) {
       ...serviceContext,
       codexRepository,
     }),
-    codexEntryLinksRepository.listForWork(supabaseClient, workId).catch(() => []),
+    codexEntryLinksRepository.listForWork(supabaseClient, workId).catch((error) => {
+      logger.warn(
+        "codex_page.entry_links_preload_failed",
+        { userId: user.id, workId },
+        error,
+      );
+      return [];
+    }),
   ]);
 
   if (!entriesResult.success) {

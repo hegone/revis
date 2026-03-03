@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useCallback } from "react";
 import { Check, ChevronRight, Plus, X } from "lucide-react";
+import { codexCategorySchema } from "@/core/types/codex";
 import type {
   CodexCategory,
   CodexEntryLink,
@@ -106,6 +107,12 @@ export function EntryLinkForm({
   const editPreset = initialData?.preset;
 
   const targetCategory = selectedPreset?.targetCategory;
+  const quickCreateCategory = useMemo(() => {
+    if (!targetCategory || targetCategory === "*") return null;
+    const parsed = codexCategorySchema.safeParse(targetCategory);
+    if (!parsed.success) return null;
+    return parsed.data;
+  }, [targetCategory]);
 
   const filteredEntries = useMemo(() => {
     if (!targetCategory) return [];
@@ -314,13 +321,10 @@ export function EntryLinkForm({
 
                 {/* Quick-create button */}
                 {onQuickCreate &&
-                  targetCategory &&
-                  targetCategory !== "*" && (
+                  quickCreateCategory && (
                     <button
                       type="button"
-                      onClick={() =>
-                        onQuickCreate(targetCategory as CodexCategory)
-                      }
+                      onClick={() => onQuickCreate(quickCreateCategory)}
                       className="mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-border px-3 py-2 text-xs text-ink-muted transition-colors duration-150 hover:border-coral hover:text-coral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
                     >
                       <Plus size={12} />

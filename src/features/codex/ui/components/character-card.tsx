@@ -32,8 +32,6 @@ function getGradientColor(grade: string | undefined): string {
   return GRADE_GRADIENT_COLORS[grade] ?? "from-border/30 to-transparent";
 }
 
-
-
 export function CharacterCard({
   entry,
   workId,
@@ -44,7 +42,11 @@ export function CharacterCard({
   const grade = typeof attrs.grade === "string" ? attrs.grade : undefined;
   const role = typeof attrs.role === "string" ? attrs.role : undefined;
   const affiliation = typeof attrs.affiliation === "string" ? attrs.affiliation : undefined;
-  const appearance = typeof attrs.appearance === "string" ? attrs.appearance : undefined;
+  const appearance = Array.isArray(attrs.appearance)
+    ? attrs.appearance.filter((v) => typeof v === "string").join(", ")
+    : typeof attrs.appearance === "string"
+      ? attrs.appearance
+      : undefined;
   const age = typeof attrs.age === "string" ? attrs.age : undefined;
   const traits = Array.isArray(attrs.traits) ? (attrs.traits as string[]) : undefined;
   const inRange = isInEpRange(entry, epRange);

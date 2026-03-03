@@ -9,6 +9,7 @@ import type {
   RelationshipPreset,
 } from "@/core/types/codex";
 import { Button } from "@/core/ui/button";
+import { useToast } from "@/core/ui/toast";
 import { CategoryIcon } from "@/features/codex/ui/components/category-icon";
 import { CollapsibleSection } from "@/features/codex/ui/components/collapsible-section";
 import { EntryLinkModal } from "@/features/codex/ui/components/entry-link-modal";
@@ -73,6 +74,7 @@ export function EntryLinksSection({
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
   const [editingLink, setEditingLink] = useState<CodexEntryLinkWithDetails | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const { addToast } = useToast();
 
   // Group links by preset
   const groupedLinks = useMemo(() => {
@@ -114,25 +116,30 @@ export function EntryLinksSection({
           startEpisode: formData.startEpisode,
           endEpisode: formData.endEpisode,
         });
-        if (actionResult.success) {
-          const matchedPreset = presets.find((p) => p.id === formData.presetId);
-          const targetEntry = allEntries.find((e) => e.id === formData.toEntryId);
-          if (matchedPreset && targetEntry) {
-            const fullLink: CodexEntryLinkWithDetails = {
-              ...actionResult.data.link,
-              preset: matchedPreset,
-              fromEntry: { id: entry.id, name: entry.name, category: entry.category },
-              toEntry: { id: targetEntry.id, name: targetEntry.name, category: targetEntry.category },
-            };
-            onLinksChange([fullLink, ...links]);
-          }
+        if (!actionResult.success) {
+          addToast(actionResult.error.message, "error");
+          return;
+        }
+
+        const matchedPreset = presets.find((p) => p.id === formData.presetId);
+        const targetEntry = allEntries.find((e) => e.id === formData.toEntryId);
+        if (matchedPreset && targetEntry) {
+          const fullLink: CodexEntryLinkWithDetails = {
+            ...actionResult.data.link,
+            preset: matchedPreset,
+            fromEntry: { id: entry.id, name: entry.name, category: entry.category },
+            toEntry: { id: targetEntry.id, name: targetEntry.name, category: targetEntry.category },
+          };
+          onLinksChange([fullLink, ...links]);
           setModalOpen(false);
         }
+      } catch {
+        addToast("관계 추가 중 오류가 발생했습니다.", "error");
       } finally {
         setIsSubmitting(false);
       }
     },
-    [workId, entry, links, presets, allEntries, onLinksChange],
+    [workId, entry, links, presets, allEntries, onLinksChange, addToast],
   );
 
   const handleUpdate = useCallback(
@@ -151,27 +158,32 @@ export function EntryLinksSection({
           linkId: editingLink.id,
           ...formData,
         });
-        if (actionResult.success) {
-          const updatedPreset = formData.presetId
-            ? presets.find((p) => p.id === formData.presetId) ?? editingLink.preset
-            : editingLink.preset;
-          const fullLink: CodexEntryLinkWithDetails = {
-            ...actionResult.data.link,
-            preset: updatedPreset,
-            fromEntry: editingLink.fromEntry,
-            toEntry: editingLink.toEntry,
-          };
-          onLinksChange(
-            links.map((l) => (l.id === editingLink.id ? fullLink : l)),
-          );
-          setEditingLink(null);
-          setModalOpen(false);
+        if (!actionResult.success) {
+          addToast(actionResult.error.message, "error");
+          return;
         }
+
+        const updatedPreset = formData.presetId
+          ? presets.find((p) => p.id === formData.presetId) ?? editingLink.preset
+          : editingLink.preset;
+        const fullLink: CodexEntryLinkWithDetails = {
+          ...actionResult.data.link,
+          preset: updatedPreset,
+          fromEntry: editingLink.fromEntry,
+          toEntry: editingLink.toEntry,
+        };
+        onLinksChange(
+          links.map((l) => (l.id === editingLink.id ? fullLink : l)),
+        );
+        setEditingLink(null);
+        setModalOpen(false);
+      } catch {
+        addToast("관계 편집 중 오류가 발생했습니다.", "error");
       } finally {
         setIsSubmitting(false);
       }
     },
-    [workId, editingLink, links, presets, onLinksChange],
+    [workId, editingLink, links, presets, onLinksChange, addToast],
   );
 
   const handleDelete = useCallback(
@@ -182,14 +194,18 @@ export function EntryLinksSection({
       setIsSubmitting(true);
       try {
         const actionResult = await deleteEntryLinkAction({ workId, linkId });
-        if (actionResult.success) {
-          onLinksChange(links.filter((l) => l.id !== linkId));
+        if (!actionResult.success) {
+          addToast(actionResult.error.message, "error");
+          return;
         }
+        onLinksChange(links.filter((l) => l.id !== linkId));
+      } catch {
+        addToast("관계 삭제 중 오류가 발생했습니다.", "error");
       } finally {
         setIsSubmitting(false);
       }
     },
-    [workId, links, onLinksChange],
+    [workId, links, onLinksChange, addToast],
   );
 
   /** Resolve direction-aware display label and the other entry's info */
