@@ -1,13 +1,13 @@
 # REV-39 에디터 사이드바 설정 빠른 검색 (Frontend)
 
-**Status:** Draft
+**Status:** Phase A Complete (Steps 1-3, 7 done — search + panel + editor integration + tests)
 **Author:** Agent
 **Created:** 2026-03-01
-**Last Updated:** 2026-03-01
+**Last Updated:** 2026-03-03
 **Linear:** REV-39
 **Parent:** REV-5
 **Assigned Agent:** Claude Code
-**Depends on:** REV-40 (Server Actions), REV-38 (공유 codex UI 컴포넌트)
+**Depends on:** REV-40 (Server Actions) ✅ Completed, REV-38 (공유 codex UI 컴포넌트) ✅ Completed
 **Related Spec:** `docs/DESIGN.md`, `docs/ARCHITECTURE.md`
 **Design Reference:** `docs/design/revis-editor-codex.jsx` (UI 프로토타입 — 사이드바 codex 관련 부분)
 
@@ -25,9 +25,31 @@
 
 - `docs/design/revis-editor-codex.jsx`에 에디터 + 사이드바 전체 UI 프로토타입 존재.
 - 에디터 UI는 `features/editor/ui/components/`에 이미 구현됨: 3-패널 레이아웃, 타이틀 바, 에디터 본문, 사이드바 (`assistant-sidebar.tsx`), 풋터.
-- 사이드바는 현재 Assistant 모드만 있음 — Codex 모드를 추가하는 구조.
+- 사이드바는 현재 3탭 구조(코덱스/모순/복선)이며, **코덱스 탭은 하드코딩된 placeholder 데이터**(김서연, 파멸의 검)로만 표시됨. 실제 서버 데이터 연동 및 검색 기능은 미구현.
 - **아키텍처 제약:** `features/editor/`에서 `features/codex/`를 직접 import할 수 없음. 공유 컴포넌트는 `core/`에 두거나, **앱 레벨 조합**(page.tsx)에서 두 feature의 컴포넌트를 함께 사용.
 - Tiptap 에디터가 이미 구현되어 있으므로, 엔티티 하이라이트는 Tiptap extension 또는 decoration으로 구현.
+- Tiptap 에디터 현재 extension: `StarterKit`, `Underline`, `TextAlign`, `Placeholder`, `Typography` — entity highlight extension 미등록.
+
+### 의존성 현황 (2026-03-03 확인)
+
+| 의존성 | 상태 | 비고 |
+|--------|------|------|
+| REV-40 Server Actions | ✅ Completed | `searchCodexEntriesAction`, `getCodexEntryAction`, `quickCreateEntryAction`, `semanticSearchCodexAction` 모두 구현됨 (`src/features/codex/actions.ts`) |
+| REV-38 공유 codex UI | ✅ Completed | 코덱스 카드 UI, 모달, 검색 프론트엔드 구현됨 (커밋 `16839c4`, `642771e`) |
+
+### 기존 인프라 현황
+
+- **Server Actions (사용 가능):**
+  - `searchCodexEntriesAction` — 키워드 검색 (Step 1에서 사용)
+  - `getCodexEntryAction` — 엔트리 상세 조회 (Step 2에서 사용)
+  - `quickCreateEntryAction` — 빠른 등록 (Step 5에서 사용)
+  - `semanticSearchCodexAction` — 시맨틱 검색 (REV-41 완료 후 전환용)
+- **사이드바 (`assistant-sidebar.tsx`):**
+  - 3탭 구조 존재하나 `CodexPanel()`은 하드코딩 placeholder
+  - Step 3에서 실제 codex 컴포넌트로 교체 필요
+- **에디터 page.tsx:**
+  - 현재 `work`, `episode`, `episodes`만 fetch — codex 데이터 fetch 미포함
+  - `EditorPageContent`에 `codexSidebar` slot/prop 없음
 
 ## Non-Goals
 
@@ -85,84 +107,61 @@
 - 감지된 코덱스 엔티티를 컴팩트 카드로 나열
 - 클릭 → 코덱스 패널 열기
 
+## Progress Summary
+
+| Step | 설명 | 상태 | 비고 |
+|------|------|------|------|
+| 1 | 코덱스 사이드바 검색 컴포넌트 | ✅ Done | `codex-sidebar-content.tsx`, `codex-search-result-card.tsx` 생성. 클라이언트 사이드 즉시 검색 (이름/설명/속성/관계 속성 + 링크 확장) |
+| 2 | 코덱스 슬라이드업 패널 | ✅ Done | `codex-entry-slide-panel.tsx` 생성. 캐시된 데이터에서 즉시 파생 (서버 재호출 없음) |
+| 3 | 에디터 사이드바 codex 모드 통합 | ✅ Done | placeholder 제거, ReactNode slot 패턴, ⌘K 단축키, page.tsx 조합 |
+| 4 | 에디터 텍스트 엔티티 하이라이트 | ⬜ Not Started | Phase B — `entity-highlight-extension.ts` 미생성 |
+| 5 | 텍스트 선택 플로팅 바 | ⬜ Not Started | Phase B — `text-selection-bar.tsx` 미생성 |
+| 6 | 검출 엔티티 목록 | ⬜ Not Started | Phase B — `detected-entities-list.tsx` 미생성 |
+| 7 | 테스트 추가 | ✅ Done | 3개 테스트 파일 (31 tests), 에러 경로 포함 |
+| 8 | 검증 및 Linear 업데이트 | ⬜ Partial | typecheck/lint/test 모두 통과 (566 tests). 브라우저 수동 테스트 및 Linear 업데이트 미완료 |
+
 ## Steps
 
-### 1. [ ] 코덱스 사이드바 검색 컴포넌트
+### 1. [x] 코덱스 사이드바 검색 컴포넌트
 
 - **Affected files:**
-  - Create: `src/features/codex/ui/components/codex-sidebar-search.tsx`
-  - Create: `src/features/codex/ui/components/codex-search-result-card.tsx`
-- **Scope:**
-  - **CodexSidebarSearch:**
-    - 검색 인풋 (돋보기 아이콘 + placeholder "설정 검색… ⌘K")
-    - 검색어 상태 관리 → debounce → `searchCodexEntriesAction` 호출
-    - 결과 목록 렌더링
-    - 빈 결과: "결과 없음" 메시지
-    - `onSelectEntry(entryId)` 콜백 → 코덱스 패널 열기
-  - **CodexSearchResultCard:**
-    - 카테고리 색상 왼쪽 보더 (3px)
-    - 카테고리 dot + 이름 + 등급 (mono)
-    - 첫 번째 dynamic 속성 미리보기 (1줄)
-    - 클릭 → `onSelect(entryId)` 호출
-- **Acceptance:**
-  - 검색어 입력 시 결과가 적절히 표시
-  - 카드 클릭으로 코덱스 패널 열림
+  - Created: `src/features/codex/ui/components/codex-sidebar-content.tsx` (오케스트레이터 — 검색 + 결과 + 패널 상태 관리)
+  - Created: `src/features/codex/ui/components/codex-search-result-card.tsx`
+- **Implementation Notes:**
+  - 초기 설계에서 debounce + `searchCodexEntriesAction` 서버 호출 방식 → **클라이언트 사이드 즉시 검색으로 변경** (codex 페이지와 동일한 패턴)
+  - 마운트 시 `listCodexEntriesAction` + `listEntryLinksAction` 1회 fetch → 이후 모든 검색/필터링은 `useMemo`로 즉시 파생
+  - 3단계 검색: 직접 매칭 (이름/설명/속성) → 관계 속성 매칭 (link properties) → 링크 확장 (연결된 항목)
+  - `relationContext` 표시: 확장된 결과에 "↳ 활빈당 · 직책: 두목" 형태의 연관 맥락 표시
+  - `membershipSummary` 표시: 검색 없이 기본 목록에서 캐릭터의 소속 요약 (예: "활빈당 (두목)")
+  - `linkCount` 배지: 관계 수 표시
+- **Acceptance:** ✅ 모두 충족
 
-### 2. [ ] 코덱스 슬라이드업 패널 (사이드바 내)
+### 2. [x] 코덱스 슬라이드업 패널 (사이드바 내)
 
 - **Affected files:**
-  - Create: `src/features/codex/ui/components/codex-sidebar-panel.tsx`
-- **Scope:**
-  - 사이드바 하단에서 슬라이드업 (55% 높이)
-  - 드래그 핸들 바
-  - 헤더: 뒤로가기 (닫기) + 카테고리 dot + 이름 + 등급
-  - **현재 상태 섹션:** dynamic attributes를 key-value 테이블로 표시
-    - 변경 노트 (노란색 작은 텍스트)
-  - **스킬 섹션:** 칩 목록 (보라색 배경, 캐릭터만)
-  - **말투 섹션:** italic 인용 (코랄 왼쪽 보더, 캐릭터만)
-  - **관계 섹션:** 이름 + 관계 유형 + 화살표 (클릭 → 해당 엔티티로 전환, 캐릭터만)
-  - **고정 프로필:** 접기/펼치기 토글 → static attributes
-  - **Footer:** 등장 범위 (mono) + 마지막 수정 시간
-  - `⌘K` 검색 상태 보존: 패널 열기 전 검색어 → 패널 닫을 때 복원
-  - 데이터 fetching: Server Action으로 entry 상세 조회
-- **Acceptance:**
-  - 패널이 사이드바 하단에서 올라오는 애니메이션
-  - 관계 클릭으로 다른 엔티티로 전환
-  - 검색 상태 보존됨
+  - Created: `src/features/codex/ui/components/codex-entry-slide-panel.tsx`
+  - Modified: `app/globals.css` (slide-up-panel 애니메이션 추가)
+- **Implementation Notes:**
+  - 초기 설계의 per-entry `getCodexEntryAction` + `listEntryLinksAction` 서버 호출 → **캐시된 `allEntries`/`allLinks`에서 `useMemo`로 즉시 파생** (0ms 패널 열기)
+  - 관계 섹션에 link property 세부 표시: `stringifyRelationProperty` (직책/숙련도/상태)
+  - 관계 라벨: `relation-presets.ts`의 preset label/reverseLabel 사용
+  - `CollapsibleSection` 재사용 (고정 프로필 접기/펼치기)
+  - CSS `@keyframes slide-up-panel` + `prefers-reduced-motion` 대응
+- **Acceptance:** ✅ 모두 충족
 
-### 3. [ ] 에디터 사이드바 codex 모드 통합
+### 3. [x] 에디터 사이드바 codex 모드 통합
 
 - **Affected files:**
-  - Edit: `app/(auth-editor)/editor/[workId]/[episodeId]/page.tsx`
-  - Edit or Create: 사이드바에 codex 모드 추가
-- **Scope:**
-  - 에디터 페이지 (Server Component)에서:
-    - 코덱스 엔트리 목록을 fetch (해당 work의 코덱스)
-    - Client Component에 codex 데이터 전달
-  - 사이드바에 codex 섹션 통합:
-    - 기존 `assistant-sidebar.tsx`에 codex 모드를 추가하거나,
-    - page.tsx에서 codex 컴포넌트를 children/slot으로 전달
-    - 검색 + 결과 카드 + 슬라이드업 패널을 사이드바 내에 렌더링
-  - **Cross-feature 해결 패턴:**
-    ```tsx
-    // app/(auth-editor)/editor/[workId]/[episodeId]/page.tsx
-    // Server Component — can import from any feature
-    import { CodexSidebarSearch } from '@/features/codex/ui/components/codex-sidebar-search';
-    import { CodexSidebarPanel } from '@/features/codex/ui/components/codex-sidebar-panel';
-    import { EditorPageContent } from '@/features/editor/ui/components/editor-page-content';
-
-    // Compose both features at the page level
-    <EditorPageContent
-      codexSidebar={<CodexSidebarContent entries={entries} />}
-      ...
-    />
-    ```
-  - 사이드바 리사이즈: 기존 320px / 480px 토글 유지
-  - "코덱스 전체 보기" 링크 → `/works/[workId]/codex` 네비게이션
-- **Acceptance:**
-  - 에디터 사이드바에서 코덱스 검색 동작
-  - 검색 결과 클릭 → 슬라이드업 패널 표시
-  - 기존 에디터 기능에 영향 없음
+  - Modified: `app/(auth-editor)/editor/[workId]/[episodeId]/page.tsx` — `CodexSidebarContent` import + `codexSidebar` prop 전달
+  - Modified: `src/features/editor/ui/components/assistant-sidebar.tsx` — placeholder `CodexPanel()` 제거, `codexContent: ReactNode` slot 추가, 코덱스 탭 배지 제거
+  - Modified: `src/features/editor/ui/components/editor-page-content.tsx` — `codexSidebar` prop 추가, ⌘K 핸들러 추가
+  - Modified: `src/features/editor/ui/components/assistant-sidebar.test.tsx` — placeholder 제거에 맞춘 테스트 업데이트
+  - Modified: `src/features/codex/ui/components/category-icon.tsx` — `getCategoryHexColor()` 추가
+- **Implementation Notes:**
+  - **ReactNode slot 패턴**: `page.tsx`(Server Component)에서 `CodexSidebarContent`를 인스턴스화 → `EditorPageContent` → `AssistantSidebar`로 전달. cross-feature import 없음.
+  - **데이터 흐름**: 완전 클라이언트 — `CodexSidebarContent`가 마운트 시 Server Actions 직접 호출 (page.tsx에서 서버 사이드 fetch 없음)
+  - **⌘K 단축키**: focusMode 해제 → 사이드바 열기 → codex 탭 전환 → `CustomEvent("codex-search-focus")` dispatch
+- **Acceptance:** ✅ 모두 충족
 
 ### 4. [ ] 에디터 텍스트 엔티티 하이라이트
 
@@ -248,31 +247,18 @@
   - 에피소드에 등장하는 설정 목록이 표시
   - 카드 클릭으로 상세 패널 열림
 
-### 7. [ ] 테스트 추가
+### 7. [x] 테스트 추가 (Phase A 범위)
 
 - **Affected files:**
-  - Create: `src/features/codex/ui/components/__tests__/codex-sidebar-search.test.tsx`
-  - Create: `src/features/codex/ui/components/__tests__/codex-sidebar-panel.test.tsx`
-  - Create: `src/features/codex/ui/components/__tests__/text-selection-bar.test.tsx`
-- **Scope:**
-  - **CodexSidebarSearch 테스트:**
-    - 검색어 입력 → debounce → Server Action 호출 mock
-    - 결과 렌더링 + 카드 클릭 이벤트
-    - 빈 결과 메시지 표시
-  - **CodexSidebarPanel 테스트:**
-    - 엔트리 데이터 표시 (현재 상태, 스킬, 말투, 관계)
-    - 관계 클릭 → onSelectEntry 콜백
-    - 고정 프로필 토글
-  - **TextSelectionBar 테스트:**
-    - 텍스트 선택 시 바 표시 (위치 계산은 mock)
-    - 카테고리 선택 → createCodexEntryAction 호출
-    - 선택 해제 시 바 숨김
-  - **에러 경로:**
-    - 네트워크 에러 처리
-    - 빈 codex 데이터
-- **Acceptance:**
-  - `pnpm test` 통과
-  - 에러 경로 포함
+  - Created: `src/features/codex/ui/components/__tests__/codex-sidebar-content.test.tsx` (10 tests)
+  - Created: `src/features/codex/ui/components/__tests__/codex-search-result-card.test.tsx` (11 tests)
+  - Created: `src/features/codex/ui/components/__tests__/codex-entry-slide-panel.test.tsx` (10 tests)
+- **Coverage:**
+  - **CodexSidebarContent:** 마운트 fetch, 이름/속성/관계 속성 검색, 링크 확장, 관계 맥락 표시, 캐시 기반 패널 열기, 빈 결과, 패널 닫기 후 검색어 보존
+  - **CodexSearchResultCard:** 이름/등급/필드 미리보기, 카테고리 borderLeft 색상, onClick 콜백, linkCount 배지, membershipSummary, relationContext 우선순위
+  - **CodexEntrySlidePanel:** 헤더 렌더링, 로딩 스피너, 뒤로가기 콜백, quick status 필드, 말투 조건부 렌더링, 관계 클릭, 빈 관계 메시지, 관계 속성 세부 표시, 관계 실패 메시지
+  - Phase B 컴포넌트 테스트 (TextSelectionBar, EntityHighlight)는 해당 구현 시 추가
+- **Acceptance:** ✅ 31 tests 전부 통과, 에러 경로 포함
 
 ### 8. [ ] 검증 및 Linear 업데이트
 
@@ -313,14 +299,21 @@
 | 2026-03-01 | 엔티티 하이라이트: Tiptap decoration 기반 | ProseMirror decoration은 에디터 content를 수정하지 않고 시각적 표시만 추가. 성능 우수 |
 | 2026-03-01 | MVP 검색: 키워드만 (REV-41 시맨틱 검색 완료 후 전환) | 시맨틱 검색 의존 없이 먼저 출시 가능. 검색 Action 인터페이스만 맞추면 전환 용이 |
 | 2026-03-01 | 엔티티 extension 위치: `features/codex/`에 구현, page에서 props 전달 | 엔티티 하이라이트는 codex 도메인 로직 (엔티티 이름 매칭). editor는 extension을 props로 받아 등록만 함 |
+| 2026-03-03 | Status review: 모든 dependency 완료 확인, 구현 착수 가능 | REV-40 Server Actions 완료, REV-38 codex UI 완료. assistant-sidebar.tsx에 3탭 구조 이미 존재 (placeholder) |
+| 2026-03-03 | Step 3 구체화: `assistant-sidebar.tsx`의 placeholder `CodexPanel()` 교체 방식 | 기존 탭 구조를 유지하면서 `CodexPanel()`만 실제 검색+패널 컴포넌트로 교체. 모드 전환 risk 해소 |
+| 2026-03-03 | 검색 방식 변경: debounce + 서버 검색 → 클라이언트 사이드 즉시 검색 | 서버 검색(300ms debounce + 네트워크 왕복)이 체감 속도에서 코덱스 페이지 대비 열등. 전체 entries/links를 1회 fetch 후 `useMemo`로 즉시 파생하면 0ms 검색 가능. 코덱스 페이지(`use-codex-filters.ts`, `codex-header.tsx`)와 동일한 패턴 |
+| 2026-03-03 | 패널 데이터: per-entry 서버 호출 → 캐시 기반 파생 | `getCodexEntryAction` + `listEntryLinksAction` per-entry 호출 시 패널 열 때마다 서버 왕복 필요. 이미 fetch된 `allEntries`/`allLinks`에서 `useMemo`로 파생하면 즉시 패널 열기 가능 |
+| 2026-03-03 | 3단계 검색 구현: 직접 매칭 → 관계 속성 매칭 → 링크 확장 | 코덱스 페이지의 `codex-header.tsx` 드롭다운 + `use-codex-filters.ts` 링크 확장 패턴을 사이드바에 통합. 관계 속성 검색 (예: "두목"으로 홍길동 찾기)과 맥락 표시 (↳ subtitle) 추가 |
+| 2026-03-03 | 파일 구조: `codex-sidebar-search.tsx` 대신 `codex-sidebar-content.tsx` 오케스트레이터 | 검색 인풋, 결과 목록, 패널을 하나의 오케스트레이터에서 관리. 별도 SearchInput 컴포넌트 불필요 (인풋이 단순하여 inline 처리) |
 
 ## Risks & Open Questions
 
 - [ ] Tiptap decoration 성능 — 긴 텍스트(6,000자+)에서 많은 엔티티(50개+) 매칭 시 debounce 전략 필요
 - [ ] 에디터 텍스트에서 부분 이름 매칭 문제: "도현"은 "김도현"과 다른 엔티티? → 이름 + aliases 지원 필요 (attributes에 aliases 추가 고려)
 - [ ] 플로팅 바 위치 계산: 스크롤 오프셋 + 에디터 영역 경계 보정 필요 (프로토타입에서 `scrollTop` 보정 참조)
-- [ ] 사이드바 모드 전환: 기존 assistant 모드 + codex 모드를 어떻게 전환할지 — 탭? 토글? 자동 전환?
-- [ ] 에디터 page.tsx가 이미 복잡 — codex 데이터 추가로 Server Component 데이터 fetching이 늘어남. 병렬 fetch + Suspense 경계 고려
+- [x] ~~사이드바 모드 전환: 기존 assistant 모드 + codex 모드를 어떻게 전환할지~~ → **해결됨:** 이미 3탭 구조(코덱스/모순/복선)로 구현되어 있음 (`assistant-sidebar.tsx`). 코덱스 탭 내부만 실제 데이터로 교체하면 됨.
+- [x] ~~에디터 page.tsx가 이미 복잡~~ → **해결됨:** codex 데이터를 page.tsx에서 서버 fetch하지 않음. `CodexSidebarContent`가 클라이언트에서 자체 fetch하므로 page.tsx 복잡도 증가 최소화 (JSX 1줄 추가)
+- [x] ~~`assistant-sidebar.tsx`의 placeholder `CodexPanel()` 교체 시 다른 placeholder 영향~~ → **해결됨:** `ContradictionPanel()`과 `ForeshadowPanel()` placeholder는 그대로 유지. codex 탭만 `codexContent` ReactNode slot으로 교체
 
 ## Rollback Plan
 
@@ -328,3 +321,7 @@
 - 에디터 page.tsx에서 codex 관련 코드만 제거하면 이전 상태 복원
 - Tiptap extension 미등록하면 엔티티 하이라이트 비활성화
 - DB 변경 없음 (프론트엔드 전용)
+
+## Note: Git History Clarification
+
+REV-39 태그가 붙은 기존 커밋(`8649c42`, `8bc0458`, `21d055a`, `70df243`)은 **코덱스 페이지 UX 오버홀**(테이블 뷰, Link 네비게이션 등)과 관련된 작업이며, 이 계획서의 범위(에디터 사이드바 코덱스 검색)와는 별개의 작업이다. 해당 작업은 이후 REV-42/REV-43으로 재분류되었다.

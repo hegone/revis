@@ -73,3 +73,22 @@ export function getCategoryLabel(category: CodexCategory): string {
 export function getCategoryColor(category: CodexCategory): string {
   return CATEGORY_CONFIG[category].text;
 }
+
+const CATEGORY_HEX_COLORS: Record<CodexCategory, string> = {
+  character: "#8B5CF6",
+  place: "#22C55E",
+  item: "#64748B",
+  skill: "#3B82F6",
+  organization: "#EF4444",
+  event: "#EC4899",
+  faction: "#F43F5E",
+  race: "#06B6D4",
+  rule: "#F59E0B",
+  timeline: "#6366F1",
+  quest: "#10B981",
+  title: "#F97316",
+};
+
+export function getCategoryHexColor(category: CodexCategory): string {
+  return CATEGORY_HEX_COLORS[category];
+}

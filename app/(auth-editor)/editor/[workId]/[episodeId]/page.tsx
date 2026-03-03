@@ -8,6 +8,7 @@ import {
   listEpisodeSummariesForWorkForUser,
 } from "@/features/works/services/works-service";
 import { EditorPageContent } from "@/features/editor/ui/components/editor-page-content";
+import { CodexSidebarContent } from "@/features/codex/ui/components/codex-sidebar-content";
 
 export const metadata = {
   title: "에디터 — Revis",
@@ -46,11 +47,14 @@ export default async function EditorPage({
     notFound();
   }
 
+  const codexSidebar = <CodexSidebarContent workId={workId} />;
+
   return (
     <EditorPageContent
       work={workResult.data.work}
       episode={episode}
       episodes={episodesResult.data.episodes}
+      codexSidebar={codexSidebar}
     />
   );
 }
