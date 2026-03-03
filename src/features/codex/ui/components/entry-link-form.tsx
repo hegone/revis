@@ -326,13 +326,13 @@ export function EntryLinkForm({
                 </div>
               )}
 
-              {onQuickCreate && entrySearch.trim().length > 0 && filteredEntries.length === 0 && (
+              {onQuickCreate && (
                 <button
                   type="button"
                   onClick={() => onQuickCreate({ allowedCategories: quickCreateAllowedCategories })}
-                  className="mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-border px-3 py-2 text-xs text-ink-muted transition-colors duration-150 hover:border-coral hover:text-coral focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
+                  className="mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-md border border-coral/30 bg-coral-light/30 px-3 py-2 text-xs font-medium text-coral transition-colors duration-150 hover:border-coral hover:bg-coral-light/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
                 >
-                  <Plus size={12} />
+                  <Plus size={14} />
                   새로 만들기
                 </button>
               )}

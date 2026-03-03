@@ -293,6 +293,81 @@ body {
   animation: auth-shimmer 1.8s ease-in-out infinite;
 }
 
+/* Entity highlight decorations (ProseMirror plugin) */
+.ent {
+  color: var(--ec);
+  border-bottom: 1.5px dotted var(--ec);
+  cursor: pointer;
+  border-radius: 2px;
+  padding: 0 1px;
+  transition: background 0.12s;
+}
+.ent:hover {
+  background: color-mix(in srgb, var(--ec) 10%, transparent);
+  border-bottom-style: solid;
+}
+
+/* Floating text selection bar */
+@keyframes fbar-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fbar {
+  background: var(--ink);
+  color: #fff;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.24);
+  animation: fbar-in 0.12s ease-out;
+}
+
+.fbar button {
+  padding: 5px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background 0.1s;
+}
+.fbar button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Category picker dropdown below floating bar */
+.cpick {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px;
+  box-shadow: var(--shadow-md);
+  animation: fbar-in 0.1s ease-out;
+}
+
+.cpick button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 5px;
+  font-size: 13px;
+  color: var(--ink);
+  transition: background 0.1s;
+}
+.cpick button:hover {
+  background: var(--bg-alt);
+}
+
 /* Skip link — visually hidden until focused */
 .skip-link {
   position: absolute;

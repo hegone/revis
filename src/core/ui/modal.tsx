@@ -14,6 +14,9 @@ interface ModalProps {
   maxWidth?: "sm" | "md" | "lg" | "xl";
   className?: string;
   ariaLabel?: string;
+  /** Center modal relative to the editor writing area using CSS custom properties
+   *  (--modal-offset-left, --modal-offset-right) set by EditorPageContent. */
+  editorCentered?: boolean;
 }
 
 const MAX_WIDTH_MAP: Record<NonNullable<ModalProps["maxWidth"]>, string> = {
@@ -30,6 +33,7 @@ export function Modal({
   maxWidth = "md",
   className,
   ariaLabel,
+  editorCentered = false,
 }: ModalProps) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -132,8 +136,12 @@ export function Modal({
       ref={overlayRef}
       className={cn(
         "fixed inset-0 z-50 flex items-center justify-center bg-ink/40 backdrop-blur-[2px] animate-fade-in transition-[padding] duration-300",
-        sidebarCollapsed ? "md:pl-[68px]" : "md:pl-[230px]",
+        !editorCentered && (sidebarCollapsed ? "md:pl-[68px]" : "md:pl-[230px]"),
       )}
+      style={editorCentered ? {
+        paddingLeft: "var(--modal-offset-left, 0px)",
+        paddingRight: "var(--modal-offset-right, 0px)",
+      } : undefined}
       onClick={(event) => {
         if (event.target === overlayRef.current) onClose();
       }}

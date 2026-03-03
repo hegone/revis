@@ -764,6 +764,7 @@ export const quickCreateEntryInputSchema = z.object({
   workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
   name: z.string().trim().min(1, "이름을 입력해주세요.").max(200, "이름은 200자 이내여야 합니다."),
   category: codexCategorySchema,
+  description: z.string().trim().max(2000, "설명은 2000자 이내여야 합니다.").optional(),
 });
 
 // ---------------------------------------------------------------------------
