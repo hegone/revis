@@ -255,12 +255,13 @@ export function useCodexFilters(
     (value: StatusFilterValue) => {
       if (value === statusFilter) return;
       void setStatusFilterUrl(value === "all" ? null : value);
-      if (serverResults === null) return;
+      requestIdRef.current += 1;
+      setSearching(false);
       // Server results are scoped by the status filter used at submit time; clear on status changes to avoid
       // mismatched result sets until the user explicitly re-submits the search.
-      requestIdRef.current += 1;
-      setServerResults(null);
-      setSearching(false);
+      if (serverResults !== null) {
+        setServerResults(null);
+      }
     },
     [serverResults, setStatusFilterUrl, statusFilter],
   );
