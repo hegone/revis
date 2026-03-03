@@ -8,6 +8,7 @@ import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/c
 import { GradeBadge } from "@/features/codex/ui/components/grade-badge";
 import { Button } from "@/core/ui/button";
 import { cn } from "@/core/utils/cn";
+import { toSearchTokens, stringifyRelationProperty } from "@/features/codex/ui/codex-utils";
 
 type StatusFilterValue = CodexStatus | "all";
 
@@ -40,31 +41,6 @@ const STATUS_OPTIONS: { value: StatusFilterValue; label: string }[] = [
 
 
 const MAX_DROPDOWN_ITEMS = 8;
-
-function toSearchTokens(query: string): string[] {
-  return query
-    .trim()
-    .toLowerCase()
-    .split(/\s+/)
-    .filter((token) => token.length > 0);
-}
-
-function stringifyRelationProperty(key: string, value: unknown): string | null {
-  if (value === undefined || value === null || value === "") return null;
-  const normalizedValue = String(value).trim();
-  if (normalizedValue.length === 0) return null;
-
-  switch (key) {
-    case "role":
-      return `직책: ${normalizedValue}`;
-    case "proficiency":
-      return `숙련도: ${normalizedValue}`;
-    case "condition":
-      return `조건: ${normalizedValue}`;
-    default:
-      return `${key}: ${normalizedValue}`;
-  }
-}
 
 function entryIncludesToken(entry: CodexEntry, token: string): boolean {
   if (entry.name.toLowerCase().includes(token)) return true;

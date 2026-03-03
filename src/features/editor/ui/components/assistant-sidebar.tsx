@@ -1,11 +1,10 @@
 "use client";
 
+import type React from "react";
 import {
   AlertTriangle,
   Bookmark,
   Layers,
-  Sword,
-  User,
 } from "lucide-react";
 
 type AssistantTab = "codex" | "contradiction" | "foreshadow";
@@ -14,97 +13,17 @@ interface AssistantSidebarProps {
   isOpen: boolean;
   activeTab: AssistantTab;
   onTabChange: (tab: AssistantTab) => void;
+  codexContent?: React.ReactNode;
   width?: number;
   isResizing?: boolean;
 }
 
-const TABS: { id: AssistantTab; label: string; badge: string; icon: typeof Layers }[] = [
-  { id: "codex", label: "코덱스", badge: "12", icon: Layers },
+const TABS: { id: AssistantTab; label: string; badge?: string; icon: typeof Layers }[] = [
+  { id: "codex", label: "코덱스", icon: Layers },
   { id: "contradiction", label: "모순", badge: "3", icon: AlertTriangle },
   { id: "foreshadow", label: "복선", badge: "5", icon: Bookmark },
 ];
 
-function CodexPanel() {
-  return (
-    <div className="flex flex-col gap-[9px]">
-      <div
-        className="rounded-[11px] border p-3"
-        style={{
-          background: "var(--surface)",
-          borderColor: "var(--border-light)",
-        }}
-      >
-        <div className="mb-1 flex items-center gap-[9px]">
-          <div
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px]"
-            style={{
-              background: "rgba(59, 130, 246, 0.07)",
-              color: "var(--info)",
-            }}
-          >
-            <User size={18} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-base font-semibold">김서연 (주인공)</div>
-          </div>
-          <span
-            className="rounded-[5px] px-2 py-px text-[13px] font-medium"
-            style={{
-              background: "var(--bg-alt)",
-              color: "var(--ink-muted)",
-            }}
-          >
-            캐릭터
-          </span>
-        </div>
-        <p
-          className="text-[15px] leading-relaxed"
-          style={{ color: "var(--ink-light)" }}
-        >
-          17세 고등학생, 은발에 붉은 눈...
-        </p>
-      </div>
-
-      <div
-        className="rounded-[11px] border p-3"
-        style={{
-          background: "var(--surface)",
-          borderColor: "var(--border-light)",
-        }}
-      >
-        <div className="mb-1 flex items-center gap-[9px]">
-          <div
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px]"
-            style={{
-              background: "rgba(139, 92, 246, 0.07)",
-              color: "var(--purple)",
-            }}
-          >
-            <Sword size={18} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className="text-base font-semibold">파멸의 검</div>
-          </div>
-          <span
-            className="rounded-[5px] px-2 py-px text-[13px] font-medium"
-            style={{
-              background: "var(--bg-alt)",
-              color: "var(--ink-muted)",
-            }}
-          >
-            아이템
-          </span>
-        </div>
-        <p
-          className="text-[15px] leading-relaxed"
-          style={{ color: "var(--ink-light)" }}
-        >
-          고대 용족이 만든 저주받은 검...
-        </p>
-      </div>
-    </div>
-  );
-}
 
 function ContradictionPanel() {
   return (
@@ -300,6 +219,7 @@ export function AssistantSidebar({
   isOpen,
   activeTab,
   onTabChange,
+  codexContent,
   width = 362,
   isResizing = false,
 }: AssistantSidebarProps) {
@@ -341,26 +261,28 @@ export function AssistantSidebar({
               >
                 <Icon size={20} />
                 {tab.label}
-                <span
-                  className="rounded-[5px] px-[6px] py-px text-[13px]"
-                  style={{
-                    background: isActive
-                      ? "rgba(240, 98, 94, 0.08)"
-                      : "var(--bg-alt)",
-                    color: isActive ? "var(--coral)" : "var(--ink-muted)",
-                    fontWeight: 600,
-                  }}
-                >
-                  {tab.badge}
-                </span>
+                {tab.badge && (
+                  <span
+                    className="rounded-[5px] px-[6px] py-px text-[13px]"
+                    style={{
+                      background: isActive
+                        ? "rgba(240, 98, 94, 0.08)"
+                        : "var(--bg-alt)",
+                      color: isActive ? "var(--coral)" : "var(--ink-muted)",
+                      fontWeight: 600,
+                    }}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
               </button>
             );
           })}
         </div>
 
         {/* Tab content */}
-        <div className="flex-1 overflow-auto p-3">
-          {activeTab === "codex" && <CodexPanel />}
+        <div className="min-h-0 flex-1 overflow-auto p-3">
+          {activeTab === "codex" && codexContent}
           {activeTab === "contradiction" && <ContradictionPanel />}
           {activeTab === "foreshadow" && <ForeshadowPanel />}
         </div>

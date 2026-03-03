@@ -129,6 +129,7 @@ body {
   .animate-dialog-in,
   .animate-scale-in,
   .animate-slide-up,
+  .animate-slide-up-panel,
   .animate-fade-in {
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
@@ -269,6 +270,20 @@ body {
 
 .animate-scale-in {
   animation: scale-in 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Slide-up panel (codex sidebar detail) */
+@keyframes slide-up-panel {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.animate-slide-up-panel {
+  animation: slide-up-panel 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* Skeleton shimmer effect — reuses auth-shimmer keyframe */

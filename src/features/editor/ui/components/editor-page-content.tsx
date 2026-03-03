@@ -39,6 +39,7 @@ interface EditorPageContentProps {
   work: Work;
   episode: Episode;
   episodes: EpisodeSummary[];
+  codexSidebar?: React.ReactNode;
 }
 
 function updateCharCounts(editor: Editor) {
@@ -98,6 +99,7 @@ export function EditorPageContent({
   work,
   episode: initialEpisode,
   episodes: initialEpisodes,
+  codexSidebar,
 }: EditorPageContentProps) {
   const router = useRouter();
   const { addToast } = useToast();
@@ -432,11 +434,21 @@ export function EditorPageContent({
         event.preventDefault();
         handleManualSave();
       }
+
+      if (isMod && event.key === "k") {
+        event.preventDefault();
+        if (focusMode) setFocusMode(false);
+        setRightOpen(true);
+        setRightTab("codex");
+        requestAnimationFrame(() => {
+          window.dispatchEvent(new CustomEvent("codex-search-focus"));
+        });
+      }
     }
 
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [handleManualSave]);
+  }, [handleManualSave, focusMode]);
 
   // --- Stale data guard: in-place update if version drifted (browser back/forward cache) ---
   useEffect(() => {
@@ -849,6 +861,7 @@ export function EditorPageContent({
           isOpen={!focusMode && rightOpen}
           activeTab={rightTab}
           onTabChange={setRightTab}
+          codexContent={codexSidebar}
           width={rightResize.width}
           isResizing={rightResize.isDragging}
         />

@@ -18,21 +18,25 @@ describe("AssistantSidebar", () => {
     expect(screen.getByText("복선")).toBeInTheDocument();
   });
 
-  it("shows badge counts on tabs", () => {
+  it("shows badge counts on non-codex tabs", () => {
     render(<AssistantSidebar {...defaultProps} />);
 
-    expect(screen.getByText("12")).toBeInTheDocument();
+    // Codex tab no longer has a badge count
     expect(screen.getByText("3")).toBeInTheDocument();
     expect(screen.getByText("5")).toBeInTheDocument();
   });
 
-  it("shows codex content by default", () => {
-    render(<AssistantSidebar {...defaultProps} activeTab="codex" />);
+  it("renders codexContent slot when codex tab is active", () => {
+    render(
+      <AssistantSidebar
+        {...defaultProps}
+        activeTab="codex"
+        codexContent={<div data-testid="codex-slot">코덱스 콘텐츠</div>}
+      />,
+    );
 
-    expect(screen.getByText("김서연 (주인공)")).toBeInTheDocument();
-    expect(screen.getByText("파멸의 검")).toBeInTheDocument();
-    expect(screen.getByText("캐릭터")).toBeInTheDocument();
-    expect(screen.getByText("아이템")).toBeInTheDocument();
+    expect(screen.getByTestId("codex-slot")).toBeInTheDocument();
+    expect(screen.getByText("코덱스 콘텐츠")).toBeInTheDocument();
   });
 
   it("shows contradiction content when tab is active", () => {
