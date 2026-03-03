@@ -91,8 +91,8 @@ export function QuickCreateModal({
     if (!open || nested) return;
     listCodexEntriesAction({ workId }).then((entriesResult) => {
       if (entriesResult.success) setAvailableEntries(entriesResult.data.entries);
-    }).catch(() => {
-      // Relations list empty — core modal functionality still works
+    }).catch((error) => {
+      logger.warn("quick_create_modal.load_entries_failed", { workId }, error);
     });
   }, [open, nested, workId]);
 

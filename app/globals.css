@@ -343,31 +343,6 @@ body {
   background: rgba(255, 255, 255, 0.12);
 }
 
-/* Category picker dropdown below floating bar */
-.cpick {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 4px;
-  box-shadow: var(--shadow-md);
-  animation: fbar-in 0.1s ease-out;
-}
-
-.cpick button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 6px 10px;
-  border-radius: 5px;
-  font-size: 13px;
-  color: var(--ink);
-  transition: background 0.1s;
-}
-.cpick button:hover {
-  background: var(--bg-alt);
-}
-
 /* Skip link — visually hidden until focused */
 .skip-link {
   position: absolute;

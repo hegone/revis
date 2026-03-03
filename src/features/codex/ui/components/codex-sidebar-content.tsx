@@ -340,15 +340,23 @@ export function CodexSidebarContent({ workId, episodeText = "" }: CodexSidebarCo
       if (!entry) return;
 
       // Optimistic: prepend to allEntries (skip if already present)
+      let didUpdate = false;
+      let updatedEntries: CodexEntry[] = [];
       setAllEntries((prev) => {
         if (prev.some((e) => e.id === entry.id)) return prev;
         const next = [entry, ...prev];
+        didUpdate = true;
+        updatedEntries = next;
+        return next;
+      });
 
-        // Re-broadcast entities so editor highlights include the new entry
+      // Re-broadcast entities so editor highlights include the new entry
+      // (side effect kept outside the functional updater to stay pure)
+      if (didUpdate) {
         window.dispatchEvent(
           new CustomEvent("codex-entities-loaded", {
             detail: {
-              entities: next.map((e) => ({
+              entities: updatedEntries.map((e) => ({
                 id: e.id,
                 name: e.name,
                 color: entityIdToColor(e.id),
@@ -357,9 +365,7 @@ export function CodexSidebarContent({ workId, episodeText = "" }: CodexSidebarCo
             },
           }),
         );
-
-        return next;
-      });
+      }
 
       // Background sync to get full server state (including links)
       fetchEntriesAndLinks().catch((syncError) => {

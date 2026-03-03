@@ -144,7 +144,7 @@ export function createEntityHighlightPlugin(
 
 /**
  * Updates the set of highlighted entities. Triggers a decoration rebuild
- * with debounce (500ms) when called repeatedly.
+ * with debounce (100ms) when called repeatedly.
  */
 export function setHighlightEntities(
   view: EditorView,

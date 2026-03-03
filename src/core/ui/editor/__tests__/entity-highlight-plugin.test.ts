@@ -120,7 +120,7 @@ describe("entity-highlight-plugin", () => {
     view.destroy();
   });
 
-  it("fires onEntityClick when a decorated span is clicked", () => {
+  it("creates decorated span with correct data-entity-id attribute", () => {
     const onEntityClick = vi.fn();
     const plugin = createEntityHighlightPlugin({ onEntityClick });
     const view = createEditorView("홍길동이 갔다", plugin);
