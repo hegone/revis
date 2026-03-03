@@ -4,6 +4,7 @@ import { useState, useCallback, useRef, useEffect } from "react";
 import type { CodexCategory, CodexEntry } from "@/core/types/codex";
 import { Modal } from "@/core/ui/modal";
 import { Button } from "@/core/ui/button";
+import { logger } from "@/core/utils/logger";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
 import { quickCreateEntryAction } from "@/features/codex/actions";
 import { useToast } from "@/core/ui/toast";
@@ -26,20 +27,11 @@ export function QuickCreateModal({ open, onClose, workId, defaultCategory, onCre
   const { addToast } = useToast();
   const nameInputRef = useRef<HTMLInputElement>(null);
 
-  const [selectedCategory, setSelectedCategory] = useState<CodexCategory | null>(defaultCategory ?? null);
+  const [userSelectedCategory, setUserSelectedCategory] = useState<CodexCategory | null>(null);
   const [entryName, setEntryName] = useState("");
   const [creating, setCreating] = useState(false);
 
-  // Reset selectedCategory when modal opens or defaultCategory changes
-  const [prevOpen, setPrevOpen] = useState(open);
-  const [prevDefaultCategory, setPrevDefaultCategory] = useState(defaultCategory);
-  if (open !== prevOpen || defaultCategory !== prevDefaultCategory) {
-    setPrevOpen(open);
-    setPrevDefaultCategory(defaultCategory);
-    if (open) {
-      setSelectedCategory(defaultCategory ?? null);
-    }
-  }
+  const selectedCategory = defaultCategory ?? userSelectedCategory;
 
   // Focus name input when step 2 appears
   useEffect(() => {
@@ -49,10 +41,10 @@ export function QuickCreateModal({ open, onClose, workId, defaultCategory, onCre
   }, [selectedCategory]);
 
   const resetState = useCallback(() => {
-    setSelectedCategory(defaultCategory ?? null);
+    setUserSelectedCategory(null);
     setEntryName("");
     setCreating(false);
-  }, [defaultCategory]);
+  }, []);
 
   const handleClose = useCallback(() => {
     resetState();
@@ -64,24 +56,34 @@ export function QuickCreateModal({ open, onClose, workId, defaultCategory, onCre
 
     setCreating(true);
 
-    const actionResult = await quickCreateEntryAction({
-      workId,
-      category: selectedCategory,
-      name: entryName.trim(),
-    });
+    try {
+      const actionResult = await quickCreateEntryAction({
+        workId,
+        category: selectedCategory,
+        name: entryName.trim(),
+      });
 
-    if (actionResult.success) {
-      onCreated(actionResult.data.entry);
-      addToast("설정이 생성되었습니다.", "success");
-      handleClose();
-    } else {
-      setCreating(false);
-      const errorCode = actionResult.error.code;
-      if (errorCode === "PLAN_LIMIT_EXCEEDED") {
-        addToast("플랜 한도에 도달했습니다.", "error");
+      if (actionResult.success) {
+        onCreated(actionResult.data.entry);
+        addToast("설정이 생성되었습니다.", "success");
+        handleClose();
       } else {
-        addToast(actionResult.error.message, "error");
+        setCreating(false);
+        const errorCode = actionResult.error.code;
+        if (errorCode === "PLAN_LIMIT_EXCEEDED") {
+          addToast("플랜 한도에 도달했습니다.", "error");
+        } else {
+          addToast(actionResult.error.message, "error");
+        }
       }
+    } catch (error) {
+      setCreating(false);
+      logger.error(
+        "codex_quick_create_modal.submit_failed",
+        { workId, category: selectedCategory },
+        error,
+      );
+      addToast("설정 생성 중 오류가 발생했습니다.", "error");
     }
   }, [selectedCategory, entryName, creating, workId, onCreated, addToast, handleClose]);
 
@@ -99,7 +101,7 @@ export function QuickCreateModal({ open, onClose, workId, defaultCategory, onCre
             <button
               key={cat}
               type="button"
-              onClick={() => setSelectedCategory(cat)}
+              onClick={() => setUserSelectedCategory(cat)}
               className={cn(
                 "flex flex-col items-center gap-2 rounded-xl border border-border p-4 transition-all duration-200",
                 "hover:border-coral hover:bg-coral-light/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50 focus-visible:ring-offset-2",
@@ -122,7 +124,7 @@ export function QuickCreateModal({ open, onClose, workId, defaultCategory, onCre
           ) : (
             <button
               type="button"
-              onClick={() => setSelectedCategory(null)}
+              onClick={() => setUserSelectedCategory(null)}
               className="inline-flex items-center gap-1.5 rounded-lg bg-bg-alt px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:bg-bg-alt/80"
             >
               <CategoryIcon category={selectedCategory} size={16} showBackground />

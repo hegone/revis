@@ -8,6 +8,7 @@ import type { CodexTemplate } from "@/features/codex/ui/codex-constants";
 import { CATEGORY_TEMPLATES } from "@/features/codex/ui/codex-constants";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
 import { EntryLinkForm } from "@/features/codex/ui/components/entry-link-form";
+import { QuickCreateModal } from "@/features/codex/ui/components/quick-create-modal";
 import {
   createCodexEntryAction,
   createEntryLinkAction,
@@ -17,6 +18,7 @@ import {
 import { Button } from "@/core/ui/button";
 import { useToast } from "@/core/ui/toast";
 import { cn } from "@/core/utils/cn";
+import { logger } from "@/core/utils/logger";
 
 const CATEGORIES: CodexCategory[] = [
   "character", "place", "item", "skill", "organization", "event",
@@ -50,21 +52,29 @@ export default function NewCodexEntryPage() {
   const [pendingLinks, setPendingLinks] = useState<PendingLink[]>([]);
   const [showLinkForm, setShowLinkForm] = useState(false);
 
+  // Quick-create modal state for creating new target entries
+  const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const [quickCreateCategory, setQuickCreateCategory] = useState<CodexCategory | null>(null);
+
   // Fetch presets and entries for relationship form
   useEffect(() => {
     async function fetchData() {
-      const [presetsResult, entriesResult] = await Promise.all([
-        listPresetsAction({}),
-        listCodexEntriesAction({ workId }),
-      ]);
-      if (presetsResult.success) {
-        setPresets(presetsResult.data.presets);
-      }
-      if (entriesResult.success) {
-        setAllEntries(entriesResult.data.entries);
+      try {
+        const [presetsResult, entriesResult] = await Promise.all([
+          listPresetsAction({}),
+          listCodexEntriesAction({ workId }),
+        ]);
+        if (presetsResult.success) {
+          setPresets(presetsResult.data.presets);
+        }
+        if (entriesResult.success) {
+          setAllEntries(entriesResult.data.entries);
+        }
+      } catch (error) {
+        logger.warn("codex_new_entry_page.relationships_preload_failed", { workId }, error);
       }
     }
-    fetchData();
+    void fetchData();
   }, [workId]);
 
   useEffect(() => {
@@ -90,58 +100,78 @@ export default function NewCodexEntryPage() {
     if (!selectedCategory || !entryName.trim() || creating) return;
 
     setCreating(true);
-    const attributes: Record<string, unknown> = {};
+    try {
+      const attributes: Record<string, unknown> = {};
 
-    if (selectedTemplate?.defaults.grade) {
-      attributes.grade = selectedTemplate.defaults.grade;
-    }
-    if (selectedTemplate?.defaults.attributes) {
-      Object.assign(attributes, selectedTemplate.defaults.attributes);
-    }
+      if (selectedTemplate?.defaults.grade) {
+        attributes.grade = selectedTemplate.defaults.grade;
+      }
+      if (selectedTemplate?.defaults.attributes) {
+        Object.assign(attributes, selectedTemplate.defaults.attributes);
+      }
 
-    const actionResult = await createCodexEntryAction({
-      workId,
-      category: selectedCategory,
-      name: entryName.trim(),
-      status: selectedTemplate?.defaults.status ?? "draft",
-      attributes: Object.keys(attributes).length > 0 ? attributes : undefined,
-    });
+      const actionResult = await createCodexEntryAction({
+        workId,
+        category: selectedCategory,
+        name: entryName.trim(),
+        status: selectedTemplate?.defaults.status ?? "draft",
+        attributes: Object.keys(attributes).length > 0 ? attributes : undefined,
+      });
 
-    if (actionResult.success) {
+      if (!actionResult.success) {
+        setCreating(false);
+        const errorCode = actionResult.error.code;
+        if (errorCode === "PLAN_LIMIT_EXCEEDED") {
+          addToast("플랜 한도에 도달했습니다.", "error");
+        } else {
+          addToast(actionResult.error.message, "error");
+        }
+        return;
+      }
+
       const newEntryId = actionResult.data.entry.id;
 
       // Create pending links in parallel — count failures to warn the user.
       if (pendingLinks.length > 0) {
-        const linkResults = await Promise.all(
-          pendingLinks.map((link) =>
-            createEntryLinkAction({
-              workId,
-              fromEntryId: newEntryId,
-              toEntryId: link.toEntryId,
-              presetId: link.presetId,
-              meta: link.meta,
-              note: link.note,
-              startEpisode: link.startEpisode,
-              endEpisode: link.endEpisode,
-            }),
-          ),
-        );
-        const failedCount = linkResults.filter((r) => !r.success).length;
-        if (failedCount > 0) {
-          addToast(`관계 ${failedCount}개를 추가하지 못했습니다.`, "error");
+        try {
+          const linkResults = await Promise.all(
+            pendingLinks.map((link) =>
+              createEntryLinkAction({
+                workId,
+                fromEntryId: newEntryId,
+                toEntryId: link.toEntryId,
+                presetId: link.presetId,
+                meta: link.meta,
+                note: link.note,
+                startEpisode: link.startEpisode,
+                endEpisode: link.endEpisode,
+              }),
+            ),
+          );
+          const failedCount = linkResults.filter((r) => !r.success).length;
+          if (failedCount > 0) {
+            addToast(`관계 ${failedCount}개를 추가하지 못했습니다.`, "error");
+          }
+        } catch (error) {
+          logger.warn(
+            "codex_new_entry_page.pending_links_create_failed",
+            { workId, pendingLinksCount: pendingLinks.length },
+            error,
+          );
+          addToast("관계를 추가하지 못했습니다.", "error");
         }
       }
 
       addToast("설정이 생성되었습니다.", "success");
       router.push(`/codex/${workId}/${newEntryId}`);
-    } else {
+    } catch (error) {
+      logger.error(
+        "codex_new_entry_page.submit_failed",
+        { workId, category: selectedCategory },
+        error,
+      );
       setCreating(false);
-      const errorCode = actionResult.error.code;
-      if (errorCode === "PLAN_LIMIT_EXCEEDED") {
-        addToast("플랜 한도에 도달했습니다.", "error");
-      } else {
-        addToast(actionResult.error.message, "error");
-      }
+      addToast("설정 생성 중 오류가 발생했습니다.", "error");
     }
   }, [selectedCategory, entryName, creating, selectedTemplate, workId, pendingLinks, router, addToast]);
 
@@ -352,6 +382,10 @@ export default function NewCodexEntryPage() {
                     availableEntries={allEntries}
                     onSubmit={handleAddPendingLink}
                     onCancel={() => setShowLinkForm(false)}
+                    onQuickCreate={(targetCat) => {
+                      setQuickCreateCategory(targetCat);
+                      setQuickCreateOpen(true);
+                    }}
                   />
                 ) : (
                   <button
@@ -385,6 +419,19 @@ export default function NewCodexEntryPage() {
           </div>
         )}
       </div>
+
+      <QuickCreateModal
+        open={quickCreateOpen}
+        onClose={() => {
+          setQuickCreateOpen(false);
+          setQuickCreateCategory(null);
+        }}
+        workId={workId}
+        defaultCategory={quickCreateCategory ?? undefined}
+        onCreated={(newEntry) => {
+          setAllEntries((prev) => [newEntry, ...prev]);
+        }}
+      />
     </main>
   );
 }

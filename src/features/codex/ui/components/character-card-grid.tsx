@@ -11,7 +11,7 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { SortableContext, rectSortingStrategy, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import type { CodexEntry, CharacterRelation } from "@/core/types/codex";
+import type { CodexEntry } from "@/core/types/codex";
 import { EmptyState } from "@/core/ui/empty-state";
 import { CharacterCard } from "@/features/codex/ui/components/character-card";
 import { CharacterListRow } from "@/features/codex/ui/components/character-list-row";
@@ -71,7 +71,7 @@ function sortCharacters(
 interface CharacterCardGridProps {
   characters: CodexEntry[];
   workId: string;
-  relations: CharacterRelation[];
+  linkCountMap: Map<string, number>;
   hasSearchQuery?: boolean;
   epRange: { from: number | null; to: number | null };
   viewMode?: CodexViewMode;
@@ -84,7 +84,7 @@ interface CharacterCardGridProps {
 export function CharacterCardGrid({
   characters,
   workId,
-  relations,
+  linkCountMap,
   hasSearchQuery,
   epRange,
   viewMode = "grid",
@@ -93,22 +93,32 @@ export function CharacterCardGrid({
   characterSort = "updated",
   onCharacterSortChange,
 }: CharacterCardGridProps) {
-  // Direction state — reset to default when sort key changes
-  const [sortDir, setSortDir] = useState<"asc" | "desc">(DEFAULT_SORT_DIR[characterSort]);
-  const [prevCharSort, setPrevCharSort] = useState(characterSort);
-  if (prevCharSort !== characterSort) {
-    setPrevCharSort(characterSort);
-    setSortDir(DEFAULT_SORT_DIR[characterSort]);
-  }
+  const [sortState, setSortState] = useState<{
+    sortKey: CharacterSortKey;
+    dir: "asc" | "desc";
+  }>(() => ({
+    sortKey: characterSort,
+    dir: DEFAULT_SORT_DIR[characterSort],
+  }));
+
+  const effectiveSortDir =
+    sortState.sortKey === characterSort ? sortState.dir : DEFAULT_SORT_DIR[characterSort];
 
   const handleDirectionToggle = useCallback(() => {
-    setSortDir((prev) => (prev === "asc" ? "desc" : "asc"));
-  }, []);
+    setSortState((prev) => {
+      const baseDir =
+        prev.sortKey === characterSort ? prev.dir : DEFAULT_SORT_DIR[characterSort];
+      return {
+        sortKey: characterSort,
+        dir: baseDir === "asc" ? "desc" : "asc",
+      };
+    });
+  }, [characterSort]);
 
   // Compute algorithmic sort first so DnD baseline matches visual order
   const algorithmicSorted = useMemo(
-    () => sortCharacters(characters, characterSort, sortDir),
-    [characters, characterSort, sortDir],
+    () => sortCharacters(characters, characterSort, effectiveSortDir),
+    [characters, characterSort, effectiveSortDir],
   );
 
   // Per-section DnD + sort order — pass sorted entries so first drag preserves visual order
@@ -120,13 +130,6 @@ export function CharacterCardGrid({
     if (hasCustomOrder) return dndOrdered;
     return algorithmicSorted;
   }, [algorithmicSorted, dndOrdered, hasCustomOrder]);
-
-  const getRelationsForCharacter = useMemo(() => {
-    return (characterId: string) =>
-      relations.filter(
-        (rel) => rel.characterAId === characterId || rel.characterBId === characterId,
-      );
-  }, [relations]);
 
   const entryIds = useMemo(() => sorted.map((c) => c.id), [sorted]);
 
@@ -154,7 +157,7 @@ export function CharacterCardGrid({
   const handleSortChange = useCallback(
     (value: CharacterSortKey) => {
       clearCustomOrder();
-      setSortDir(DEFAULT_SORT_DIR[value]);
+      setSortState({ sortKey: value, dir: DEFAULT_SORT_DIR[value] });
       onCharacterSortChange?.(value);
     },
     [clearCustomOrder, onCharacterSortChange],
@@ -205,7 +208,7 @@ export function CharacterCardGrid({
             value={characterSort}
             onChange={handleSortChange}
             customActive={hasCustomOrder}
-            direction={sortDir}
+            direction={effectiveSortDir}
             onDirectionToggle={handleDirectionToggle}
           />
         )}
@@ -241,7 +244,7 @@ export function CharacterCardGrid({
                     <CharacterCard
                       entry={character}
                       workId={workId}
-                      relations={getRelationsForCharacter(character.id)}
+                      linkCount={linkCountMap.get(character.id) ?? 0}
                       epRange={epRange}
                     />
                   </div>

@@ -3,7 +3,7 @@
 import { useState, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { Search } from "lucide-react";
-import type { CodexEntry, CharacterRelation, CodexChangelog, CodexEntryLink } from "@/core/types/codex";
+import type { CodexEntry, CodexChangelog, CodexEntryLink } from "@/core/types/codex";
 import { EmptyState } from "@/core/ui/empty-state";
 import { CodexHeader } from "@/features/codex/ui/components/codex-header";
 import { CodexStatsBar } from "@/features/codex/ui/components/codex-stats-bar";
@@ -11,24 +11,20 @@ import { CharacterCardGrid } from "@/features/codex/ui/components/character-card
 import { WorldEntryList } from "@/features/codex/ui/components/world-entry-list";
 import { CodexTableView } from "@/features/codex/ui/components/codex-table-view";
 import { useCodexFilters } from "@/features/codex/ui/hooks/use-codex-filters";
-import { listCharacterRelationsAction } from "@/features/codex/actions";
 
 interface CodexPageContentProps {
   workId: string;
   initialEntries: CodexEntry[];
-  initialRelations: CharacterRelation[];
   initialEntryLinks?: CodexEntryLink[];
 }
 
 export function CodexPageContent({
   workId,
   initialEntries,
-  initialRelations,
   initialEntryLinks = [],
 }: CodexPageContentProps) {
   const router = useRouter();
   const [entries, setEntries] = useState(initialEntries);
-  const [relations, setRelations] = useState(initialRelations);
   const [entryLinks] = useState(initialEntryLinks);
   const [recentChanges] = useState<CodexChangelog[]>([]);
 
@@ -60,33 +56,19 @@ export function CodexPageContent({
   );
 
   const handleEntryCreated = useCallback(
-    async (newEntry: CodexEntry) => {
+    (newEntry: CodexEntry) => {
       setEntries((prev) => [newEntry, ...prev]);
-
-      if (newEntry.category === "character") {
-        const relResult = await listCharacterRelationsAction({ workId });
-        if (relResult.success) {
-          setRelations(relResult.data.relations);
-        }
-      }
     },
-    [workId],
+    [],
   );
 
   const handleEntryUpdated = useCallback(
-    async (updatedEntry: CodexEntry) => {
+    (updatedEntry: CodexEntry) => {
       setEntries((prev) =>
         prev.map((e) => (e.id === updatedEntry.id ? updatedEntry : e)),
       );
-
-      if (updatedEntry.category === "character") {
-        const relResult = await listCharacterRelationsAction({ workId });
-        if (relResult.success) {
-          setRelations(relResult.data.relations);
-        }
-      }
     },
-    [workId],
+    [],
   );
 
   const handleEntryDeleted = useCallback(
@@ -156,7 +138,7 @@ export function CodexPageContent({
             <CharacterCardGrid
               characters={filters.filteredCharacters}
               workId={workId}
-              relations={relations}
+              linkCountMap={linkCountMap}
               hasSearchQuery={filters.search.trim().length > 0}
               epRange={filters.epRange}
               viewMode={filters.viewMode}

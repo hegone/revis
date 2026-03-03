@@ -15,7 +15,6 @@ export const CATEGORY_FIELDS: Record<CodexCategory, CategoryField[]> = {
     { key: "appearance", label: "외모", pills: true, placeholder: "Enter로 추가" },
     { key: "age", label: "나이" },
     { key: "personality", label: "성격", pills: true, placeholder: "Enter로 추가" },
-    { key: "affiliation", label: "소속", pills: true, placeholder: "Enter로 추가" },
     { key: "traits", label: "특징", pills: true, placeholder: "Enter로 추가" },
   ],
   place: [
@@ -30,14 +29,12 @@ export const CATEGORY_FIELDS: Record<CodexCategory, CategoryField[]> = {
     { key: "traits", label: "특징", pills: true, placeholder: "Enter로 추가" },
   ],
   skill: [
-    { key: "user", label: "사용자" },
     { key: "effect", label: "효과" },
     { key: "condition", label: "발동 조건" },
     { key: "cooldown", label: "쿨타임" },
     { key: "traits", label: "특징", pills: true, placeholder: "Enter로 추가" },
   ],
   organization: [
-    { key: "leader", label: "수장" },
     { key: "scale", label: "규모" },
     { key: "traits", label: "특징", pills: true, placeholder: "Enter로 추가" },
     { key: "base", label: "근거지" },
@@ -46,7 +43,6 @@ export const CATEGORY_FIELDS: Record<CodexCategory, CategoryField[]> = {
     { key: "traits", label: "특징", pills: true, placeholder: "Enter로 추가" },
   ],
   faction: [
-    { key: "leader", label: "수장" },
     { key: "territory", label: "영토" },
     { key: "scale", label: "규모" },
     { key: "ideology", label: "이념" },
@@ -78,7 +74,6 @@ export const CATEGORY_FIELDS: Record<CodexCategory, CategoryField[]> = {
   title: [
     { key: "rank", label: "등급" },
     { key: "requirement", label: "획득 조건" },
-    { key: "holder", label: "보유자" },
     { key: "traits", label: "특징", pills: true, placeholder: "Enter로 추가" },
   ],
 };

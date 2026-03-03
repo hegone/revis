@@ -7,6 +7,7 @@ import {
   parseAsStringLiteral,
 } from "nuqs";
 import type { CodexCategory, CodexEntry, CodexStatus } from "@/core/types/codex";
+import { logger } from "@/core/utils/logger";
 import type { WorldSortKey } from "@/features/codex/ui/components/world-entry-list";
 import { searchCodexEntriesAction } from "@/features/codex/actions";
 
@@ -141,6 +142,11 @@ export function useCodexFilters(
   const [serverResults, setServerResults] = useState<CodexEntry[] | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const requestIdRef = useRef(0);
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, []);
 
   const setSearch = useCallback(
     (value: string) => {
@@ -161,15 +167,20 @@ export function useCodexFilters(
       const currentRequestId = ++requestIdRef.current;
 
       debounceRef.current = setTimeout(async () => {
-        const result = await searchCodexEntriesAction({
-          workId,
-          query: trimmed,
-          status: statusFilter === "all" ? undefined : statusFilter,
-        });
+        let result: Awaited<ReturnType<typeof searchCodexEntriesAction>> | undefined;
+        try {
+          result = await searchCodexEntriesAction({
+            workId,
+            query: trimmed,
+            status: statusFilter === "all" ? undefined : statusFilter,
+          });
+        } catch (error) {
+          logger.warn("codex_filters.server_search_failed", { workId, statusFilter }, error);
+        }
 
         if (requestIdRef.current !== currentRequestId) return;
 
-        if (result.success) {
+        if (result?.success) {
           setServerResults(result.data.entries);
         }
         setSearching(false);
@@ -237,14 +248,24 @@ export function useCodexFilters(
       if (saved && (VIEW_VALUES as readonly string[]).includes(saved)) {
         void setViewModeUrl(saved === "grid" ? null : saved);
       }
-    } catch { /* localStorage unavailable */ }
+    } catch (error) {
+      logger.debug("codex_filters.view_mode_restore_failed", {
+        message: error instanceof Error ? error.message : String(error),
+      });
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only
   }, []);
 
   const setViewMode = useCallback(
     (value: CodexViewMode) => {
       void setViewModeUrl(value === "grid" ? null : value);
-      try { localStorage.setItem("codex-view-mode", value); } catch { /* localStorage unavailable */ }
+      try {
+        localStorage.setItem("codex-view-mode", value);
+      } catch (error) {
+        logger.debug("codex_filters.view_mode_persist_failed", {
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
     },
     [setViewModeUrl],
   );

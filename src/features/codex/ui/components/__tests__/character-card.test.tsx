@@ -42,10 +42,7 @@ describe("CharacterCard", () => {
   const defaultProps = {
     entry: MOCK_CHARACTER,
     workId: "work-1",
-    isProtagonist: false,
-    relations: [],
-    recentChanges: [],
-    characterNames: new Map<string, string>(),
+    linkCount: 0,
     epRange: { from: null, to: null },
   };
 

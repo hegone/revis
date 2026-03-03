@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { NuqsTestingAdapter } from "nuqs/adapters/testing";
-import type { CodexEntry, CharacterRelation } from "@/core/types/codex";
+import type { CodexEntry } from "@/core/types/codex";
 import { ToastProvider } from "@/core/ui/toast";
 import { CodexPageContent } from "@/features/codex/ui/components/codex-page-content";
 
@@ -43,10 +43,6 @@ vi.mock("@/features/codex/actions", () => ({
   searchCodexEntriesAction: vi.fn().mockResolvedValue({
     success: true,
     data: { entries: [] },
-  }),
-  listCharacterRelationsAction: vi.fn().mockResolvedValue({
-    success: true,
-    data: { relations: [] },
   }),
 }));
 
@@ -113,8 +109,6 @@ const MOCK_ENTRIES: CodexEntry[] = [
   },
 ];
 
-const MOCK_RELATIONS: CharacterRelation[] = [];
-
 function renderPage(
   overrides: Partial<React.ComponentProps<typeof CodexPageContent>> = {},
   searchParams: Record<string, string> = {},
@@ -125,7 +119,6 @@ function renderPage(
         <CodexPageContent
           workId="work-1"
           initialEntries={MOCK_ENTRIES}
-          initialRelations={MOCK_RELATIONS}
           {...overrides}
         />
       </ToastProvider>

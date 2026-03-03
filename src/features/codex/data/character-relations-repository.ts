@@ -1,3 +1,8 @@
+/**
+ * @deprecated This entire module is deprecated. Use `codex-entry-links-repository.ts` instead.
+ * Retained only for potential data migration scripts. Will be removed after
+ * `character_relations` table is dropped.
+ */
 import { z } from "zod";
 import type { CharacterRelation } from "@/core/types/codex";
 import { characterRelationRecordSchema } from "@/core/types/codex";

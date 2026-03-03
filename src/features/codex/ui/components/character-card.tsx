@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { CodexEntry, CharacterRelation } from "@/core/types/codex";
+import type { CodexEntry } from "@/core/types/codex";
 import { GradeBadge } from "@/features/codex/ui/components/grade-badge";
 import { CodexStatusBadge } from "@/features/codex/ui/components/codex-status-badge";
 import { CategoryIcon } from "@/features/codex/ui/components/category-icon";
@@ -11,7 +11,7 @@ import { cn } from "@/core/utils/cn";
 interface CharacterCardProps {
   entry: CodexEntry;
   workId: string;
-  relations: CharacterRelation[];
+  linkCount: number;
   epRange: { from: number | null; to: number | null };
 }
 
@@ -32,21 +32,25 @@ function getGradientColor(grade: string | undefined): string {
   return GRADE_GRADIENT_COLORS[grade] ?? "from-border/30 to-transparent";
 }
 
-
-
 export function CharacterCard({
   entry,
   workId,
-  relations,
+  linkCount,
   epRange,
 }: CharacterCardProps) {
   const attrs = entry.attributes;
   const grade = typeof attrs.grade === "string" ? attrs.grade : undefined;
   const role = typeof attrs.role === "string" ? attrs.role : undefined;
   const affiliation = typeof attrs.affiliation === "string" ? attrs.affiliation : undefined;
-  const appearance = typeof attrs.appearance === "string" ? attrs.appearance : undefined;
+  const appearance = Array.isArray(attrs.appearance)
+    ? attrs.appearance.filter((v) => typeof v === "string").join(", ")
+    : typeof attrs.appearance === "string"
+      ? attrs.appearance
+      : undefined;
   const age = typeof attrs.age === "string" ? attrs.age : undefined;
-  const skills = Array.isArray(attrs.traits) ? (attrs.traits as string[]) : undefined;
+  const traits = Array.isArray(attrs.traits)
+    ? attrs.traits.filter((v) => typeof v === "string")
+    : undefined;
   const inRange = isInEpRange(entry, epRange);
   const hasActiveRange = epRange.from !== null || epRange.to !== null;
   const dimmed = hasActiveRange && !inRange;
@@ -55,8 +59,6 @@ export function CharacterCard({
   const inlineAttrs: { label: string; value: string }[] = [];
   if (affiliation) inlineAttrs.push({ label: "소속", value: affiliation });
   if (age) inlineAttrs.push({ label: "나이", value: age });
-
-  const relationCount = relations.length;
   const hasEpisodeRange = entry.firstEpisode || entry.lastEpisode;
 
   return (
@@ -135,18 +137,18 @@ export function CharacterCard({
             {entry.firstEpisode ?? "?"} – {entry.lastEpisode ?? "?"}화
           </span>
         )}
-        {skills && skills.length > 0 && (
+        {traits && traits.length > 0 && (
           <div className="flex flex-wrap gap-1.5">
-            {skills.slice(0, 3).map((skill) => (
-              <span key={skill} className="rounded-full bg-coral-light px-2.5 py-0.5 text-xs font-medium text-coral">
-                {skill}
+            {traits.slice(0, 3).map((trait) => (
+              <span key={trait} className="rounded-full bg-coral-light px-2.5 py-0.5 text-xs font-medium text-coral">
+                {trait}
               </span>
             ))}
-            {skills.length > 3 && <span className="text-xs">+{skills.length - 3}</span>}
+            {traits.length > 3 && <span className="text-xs">+{traits.length - 3}</span>}
           </div>
         )}
-        {relationCount > 0 && (
-          <span className="ml-auto text-xs">관계 {relationCount}</span>
+        {linkCount > 0 && (
+          <span className="ml-auto text-xs">관계 {linkCount}</span>
         )}
       </div>
     </Link>
