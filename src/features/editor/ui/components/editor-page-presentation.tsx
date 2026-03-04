@@ -51,53 +51,51 @@ export type PendingNavTarget =
   | { type: "back" }
   | { type: "episode"; episodeId: string };
 
-interface EditorPagePresentationProps {
-  workId: string;
-  episode: Episode;
-  episodeTitle: string | null;
-  currentStatus: EpisodeStatus;
-  editorInstance: Editor | null;
-  sidebarEpisodes: EpisodeSummary[];
+interface EditorCharCounts {
+  charCount: number;
+  charCountWithSpaces: number;
+  paragraphCount: number;
+}
+
+interface EditorLayoutState {
   leftOpen: boolean;
   rightOpen: boolean;
   focusMode: boolean;
   rightTab: "codex" | "contradiction" | "foreshadow";
+  leftResize: ReturnType<typeof useResizable>;
+  rightResize: ReturnType<typeof useResizable>;
+}
+
+interface EditorTransitionState {
   creatingEpisode: boolean;
   isSwitchingEpisode: boolean;
+  pendingNavTarget: PendingNavTarget | null;
+  setPendingNavTarget: Dispatch<SetStateAction<PendingNavTarget | null>>;
+}
+
+interface EditorSaveState {
   versions: VersionMetadata[];
   versionsLoading: boolean;
   saveState: "idle" | "dirty" | "saving" | "saved" | "error";
   lastSavedAt: Date | null;
+}
+
+interface EditorDisplayState {
   fontId: string;
   fontSize: number;
   currentFontCss: string;
   documentSettings: EditorDocumentSettings;
   targetChars: number;
-  charCounts: {
-    charCount: number;
-    charCountWithSpaces: number;
-    paragraphCount: number;
-  };
-  textSelectionBar?: ReactNode;
-  codexSidebar?: ReactNode;
-  leftResize: ReturnType<typeof useResizable>;
-  rightResize: ReturnType<typeof useResizable>;
-  pendingNavTarget: PendingNavTarget | null;
-  setPendingNavTarget: Dispatch<SetStateAction<PendingNavTarget | null>>;
+  charCounts: EditorCharCounts;
+}
+
+interface EditorActionHandlers {
   onTitleChange: (title: string) => Promise<void>;
   onStatusChange: (status: EpisodeStatus) => Promise<void>;
-  onManualSave: () => void;
-  onRetrySave: () => void;
-  onRollback: (versionNo: number) => Promise<void>;
-  onLoadVersions: () => Promise<void>;
   onToggleLeftPanel: () => void;
   onToggleRightPanel: () => void;
   onToggleFocusMode: () => void;
   onNavigateBack: () => void;
-  onFontChange: (fontId: string) => void;
-  onFontSizeChange: (size: number) => void;
-  onDocumentSettingsChange: (settings: EditorDocumentSettings) => void;
-  onExportTxt: () => void;
   onCreateEpisode: () => Promise<void>;
   onRenameEpisode: (episodeId: string, title: string) => Promise<void>;
   onDeleteEpisode: (episodeId: string) => Promise<void>;
@@ -106,8 +104,40 @@ interface EditorPagePresentationProps {
   onEditorUpdate: (editor: Editor) => void;
   onEditorReady: (editor: Editor) => void;
   onRightTabChange: (tab: "codex" | "contradiction" | "foreshadow") => void;
+}
+
+interface EditorSaveHandlers {
+  onManualSave: () => void;
+  onRetrySave: () => void;
+  onRollback: (versionNo: number) => Promise<void>;
+  onLoadVersions: () => Promise<void>;
   onSaveAndLeave: () => Promise<void>;
+}
+
+interface EditorDisplayHandlers {
+  onFontChange: (fontId: string) => void;
+  onFontSizeChange: (size: number) => void;
+  onDocumentSettingsChange: (settings: EditorDocumentSettings) => void;
+  onExportTxt: () => void;
   onTargetChange: (target: number) => void;
+}
+
+interface EditorPagePresentationProps {
+  workId: string;
+  episode: Episode;
+  episodeTitle: string | null;
+  currentStatus: EpisodeStatus;
+  editorInstance: Editor | null;
+  sidebarEpisodes: EpisodeSummary[];
+  layout: EditorLayoutState;
+  transitions: EditorTransitionState;
+  saveState: EditorSaveState;
+  display: EditorDisplayState;
+  actions: EditorActionHandlers;
+  saveActions: EditorSaveHandlers;
+  displayActions: EditorDisplayHandlers;
+  textSelectionBar?: ReactNode;
+  codexSidebar?: ReactNode;
 }
 
 /**
@@ -120,53 +150,64 @@ export function EditorPagePresentation({
   currentStatus,
   editorInstance,
   sidebarEpisodes,
-  leftOpen,
-  rightOpen,
-  focusMode,
-  rightTab,
-  creatingEpisode,
-  isSwitchingEpisode,
-  versions,
-  versionsLoading,
+  layout,
+  transitions,
   saveState,
-  lastSavedAt,
-  fontId,
-  fontSize,
-  currentFontCss,
-  documentSettings,
-  targetChars,
-  charCounts,
+  display,
+  actions,
+  saveActions,
+  displayActions,
   textSelectionBar,
   codexSidebar,
-  leftResize,
-  rightResize,
-  pendingNavTarget,
-  setPendingNavTarget,
-  onTitleChange,
-  onStatusChange,
-  onManualSave,
-  onRetrySave,
-  onRollback,
-  onLoadVersions,
-  onToggleLeftPanel,
-  onToggleRightPanel,
-  onToggleFocusMode,
-  onNavigateBack,
-  onFontChange,
-  onFontSizeChange,
-  onDocumentSettingsChange,
-  onExportTxt,
-  onCreateEpisode,
-  onRenameEpisode,
-  onDeleteEpisode,
-  onReorderEpisodes,
-  onEpisodeClick,
-  onEditorUpdate,
-  onEditorReady,
-  onRightTabChange,
-  onSaveAndLeave,
-  onTargetChange,
 }: EditorPagePresentationProps) {
+  const {
+    leftOpen,
+    rightOpen,
+    focusMode,
+    rightTab,
+    leftResize,
+    rightResize,
+  } = layout;
+  const {
+    creatingEpisode,
+    isSwitchingEpisode,
+    pendingNavTarget,
+    setPendingNavTarget,
+  } = transitions;
+  const { versions, versionsLoading, saveState: saveStatus, lastSavedAt } = saveState;
+  const {
+    fontId,
+    fontSize,
+    currentFontCss,
+    documentSettings,
+    targetChars,
+    charCounts,
+  } = display;
+  const {
+    onTitleChange,
+    onStatusChange,
+    onToggleLeftPanel,
+    onToggleRightPanel,
+    onToggleFocusMode,
+    onNavigateBack,
+    onCreateEpisode,
+    onRenameEpisode,
+    onDeleteEpisode,
+    onReorderEpisodes,
+    onEpisodeClick,
+    onEditorUpdate,
+    onEditorReady,
+    onRightTabChange,
+  } = actions;
+  const { onManualSave, onRetrySave, onRollback, onLoadVersions, onSaveAndLeave } = saveActions;
+  const {
+    onFontChange,
+    onFontSizeChange,
+    onDocumentSettingsChange,
+    onExportTxt,
+    onTargetChange,
+  } = displayActions;
+
   return (
     <div className="flex h-screen flex-col bg-bg font-sans text-ink">
       {/* Full-screen loading overlay for episode creation/navigation */}
@@ -187,7 +228,7 @@ export function EditorPagePresentation({
         episodeNumber={episode.episodeNumber}
         episodeTitle={episodeTitle}
         currentStatus={currentStatus}
-        saveState={saveState}
+        saveState={saveStatus}
         lastSavedAt={lastSavedAt}
         leftPanelOpen={leftOpen}
         rightPanelOpen={rightOpen}

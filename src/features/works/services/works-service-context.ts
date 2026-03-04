@@ -1,11 +1,12 @@
-import type { AuthenticatedUser } from "@/core/auth/auth-session";
+import type {
+  AuthenticatedUser,
+  ServerSupabaseClient,
+} from "@/core/auth/auth-session";
 import { episodeVersionsRepository as defaultEpisodeVersionsRepository } from "@/features/works/data/episode-versions-repository";
 import { episodesRepository as defaultEpisodesRepository } from "@/features/works/data/episodes-repository";
 import { worksRepository as defaultWorksRepository } from "@/features/works/data/works-repository";
 
-export type ServerSupabaseClient = Awaited<
-  ReturnType<typeof import("@/core/db/supabase/server").createServerSupabaseClient>
->;
+export type { ServerSupabaseClient };
 
 /**
  * Represents dependencies required by works service functions.

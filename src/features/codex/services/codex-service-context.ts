@@ -1,10 +1,11 @@
-import type { AuthenticatedUser } from "@/core/auth/auth-session";
+import type {
+  AuthenticatedUser,
+  ServerSupabaseClient,
+} from "@/core/auth/auth-session";
 import type { CodexChangelog, CodexEntry } from "@/core/types/codex";
 import type { UserPlan } from "@/core/types/work";
 
-export type ServerSupabaseClient = Awaited<
-  ReturnType<typeof import("@/core/db/supabase/server").createServerSupabaseClient>
->;
+export type { ServerSupabaseClient };
 
 export type UsersRepository = {
   getUserPlanById: (

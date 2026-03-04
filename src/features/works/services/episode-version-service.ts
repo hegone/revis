@@ -5,7 +5,7 @@ import { computeEditorCharCounts } from "@/core/utils/text-metrics";
 import { logger } from "@/core/utils/logger";
 import { episodesRepository as defaultEpisodesRepository } from "@/features/works/data/episodes-repository";
 import { episodeVersionsRepository as defaultEpisodeVersionsRepository } from "@/features/works/data/episode-versions-repository";
-import { RepositoryError } from "@/features/works/data/repository-error";
+import { RepositoryError } from "@/core/db/repository-error";
 import { worksRepository as defaultWorksRepository } from "@/features/works/data/works-repository";
 
 type ServerSupabaseClient = Awaited<

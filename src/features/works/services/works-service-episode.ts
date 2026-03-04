@@ -8,7 +8,7 @@ import type {
 import type { ActionResult } from "@/core/types/api-error";
 import { computeEditorCharCounts } from "@/core/utils/text-metrics";
 import { logger } from "@/core/utils/logger";
-import { RepositoryError } from "@/features/works/data/repository-error";
+import { RepositoryError } from "@/core/db/repository-error";
 import { loadActiveWorkForUser } from "@/features/works/services/works-service-active-work";
 import {
   defaultEpisodesRepository,

@@ -422,7 +422,7 @@ export function MarketingFeaturesSection() {
                   width: 42,
                   height: 42,
                   borderRadius: 11,
-                  background: `${feature.color}10`,
+                  background: `color-mix(in srgb, ${feature.color} 10%, transparent)`,
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "center",

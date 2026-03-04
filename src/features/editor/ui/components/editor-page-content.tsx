@@ -716,52 +716,66 @@ export function EditorPageContent({
       currentStatus={currentStatus}
       editorInstance={editorInstance}
       sidebarEpisodes={sidebarEpisodes}
-      leftOpen={leftOpen}
-      rightOpen={rightOpen}
-      focusMode={focusMode}
-      rightTab={rightTab}
-      creatingEpisode={creatingEpisode}
-      isSwitchingEpisode={isSwitchingEpisode}
-      versions={versions}
-      versionsLoading={versionsLoading}
-      saveState={autosave.saveState}
-      lastSavedAt={autosave.lastSavedAt}
-      fontId={fontId}
-      fontSize={fontSize}
-      currentFontCss={currentFont.css}
-      documentSettings={documentSettings}
-      targetChars={targetChars}
-      charCounts={charCounts}
+      layout={{
+        leftOpen,
+        rightOpen,
+        focusMode,
+        rightTab,
+        leftResize,
+        rightResize,
+      }}
+      transitions={{
+        creatingEpisode,
+        isSwitchingEpisode,
+        pendingNavTarget,
+        setPendingNavTarget,
+      }}
+      saveState={{
+        versions,
+        versionsLoading,
+        saveState: autosave.saveState,
+        lastSavedAt: autosave.lastSavedAt,
+      }}
+      display={{
+        fontId,
+        fontSize,
+        currentFontCss: currentFont.css,
+        documentSettings,
+        targetChars,
+        charCounts,
+      }}
+      actions={{
+        onTitleChange: handleTitleChange,
+        onStatusChange: handleStatusChange,
+        onToggleLeftPanel: handleToggleLeftPanel,
+        onToggleRightPanel: handleToggleRightPanel,
+        onToggleFocusMode: handleToggleFocusMode,
+        onNavigateBack: handleNavigateBack,
+        onCreateEpisode: handleCreateEpisode,
+        onRenameEpisode: handleRenameEpisode,
+        onDeleteEpisode: handleDeleteEpisode,
+        onReorderEpisodes: handleReorderEpisodes,
+        onEpisodeClick: handleEpisodeClick,
+        onEditorUpdate: handleEditorUpdate,
+        onEditorReady: handleEditorReady,
+        onRightTabChange: setRightTab,
+      }}
+      saveActions={{
+        onManualSave: handleManualSave,
+        onRetrySave: autosave.retrySave,
+        onRollback: handleRollback,
+        onLoadVersions: handleLoadVersions,
+        onSaveAndLeave: handleSaveAndLeave,
+      }}
+      displayActions={{
+        onFontChange: handleFontChange,
+        onFontSizeChange: handleFontSizeChange,
+        onDocumentSettingsChange: handleDocumentSettingsChange,
+        onExportTxt: handleExportTxt,
+        onTargetChange: handleTargetChange,
+      }}
       textSelectionBar={textSelectionBar}
       codexSidebar={codexSidebar}
-      leftResize={leftResize}
-      rightResize={rightResize}
-      pendingNavTarget={pendingNavTarget}
-      setPendingNavTarget={setPendingNavTarget}
-      onTitleChange={handleTitleChange}
-      onStatusChange={handleStatusChange}
-      onManualSave={handleManualSave}
-      onRetrySave={autosave.retrySave}
-      onRollback={handleRollback}
-      onLoadVersions={handleLoadVersions}
-      onToggleLeftPanel={handleToggleLeftPanel}
-      onToggleRightPanel={handleToggleRightPanel}
-      onToggleFocusMode={handleToggleFocusMode}
-      onNavigateBack={handleNavigateBack}
-      onFontChange={handleFontChange}
-      onFontSizeChange={handleFontSizeChange}
-      onDocumentSettingsChange={handleDocumentSettingsChange}
-      onExportTxt={handleExportTxt}
-      onCreateEpisode={handleCreateEpisode}
-      onRenameEpisode={handleRenameEpisode}
-      onDeleteEpisode={handleDeleteEpisode}
-      onReorderEpisodes={handleReorderEpisodes}
-      onEpisodeClick={handleEpisodeClick}
-      onEditorUpdate={handleEditorUpdate}
-      onEditorReady={handleEditorReady}
-      onRightTabChange={setRightTab}
-      onSaveAndLeave={handleSaveAndLeave}
-      onTargetChange={handleTargetChange}
     />
   );
 }

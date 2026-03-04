@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { EDITOR_FONTS, DEFAULT_DOCUMENT_SETTINGS, DEFAULT_CHAR_TARGET } from "@/features/editor/types";
+import {
+  EDITOR_FONTS,
+  EDITOR_FONT_SIZES,
+  DEFAULT_DOCUMENT_SETTINGS,
+  DEFAULT_CHAR_TARGET,
+} from "@/features/editor/types";
 import type { EditorDocumentSettings } from "@/features/editor/types";
 import { logger } from "@/core/utils/logger";
 
@@ -12,8 +17,20 @@ function applyStoredPrefs(
   setSize: (size: number) => void,
   setSettings: (fn: (prev: EditorDocumentSettings) => EditorDocumentSettings) => void,
 ) {
-  if (typeof prefs.fontId === "string") setFont(prefs.fontId);
-  if (typeof prefs.fontSize === "number" && prefs.fontSize > 0) setSize(prefs.fontSize);
+  if (
+    typeof prefs.fontId === "string"
+    && EDITOR_FONTS.some((font) => font.id === prefs.fontId)
+  ) {
+    setFont(prefs.fontId);
+  }
+
+  if (
+    typeof prefs.fontSize === "number"
+    && EDITOR_FONT_SIZES.some((fontSize) => fontSize === prefs.fontSize)
+  ) {
+    setSize(prefs.fontSize);
+  }
+
   if (prefs.documentSettings && typeof prefs.documentSettings === "object") {
     setSettings((prev) => ({ ...prev, ...(prefs.documentSettings as Partial<EditorDocumentSettings>) }));
   }
@@ -40,12 +57,15 @@ function readStoredTargetChars(): number {
   return parsed;
 }
 
+const DEFAULT_FONT_ID = EDITOR_FONTS[0]?.id ?? "noto-sans";
+const DEFAULT_FONT_SIZE = EDITOR_FONT_SIZES.find((size) => size === 16) ?? EDITOR_FONT_SIZES[0] ?? 16;
+
 /**
  * Owns editor display preferences persisted in localStorage.
  */
 export function useEditorDisplayPreferences() {
-  const [fontId, setFontId] = useState("noto-sans");
-  const [fontSize, setFontSize] = useState(16);
+  const [fontId, setFontId] = useState(DEFAULT_FONT_ID);
+  const [fontSize, setFontSize] = useState<number>(DEFAULT_FONT_SIZE);
   const [documentSettings, setDocumentSettings] = useState<EditorDocumentSettings>(
     DEFAULT_DOCUMENT_SETTINGS,
   );
@@ -111,7 +131,20 @@ export function useEditorDisplayPreferences() {
     [persistPrefs],
   );
 
-  const [targetChars, setTargetChars] = useState(readStoredTargetChars);
+  const [targetChars, setTargetChars] = useState(DEFAULT_CHAR_TARGET);
+
+  // Hydrate persisted char target after mount to avoid SSR/client render divergence.
+  useEffect(() => {
+    const storedTargetChars = readStoredTargetChars();
+    if (storedTargetChars === DEFAULT_CHAR_TARGET) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      setTargetChars(storedTargetChars);
+    }, 0);
+    return () => window.clearTimeout(timeoutId);
+  }, []);
 
   const handleTargetChange = useCallback((target: number) => {
     setTargetChars(target);

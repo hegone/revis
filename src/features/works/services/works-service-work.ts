@@ -3,7 +3,7 @@ import type { ActionResult } from "@/core/types/api-error";
 import type { CreateWorkInput, UpdateWorkInput, Work } from "@/core/types/work";
 import { userPlanSchema } from "@/core/types/work";
 import { logger } from "@/core/utils/logger";
-import { RepositoryError } from "@/features/works/data/repository-error";
+import { RepositoryError } from "@/core/db/repository-error";
 import { loadActiveWorkForUser } from "@/features/works/services/works-service-active-work";
 import { type WorksServiceContext, getWorksRepository } from "@/features/works/services/works-service-context";
 import {

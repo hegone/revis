@@ -1,24 +1,22 @@
+import {
+  createUnexpectedApiError,
+  createWorkNotFoundApiError,
+} from "@/core/types/api-error";
 import type { ApiError } from "@/core/types/api-error";
-import { RepositoryError } from "@/features/works/data/repository-error";
+import { RepositoryError } from "@/core/db/repository-error";
 
 /**
  * Builds the generic fallback error returned for unexpected failures.
  */
 export function createUnexpectedError(): ApiError {
-  return {
-    code: "UNEXPECTED_ERROR",
-    message: "요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.",
-  };
+  return createUnexpectedApiError();
 }
 
 /**
  * Builds a standardized not-found error for work resources.
  */
 export function createWorkNotFoundError(): ApiError {
-  return {
-    code: "NOT_FOUND",
-    message: "작품을 찾을 수 없습니다.",
-  };
+  return createWorkNotFoundApiError();
 }
 
 /**
