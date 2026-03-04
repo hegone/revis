@@ -29,8 +29,21 @@ STABLE
 SECURITY INVOKER
 SET search_path = public
 AS $$
-  WITH pattern AS (
-    SELECT '%' || input_query || '%' AS keyword_pattern
+  WITH escaped_query AS (
+    SELECT
+      REPLACE(
+        REPLACE(
+          REPLACE(input_query, E'\\', E'\\\\'),
+          '%',
+          E'\\%'
+        ),
+        '_',
+        E'\\_'
+      ) AS escaped_keyword_query
+  ),
+  pattern AS (
+    SELECT '%' || escaped_keyword_query || '%' AS keyword_pattern
+    FROM escaped_query
   )
   SELECT entry.*
   FROM public.codex_entries AS entry
@@ -44,15 +57,15 @@ AS $$
       || ' ' || COALESCE(entry.description, '')
       || ' ' || COALESCE(entry.attributes::text, '')
       || ' ' || COALESCE(array_to_string(entry.speech_samples, ' '), '')
-    ) ILIKE pattern.keyword_pattern
+    ) ILIKE pattern.keyword_pattern ESCAPE E'\\'
     AND (
-      entry.name ILIKE pattern.keyword_pattern
-      OR COALESCE(entry.description, '') ILIKE pattern.keyword_pattern
-      OR entry.attributes::text ILIKE pattern.keyword_pattern
+      entry.name ILIKE pattern.keyword_pattern ESCAPE E'\\'
+      OR COALESCE(entry.description, '') ILIKE pattern.keyword_pattern ESCAPE E'\\'
+      OR entry.attributes::text ILIKE pattern.keyword_pattern ESCAPE E'\\'
       OR EXISTS (
         SELECT 1
         FROM UNNEST(entry.speech_samples) AS sample
-        WHERE sample ILIKE pattern.keyword_pattern
+        WHERE sample ILIKE pattern.keyword_pattern ESCAPE E'\\'
       )
     )
   ORDER BY
