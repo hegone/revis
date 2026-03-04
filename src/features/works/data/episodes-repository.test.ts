@@ -216,3 +216,121 @@ describe("episodesRepository.autosaveEpisodeForWork", () => {
     });
   });
 });
+
+describe("episodesRepository.deleteEpisodeForWork", () => {
+  const WORK_ID = "ecafba6f-f6a4-412c-a507-9de05804d6dc";
+  const EPISODE_ID = "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef";
+
+  it("deletes an episode and returns canonical reordered summaries from RPC", async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: [
+        {
+          id: "31bb9184-b357-449b-95e2-cf36b32f5fdb",
+          work_id: WORK_ID,
+          episode_number: 0,
+          episode_type: "prologue",
+          title: "프롤로그",
+          char_count: 0,
+          char_count_with_spaces: 0,
+          status: "draft",
+          writing_time_seconds: 0,
+          version: 1,
+          last_snapshot_at: null,
+          created_at: "2026-03-04T11:00:00.000Z",
+          updated_at: "2026-03-04T11:00:00.000Z",
+        },
+        {
+          id: "972fd25f-f1d6-4a4a-b217-51d7e4470cef",
+          work_id: WORK_ID,
+          episode_number: 1,
+          episode_type: "main",
+          title: "1화",
+          char_count: 1200,
+          char_count_with_spaces: 1500,
+          status: "draft",
+          writing_time_seconds: 0,
+          version: 3,
+          last_snapshot_at: null,
+          created_at: "2026-03-04T11:01:00.000Z",
+          updated_at: "2026-03-04T11:01:00.000Z",
+        },
+      ],
+      error: null,
+    });
+
+    const fakeSupabaseClient = {
+      rpc,
+    } as unknown as Parameters<typeof episodesRepository.deleteEpisodeForWork>[0];
+
+    const result = await episodesRepository.deleteEpisodeForWork(
+      fakeSupabaseClient,
+      {
+        workId: WORK_ID,
+        episodeId: EPISODE_ID,
+      },
+    );
+
+    expect(rpc).toHaveBeenCalledWith("delete_episode_and_reorder_work_episodes", {
+      p_work_id: WORK_ID,
+      p_episode_id: EPISODE_ID,
+    });
+    expect(result).toEqual([
+      {
+        id: "31bb9184-b357-449b-95e2-cf36b32f5fdb",
+        workId: WORK_ID,
+        episodeNumber: 0,
+        episodeType: "prologue",
+        title: "프롤로그",
+        charCount: 0,
+        charCountWithSpaces: 0,
+        status: "draft",
+        writingTimeSeconds: 0,
+        version: 1,
+        lastSnapshotAt: null,
+        createdAt: "2026-03-04T11:00:00.000Z",
+        updatedAt: "2026-03-04T11:00:00.000Z",
+      },
+      {
+        id: "972fd25f-f1d6-4a4a-b217-51d7e4470cef",
+        workId: WORK_ID,
+        episodeNumber: 1,
+        episodeType: "main",
+        title: "1화",
+        charCount: 1200,
+        charCountWithSpaces: 1500,
+        status: "draft",
+        writingTimeSeconds: 0,
+        version: 3,
+        lastSnapshotAt: null,
+        createdAt: "2026-03-04T11:01:00.000Z",
+        updatedAt: "2026-03-04T11:01:00.000Z",
+      },
+    ]);
+  });
+
+  it("returns null when RPC reports episode_not_found", async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: null,
+      error: {
+        code: "P0001",
+        message: "episode_not_found",
+        details: null,
+        hint: null,
+      },
+    });
+
+    const fakeSupabaseClient = {
+      rpc,
+    } as unknown as Parameters<typeof episodesRepository.deleteEpisodeForWork>[0];
+
+    const result = await episodesRepository.deleteEpisodeForWork(
+      fakeSupabaseClient,
+      {
+        workId: WORK_ID,
+        episodeId: EPISODE_ID,
+      },
+    );
+
+    expect(result).toBeNull();
+  });
+});

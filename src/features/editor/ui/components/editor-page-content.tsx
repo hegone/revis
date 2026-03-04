@@ -628,20 +628,10 @@ export function EditorPageContent({
     async (episodeId: string) => {
       const rollbackSnapshot = [...sidebarEpisodes];
 
-      // Optimistic: remove immediately and renumber
-      const remaining = sidebarEpisodes
-        .filter((ep) => ep.id !== episodeId)
-        .sort((a, b) => a.episodeNumber - b.episodeNumber)
-        .map((ep, idx) => ({ ...ep, episodeNumber: idx + 1 }));
+      // Optimistic: remove immediately, then sync with server-canonical list.
+      const remaining = sidebarEpisodes.filter((ep) => ep.id !== episodeId);
 
       setSidebarEpisodes(remaining);
-      addToast("회차가 삭제되었습니다.");
-
-      if (episodeId === episode.id) {
-        router.push(`/works/${work.id}`);
-      }
-
-      // Server: delete then renumber
       const deleteResult = await deleteEpisodeAction({
         workId: work.id,
         episodeId,
@@ -652,13 +642,13 @@ export function EditorPageContent({
         return;
       }
 
-      const reorderResult = await reorderEpisodesAction({
-        workId: work.id,
-        episodeIds: remaining.map((ep) => ep.id),
-      });
+      const canonicalEpisodes = deleteResult.data.episodes;
+      lastConfirmedEpisodesRef.current = canonicalEpisodes;
+      setSidebarEpisodes(canonicalEpisodes);
+      addToast("회차가 삭제되었습니다.");
 
-      if (reorderResult.success) {
-        setSidebarEpisodes(reorderResult.data.episodes);
+      if (episodeId === episode.id) {
+        router.push(`/works/${work.id}`);
       }
     },
     [work.id, episode.id, sidebarEpisodes, router, addToast],
