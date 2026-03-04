@@ -28,10 +28,12 @@ import {
 } from "lucide-react";
 import type { EpisodeSummary } from "@/core/types/episode";
 import { useClickOutside } from "@/core/hooks/use-click-outside";
+import { isDragSortKey, sortEpisodesByKey } from "@/core/utils/episode-sort";
+import type { EpisodeSortKey } from "@/core/utils/episode-sort";
 import { SortableEpisodeItem } from "./sortable-episode-item";
 import { EpisodeDragOverlay } from "./episode-drag-overlay";
 
-type SortKey = "number-desc" | "number-asc" | "title-asc" | "status";
+type SortKey = Exclude<EpisodeSortKey, "updated-desc">;
 
 const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: "number-desc", label: "최신순" },
@@ -39,40 +41,6 @@ const SORT_OPTIONS: { key: SortKey; label: string }[] = [
   { key: "title-asc", label: "제목순" },
   { key: "status", label: "상태순" },
 ];
-
-const STATUS_ORDER: Record<string, number> = {
-  draft: 0,
-  reviewing: 1,
-  proofread: 2,
-  ready: 3,
-  published: 4,
-};
-
-function sortEpisodes(episodes: EpisodeSummary[], sortKey: SortKey): EpisodeSummary[] {
-  const copy = [...episodes];
-  switch (sortKey) {
-    case "number-desc":
-      return copy.sort((a, b) => b.episodeNumber - a.episodeNumber);
-    case "number-asc":
-      return copy.sort((a, b) => a.episodeNumber - b.episodeNumber);
-    case "title-asc":
-      return copy.sort((a, b) => {
-        const aTitle = a.title ?? `${a.episodeNumber}화`;
-        const bTitle = b.title ?? `${b.episodeNumber}화`;
-        return aTitle.localeCompare(bTitle, "ko");
-      });
-    case "status":
-      return copy.sort(
-        (a, b) =>
-          (STATUS_ORDER[a.status] ?? 99) - (STATUS_ORDER[b.status] ?? 99),
-      );
-  }
-}
-
-/** DnD is only meaningful when sorting by episode number */
-function isDragSortKey(key: SortKey): boolean {
-  return key === "number-desc" || key === "number-asc";
-}
 
 /** Korean screen reader announcements for drag-and-drop */
 const KOREAN_ANNOUNCEMENTS = {
@@ -162,7 +130,7 @@ export function EpisodeSidebar({
   }, [renamingId, renameDraft, episodes, onRenameEpisode]);
 
   const sortedEpisodes = useMemo(
-    () => sortEpisodes(episodes, sortKey),
+    () => sortEpisodesByKey(episodes, sortKey),
     [episodes, sortKey],
   );
 
@@ -228,7 +196,7 @@ export function EpisodeSidebar({
       if (!over || active.id === over.id) return;
 
       // arrayMove on the current display order (respects asc/desc)
-      const displayEpisodes = sortEpisodes(episodes, sortKey);
+      const displayEpisodes = sortEpisodesByKey(episodes, sortKey);
       const oldIndex = displayEpisodes.findIndex((ep) => ep.id === active.id);
       const newIndex = displayEpisodes.findIndex((ep) => ep.id === over.id);
 

@@ -1,5 +1,5 @@
 import type { Episode } from "@/core/types/episode";
-import { sortEpisodesByKey, isDragSortKey } from "./sort-utils";
+import { sortEpisodesByKey, isDragSortKey } from "./episode-sort";
 
 const makeEpisode = (overrides: Partial<Episode>): Episode => ({
   id: "ep-1",
@@ -77,6 +77,17 @@ describe("sortEpisodesByKey", () => {
       "reviewing",
       "published",
     ]);
+  });
+
+  it("preserves input order when status ranks are equal", () => {
+    const sameStatusEpisodes = [
+      makeEpisode({ id: "a", episodeNumber: 2, status: "draft" }),
+      makeEpisode({ id: "b", episodeNumber: 1, status: "draft" }),
+      makeEpisode({ id: "c", episodeNumber: 3, status: "reviewing" }),
+    ];
+
+    const sorted = sortEpisodesByKey(sameStatusEpisodes, "status");
+    expect(sorted.map((ep) => ep.id)).toEqual(["a", "b", "c"]);
   });
 
   it("sorts by updatedAt descending", () => {
