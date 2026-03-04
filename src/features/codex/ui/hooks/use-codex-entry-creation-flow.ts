@@ -192,7 +192,6 @@ export function useCodexEntryCreationFlow({
           mapCreateInput ? mapCreateInput(baseInput) : baseInput,
         );
         if (!actionResult.success || !actionResult.data?.entry) {
-          setCreating(false);
           const errorCode = actionResult.error?.code;
           if (errorCode === "PLAN_LIMIT_EXCEEDED") {
             addToast("플랜 한도에 도달했습니다.", "error");
@@ -237,7 +236,6 @@ export function useCodexEntryCreationFlow({
         await onCreated(createdEntry);
         return createdEntry;
       } catch (error) {
-        setCreating(false);
         logger.error(
           `${actionContext}.submit_failed`,
           { workId, category: selectedCategory },
@@ -245,6 +243,8 @@ export function useCodexEntryCreationFlow({
         );
         addToast("설정 생성 중 오류가 발생했습니다.", "error");
         return null;
+      } finally {
+        setCreating(false);
       }
     },
     [
