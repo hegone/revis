@@ -109,6 +109,14 @@ export function EditorPageContent({
   const lastConfirmedEpisodesRef = useRef(initialEpisodes);
   const [currentStatus, setCurrentStatus] = useState<EpisodeStatus>(episode.status);
 
+  // Commit current sidebar state as the rollback target for future failures.
+  const commitSidebarSnapshot = useCallback(() => {
+    setSidebarEpisodes((current) => {
+      lastConfirmedEpisodesRef.current = current;
+      return current;
+    });
+  }, []);
+
   // Version history
   const [versions, setVersions] = useState<VersionMetadata[]>([]);
 
@@ -283,11 +291,14 @@ export function EditorPageContent({
       });
       if (!titleResult.success) {
         addToast("제목 변경에 실패했습니다.", "error");
-        setEpisodeTitle(episode.title);
+        const confirmedTitle = lastConfirmedEpisodesRef.current.find((ep) => ep.id === episode.id)?.title ?? episode.title;
+        setEpisodeTitle(confirmedTitle);
         setSidebarEpisodes(lastConfirmedEpisodesRef.current);
+      } else {
+        commitSidebarSnapshot();
       }
     },
-    [work.id, episode.id, episode.title, addToast],
+    [work.id, episode.id, episode.title, addToast, commitSidebarSnapshot],
   );
 
   const handleStatusChange = useCallback(
@@ -306,11 +317,14 @@ export function EditorPageContent({
       });
       if (!statusResult.success) {
         addToast("상태 변경에 실패했습니다.", "error");
-        setCurrentStatus(episode.status);
+        const confirmedStatus = lastConfirmedEpisodesRef.current.find((ep) => ep.id === episode.id)?.status ?? episode.status;
+        setCurrentStatus(confirmedStatus);
         setSidebarEpisodes(lastConfirmedEpisodesRef.current);
+      } else {
+        commitSidebarSnapshot();
       }
     },
-    [work.id, episode.id, episode.status, addToast],
+    [work.id, episode.id, episode.status, addToast, commitSidebarSnapshot],
   );
 
   const [versionsLoading, setVersionsLoading] = useState(false);
@@ -523,10 +537,13 @@ export function EditorPageContent({
         text: newEpisode.contentText ?? "",
       });
 
+      // Snapshot sidebar so the new episode context starts with a fresh confirmed baseline
+      commitSidebarSnapshot();
+
       // Update URL without server navigation
       window.history.pushState(null, "", `/editor/${work.id}/${targetEpisodeId}`);
     },
-    [editorApi, work.id, addToast, writingTimer],
+    [editorApi, work.id, addToast, writingTimer, commitSidebarSnapshot],
   );
 
   const handleSaveAndLeave = useCallback(async () => {
@@ -617,10 +634,15 @@ export function EditorPageContent({
       if (!renameResult.success) {
         addToast("제목 변경에 실패했습니다.", "error");
         setSidebarEpisodes(lastConfirmedEpisodesRef.current);
-        if (episodeId === episode.id) setEpisodeTitle(episode.title);
+        if (episodeId === episode.id) {
+          const confirmedTitle = lastConfirmedEpisodesRef.current.find((ep) => ep.id === episode.id)?.title ?? episode.title;
+          setEpisodeTitle(confirmedTitle);
+        }
+      } else {
+        commitSidebarSnapshot();
       }
     },
-    [work.id, episode.id, episode.title, addToast],
+    [work.id, episode.id, episode.title, addToast, commitSidebarSnapshot],
   );
 
   // --- Delete episode from sidebar ---
