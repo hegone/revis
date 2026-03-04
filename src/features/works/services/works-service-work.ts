@@ -4,7 +4,10 @@ import type { CreateWorkInput, UpdateWorkInput, Work } from "@/core/types/work";
 import { userPlanSchema } from "@/core/types/work";
 import { logger } from "@/core/utils/logger";
 import { RepositoryError } from "@/core/db/repository-error";
-import { loadActiveWorkForUser } from "@/features/works/services/works-service-active-work";
+import {
+  invalidateActiveWorkLookupCacheForUser,
+  loadActiveWorkForUser,
+} from "@/features/works/services/works-service-active-work";
 import { type WorksServiceContext, getWorksRepository } from "@/features/works/services/works-service-context";
 import {
   createUnexpectedError,
@@ -48,13 +51,32 @@ export async function getWorkForUser(
   input: { workId: string; includeArchived?: boolean },
   context: WorksServiceContext,
 ): Promise<ActionResult<{ work: Work }>> {
-  const worksRepository = getWorksRepository(context);
+  const includeArchived = input.includeArchived ?? false;
 
   try {
+    if (!includeArchived) {
+      const activeWorkResult = await loadActiveWorkForUser(
+        { workId: input.workId },
+        context,
+      );
+      if (!activeWorkResult.success) {
+        return {
+          success: false,
+          error: activeWorkResult.error,
+        };
+      }
+
+      return {
+        success: true,
+        data: { work: activeWorkResult.data.work },
+      };
+    }
+
+    const worksRepository = getWorksRepository(context);
     const work = await worksRepository.getWorkByIdForUser(context.supabaseClient, {
       userId: context.user.id,
       workId: input.workId,
-      includeArchived: input.includeArchived ?? false,
+      includeArchived,
     });
 
     if (!work) {
@@ -172,17 +194,21 @@ export async function updateWorkForUser(
     );
 
     if (!updatedWork) {
+      invalidateActiveWorkLookupCacheForUser({ workId: input.workId }, context);
       return {
         success: false,
         error: createWorkNotFoundError(),
       };
     }
 
+    invalidateActiveWorkLookupCacheForUser({ workId: input.workId }, context);
+
     return {
       success: true,
       data: { work: updatedWork },
     };
   } catch (error: unknown) {
+    invalidateActiveWorkLookupCacheForUser({ workId: input.workId }, context);
     logger.error("works_service.update_work.failed", { userId: context.user.id }, error);
     return {
       success: false,
@@ -207,17 +233,21 @@ export async function archiveWorkForUser(
     );
 
     if (!archivedWork) {
+      invalidateActiveWorkLookupCacheForUser({ workId: input.workId }, context);
       return {
         success: false,
         error: createWorkNotFoundError(),
       };
     }
 
+    invalidateActiveWorkLookupCacheForUser({ workId: input.workId }, context);
+
     return {
       success: true,
       data: { work: archivedWork },
     };
   } catch (error: unknown) {
+    invalidateActiveWorkLookupCacheForUser({ workId: input.workId }, context);
     logger.error("works_service.archive_work.failed", { userId: context.user.id }, error);
     return {
       success: false,

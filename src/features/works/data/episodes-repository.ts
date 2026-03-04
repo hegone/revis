@@ -15,6 +15,11 @@ type ServerSupabaseClient = Awaited<
   ReturnType<typeof import("@/core/db/supabase/server").createServerSupabaseClient>
 >;
 
+const EPISODE_SELECT_COLUMNS =
+  "id, work_id, episode_number, episode_type, title, content_json, content_text, char_count, char_count_with_spaces, status, writing_time_seconds, version, last_snapshot_at, created_at, updated_at";
+const EPISODE_SUMMARY_SELECT_COLUMNS =
+  "id, work_id, episode_number, episode_type, title, char_count, char_count_with_spaces, status, writing_time_seconds, version, last_snapshot_at, created_at, updated_at";
+
 const episodeStatsRecordSchema = z.object({
   work_id: z.string().uuid(),
   episode_count: z.number().int().nonnegative(),
@@ -305,9 +310,10 @@ export const episodesRepository: EpisodesRepository = {
   async listEpisodesByWorkForUser(supabaseClient, { workId }) {
     const { data, error } = await supabaseClient
       .from("episodes")
-      .select("*")
+      .select(EPISODE_SELECT_COLUMNS)
       .eq("work_id", workId)
-      .order("episode_number", { ascending: true });
+      .order("episode_number", { ascending: true })
+      .order("id", { ascending: true });
 
     if (error) {
       throw createRepositoryError(
@@ -331,11 +337,10 @@ export const episodesRepository: EpisodesRepository = {
   async listEpisodeSummariesByWorkForUser(supabaseClient, { workId }) {
     const { data, error } = await supabaseClient
       .from("episodes")
-      .select(
-        "id, work_id, episode_number, episode_type, title, char_count, char_count_with_spaces, status, writing_time_seconds, version, last_snapshot_at, created_at, updated_at",
-      )
+      .select(EPISODE_SUMMARY_SELECT_COLUMNS)
       .eq("work_id", workId)
-      .order("episode_number", { ascending: true });
+      .order("episode_number", { ascending: true })
+      .order("id", { ascending: true });
 
     if (error) {
       throw createRepositoryError(
@@ -359,7 +364,7 @@ export const episodesRepository: EpisodesRepository = {
   async getEpisodeByIdForWork(supabaseClient, { workId, episodeId }) {
     const { data, error } = await supabaseClient
       .from("episodes")
-      .select("*")
+      .select(EPISODE_SELECT_COLUMNS)
       .eq("id", episodeId)
       .eq("work_id", workId)
       .maybeSingle();

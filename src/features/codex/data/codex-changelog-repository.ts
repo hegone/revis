@@ -8,6 +8,9 @@ type ServerSupabaseClient = Awaited<
   ReturnType<typeof import("@/core/db/supabase/server").createServerSupabaseClient>
 >;
 
+const CODEX_CHANGELOG_SELECT_COLUMNS =
+  "id, codex_entry_id, episode_id, change_type, field_name, old_value, new_value, confirmed_by_author, created_at";
+
 function mapCodexChangelogRecord(
   record: z.infer<typeof codexChangelogRecordSchema>,
 ): CodexChangelog {
@@ -93,9 +96,10 @@ export const codexChangelogRepository: CodexChangelogRepository = {
   async listChangelogForEntry(supabaseClient, entryId, limit = 50) {
     const { data, error } = await supabaseClient
       .from("codex_changelog")
-      .select("*")
+      .select(CODEX_CHANGELOG_SELECT_COLUMNS)
       .eq("codex_entry_id", entryId)
       .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
       .limit(limit);
 
     if (error) {
@@ -120,9 +124,10 @@ export const codexChangelogRepository: CodexChangelogRepository = {
   async listRecentChangelogForWork(supabaseClient, workId, limit = 50) {
     const { data, error } = await supabaseClient
       .from("codex_changelog")
-      .select("*, codex_entries!inner(work_id)")
+      .select(`${CODEX_CHANGELOG_SELECT_COLUMNS}, codex_entries!inner(work_id)`)
       .eq("codex_entries.work_id", workId)
       .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
       .limit(limit);
 
     if (error) {

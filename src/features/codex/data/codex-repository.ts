@@ -10,6 +10,8 @@ type ServerSupabaseClient = Awaited<
 
 type CodexSortKey = "name" | "created_at" | "updated_at" | "first_episode";
 const DEFAULT_CODEX_SEARCH_LIMIT = 100;
+const CODEX_ENTRY_SELECT_COLUMNS =
+  "id, work_id, category, name, description, attributes, speech_samples, status, first_episode, last_episode, created_at, updated_at";
 
 type CodexEntryListFilters = {
   category?: CodexCategory;
@@ -128,7 +130,7 @@ export const codexRepository: CodexRepository = {
   async listCodexEntriesForWork(supabaseClient, workId, filters) {
     let query = supabaseClient
       .from("codex_entries")
-      .select("*")
+      .select(CODEX_ENTRY_SELECT_COLUMNS)
       .eq("work_id", workId);
 
     if (filters?.category) {
@@ -140,7 +142,10 @@ export const codexRepository: CodexRepository = {
     }
 
     const sortKey = filters?.sort?.key ?? "name";
-    query = query.order(sortKey, { ascending: filters?.sort?.ascending ?? true });
+    const sortAscending = filters?.sort?.ascending ?? true;
+    query = query
+      .order(sortKey, { ascending: sortAscending })
+      .order("id", { ascending: sortAscending });
     if (filters?.limit !== undefined) {
       query = query.limit(filters.limit);
     }
@@ -168,7 +173,7 @@ export const codexRepository: CodexRepository = {
   async getCodexEntryByIdForWork(supabaseClient, workId, entryId) {
     const { data, error } = await supabaseClient
       .from("codex_entries")
-      .select("*")
+      .select(CODEX_ENTRY_SELECT_COLUMNS)
       .eq("id", entryId)
       .eq("work_id", workId)
       .maybeSingle();

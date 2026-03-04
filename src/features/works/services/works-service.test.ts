@@ -1,9 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthenticatedUser } from "@/core/auth/auth-session";
 import {
+  archiveWorkForUser,
   createWorkForUser,
+  getWorkForUser,
   listEpisodeSummariesForWorkForUser,
   reorderEpisodesForWorkForUser,
+  updateWorkForUser,
   updateEpisodeStatusForUser,
 } from "@/features/works/services/works-service";
 import { RepositoryError } from "@/core/db/repository-error";
@@ -17,6 +20,8 @@ vi.mock("@/features/works/data/works-repository", () => ({
     countNonArchivedWorksForUser: vi.fn(),
     createWorkForUser: vi.fn(),
     getWorkByIdForUser: vi.fn(),
+    updateWorkForUser: vi.fn(),
+    archiveWorkForUser: vi.fn(),
   },
 }));
 
@@ -43,7 +48,7 @@ const authenticatedUser: AuthenticatedUser = {
 
 describe("works-service", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
   });
 
   it("returns PLAN_LIMIT_EXCEEDED when free plan already has one non-archived work", async () => {
@@ -159,6 +164,357 @@ describe("works-service", () => {
         ],
       },
     });
+  });
+
+  it("reuses one active-work lookup across get-work and list-episodes summary reads in the same request context", async () => {
+    const supabaseClient = {} as never;
+    const workId = "ecafba6f-f6a4-412c-a507-9de05804d6dc";
+
+    vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
+      id: workId,
+      userId: authenticatedUser.id,
+      title: "작품",
+      genre: "판타지",
+      platform: "kakaopage",
+      status: "active",
+      settings: {},
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
+    vi.mocked(episodesRepository.listEpisodeSummariesByWorkForUser).mockResolvedValue([]);
+
+    const context = { supabaseClient, user: authenticatedUser };
+    const [workResult, summariesResult] = await Promise.all([
+      getWorkForUser({ workId, includeArchived: false }, context),
+      listEpisodeSummariesForWorkForUser({ workId }, context),
+    ]);
+
+    expect(workResult.success).toBe(true);
+    expect(summariesResult.success).toBe(true);
+    expect(worksRepository.getWorkByIdForUser).toHaveBeenCalledTimes(1);
+  });
+
+  it("evicts rejected active-work lookup promise and retries a subsequent get", async () => {
+    const supabaseClient = {} as never;
+    const workId = "ecafba6f-f6a4-412c-a507-9de05804d6dc";
+    vi.mocked(worksRepository.getWorkByIdForUser)
+      .mockRejectedValueOnce(new RepositoryError("WORK_QUERY_FAILED", "실패", "500"))
+      .mockResolvedValueOnce({
+        id: workId,
+        userId: authenticatedUser.id,
+        title: "작품",
+        genre: "판타지",
+        platform: "kakaopage",
+        status: "active",
+        settings: {},
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      });
+
+    const context = { supabaseClient, user: authenticatedUser };
+    const first = await getWorkForUser({ workId, includeArchived: false }, context);
+    const second = await getWorkForUser({ workId, includeArchived: false }, context);
+
+    expect(first.success).toBe(false);
+    expect(second.success).toBe(true);
+    expect(worksRepository.getWorkByIdForUser).toHaveBeenCalledTimes(2);
+  });
+
+  it("invalidates cached active-work lookup after update and refetches current row", async () => {
+    const supabaseClient = {} as never;
+    const workId = "ecafba6f-f6a4-412c-a507-9de05804d6dc";
+    vi.mocked(worksRepository.getWorkByIdForUser)
+      .mockResolvedValueOnce({
+        id: workId,
+        userId: authenticatedUser.id,
+        title: "작품",
+        genre: "판타지",
+        platform: "kakaopage",
+        status: "active",
+        settings: {},
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      })
+      .mockResolvedValueOnce({
+        id: workId,
+        userId: authenticatedUser.id,
+        title: "작품",
+        genre: "판타지",
+        platform: "kakaopage",
+        status: "archived",
+        settings: {},
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      });
+    vi.mocked(worksRepository.updateWorkForUser).mockResolvedValue({
+      id: workId,
+      userId: authenticatedUser.id,
+      title: "작품",
+      genre: "판타지",
+      platform: "kakaopage",
+      status: "archived",
+      settings: {},
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
+
+    const context = { supabaseClient, user: authenticatedUser };
+    const firstRead = await getWorkForUser({ workId, includeArchived: false }, context);
+    const updateResult = await updateWorkForUser(
+      { workId, status: "archived" },
+      context,
+    );
+    const secondRead = await getWorkForUser({ workId, includeArchived: false }, context);
+
+    expect(firstRead.success).toBe(true);
+    expect(updateResult.success).toBe(true);
+    expect(secondRead).toEqual({
+      success: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "작품을 찾을 수 없습니다.",
+      },
+    });
+    expect(worksRepository.getWorkByIdForUser).toHaveBeenCalledTimes(2);
+  });
+
+  it("invalidates cached active-work lookup when update returns null after pre-check", async () => {
+    const supabaseClient = {} as never;
+    const workId = "ecafba6f-f6a4-412c-a507-9de05804d6dc";
+    vi.mocked(worksRepository.getWorkByIdForUser)
+      .mockResolvedValueOnce({
+        id: workId,
+        userId: authenticatedUser.id,
+        title: "작품",
+        genre: "판타지",
+        platform: "kakaopage",
+        status: "active",
+        settings: {},
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      })
+      .mockResolvedValueOnce(null);
+    vi.mocked(worksRepository.updateWorkForUser).mockResolvedValue(null);
+
+    const context = { supabaseClient, user: authenticatedUser };
+    const updateResult = await updateWorkForUser(
+      { workId, status: "archived" },
+      context,
+    );
+    const readAfterMiss = await getWorkForUser({ workId, includeArchived: false }, context);
+
+    expect(updateResult).toEqual({
+      success: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "작품을 찾을 수 없습니다.",
+      },
+    });
+    expect(readAfterMiss).toEqual({
+      success: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "작품을 찾을 수 없습니다.",
+      },
+    });
+    expect(worksRepository.getWorkByIdForUser).toHaveBeenCalledTimes(2);
+  });
+
+  it("invalidates cached active-work lookup when update throws after pre-check", async () => {
+    const supabaseClient = {} as never;
+    const workId = "ecafba6f-f6a4-412c-a507-9de05804d6dc";
+    vi.mocked(worksRepository.getWorkByIdForUser)
+      .mockResolvedValueOnce({
+        id: workId,
+        userId: authenticatedUser.id,
+        title: "작품",
+        genre: "판타지",
+        platform: "kakaopage",
+        status: "active",
+        settings: {},
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      })
+      .mockResolvedValueOnce({
+        id: workId,
+        userId: authenticatedUser.id,
+        title: "작품",
+        genre: "판타지",
+        platform: "kakaopage",
+        status: "archived",
+        settings: {},
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      });
+    vi.mocked(worksRepository.updateWorkForUser).mockRejectedValue(
+      new RepositoryError("WORK_UPDATE_PARSE_FAILED", "파싱 실패", "500"),
+    );
+
+    const context = { supabaseClient, user: authenticatedUser };
+    const updateResult = await updateWorkForUser(
+      { workId, status: "archived" },
+      context,
+    );
+    const readAfterError = await getWorkForUser({ workId, includeArchived: false }, context);
+
+    expect(updateResult).toEqual({
+      success: false,
+      error: {
+        code: "UNEXPECTED_ERROR",
+        message: "요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.",
+      },
+    });
+    expect(readAfterError).toEqual({
+      success: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "작품을 찾을 수 없습니다.",
+      },
+    });
+    expect(worksRepository.getWorkByIdForUser).toHaveBeenCalledTimes(2);
+  });
+
+  it("invalidates cached active-work lookup after archive and refetches current row", async () => {
+    const supabaseClient = {} as never;
+    const workId = "ecafba6f-f6a4-412c-a507-9de05804d6dc";
+    vi.mocked(worksRepository.getWorkByIdForUser)
+      .mockResolvedValueOnce({
+        id: workId,
+        userId: authenticatedUser.id,
+        title: "작품",
+        genre: "판타지",
+        platform: "kakaopage",
+        status: "active",
+        settings: {},
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      })
+      .mockResolvedValueOnce({
+        id: workId,
+        userId: authenticatedUser.id,
+        title: "작품",
+        genre: "판타지",
+        platform: "kakaopage",
+        status: "archived",
+        settings: {},
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      });
+    vi.mocked(worksRepository.archiveWorkForUser).mockResolvedValue({
+      id: workId,
+      userId: authenticatedUser.id,
+      title: "작품",
+      genre: "판타지",
+      platform: "kakaopage",
+      status: "archived",
+      settings: {},
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
+
+    const context = { supabaseClient, user: authenticatedUser };
+    const firstRead = await getWorkForUser({ workId, includeArchived: false }, context);
+    const archiveResult = await archiveWorkForUser({ workId }, context);
+    const secondRead = await getWorkForUser({ workId, includeArchived: false }, context);
+
+    expect(firstRead.success).toBe(true);
+    expect(archiveResult.success).toBe(true);
+    expect(secondRead.success).toBe(false);
+    expect(worksRepository.getWorkByIdForUser).toHaveBeenCalledTimes(2);
+  });
+
+  it("invalidates cached active-work lookup when archive returns null after pre-check", async () => {
+    const supabaseClient = {} as never;
+    const workId = "ecafba6f-f6a4-412c-a507-9de05804d6dc";
+    vi.mocked(worksRepository.getWorkByIdForUser)
+      .mockResolvedValueOnce({
+        id: workId,
+        userId: authenticatedUser.id,
+        title: "작품",
+        genre: "판타지",
+        platform: "kakaopage",
+        status: "active",
+        settings: {},
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      })
+      .mockResolvedValueOnce(null);
+    vi.mocked(worksRepository.archiveWorkForUser).mockResolvedValue(null);
+
+    const context = { supabaseClient, user: authenticatedUser };
+    const firstRead = await getWorkForUser({ workId, includeArchived: false }, context);
+    const archiveResult = await archiveWorkForUser({ workId }, context);
+    const readAfterMiss = await getWorkForUser({ workId, includeArchived: false }, context);
+
+    expect(firstRead.success).toBe(true);
+    expect(archiveResult).toEqual({
+      success: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "작품을 찾을 수 없습니다.",
+      },
+    });
+    expect(readAfterMiss).toEqual({
+      success: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "작품을 찾을 수 없습니다.",
+      },
+    });
+    expect(worksRepository.getWorkByIdForUser).toHaveBeenCalledTimes(2);
+  });
+
+  it("invalidates cached active-work lookup when archive throws after pre-check", async () => {
+    const supabaseClient = {} as never;
+    const workId = "ecafba6f-f6a4-412c-a507-9de05804d6dc";
+    vi.mocked(worksRepository.getWorkByIdForUser)
+      .mockResolvedValueOnce({
+        id: workId,
+        userId: authenticatedUser.id,
+        title: "작품",
+        genre: "판타지",
+        platform: "kakaopage",
+        status: "active",
+        settings: {},
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      })
+      .mockResolvedValueOnce({
+        id: workId,
+        userId: authenticatedUser.id,
+        title: "작품",
+        genre: "판타지",
+        platform: "kakaopage",
+        status: "archived",
+        settings: {},
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      });
+    vi.mocked(worksRepository.archiveWorkForUser).mockRejectedValue(
+      new RepositoryError("WORK_ARCHIVE_PARSE_FAILED", "파싱 실패", "500"),
+    );
+
+    const context = { supabaseClient, user: authenticatedUser };
+    const firstRead = await getWorkForUser({ workId, includeArchived: false }, context);
+    const archiveResult = await archiveWorkForUser({ workId }, context);
+    const readAfterError = await getWorkForUser({ workId, includeArchived: false }, context);
+
+    expect(firstRead.success).toBe(true);
+    expect(archiveResult).toEqual({
+      success: false,
+      error: {
+        code: "UNEXPECTED_ERROR",
+        message: "요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.",
+      },
+    });
+    expect(readAfterError).toEqual({
+      success: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "작품을 찾을 수 없습니다.",
+      },
+    });
+    expect(worksRepository.getWorkByIdForUser).toHaveBeenCalledTimes(2);
   });
 
   it("allows backward episode status transition", async () => {
@@ -575,15 +931,13 @@ describe("works-service", () => {
       createdAt: "2026-02-28T00:00:00.000Z",
       updatedAt: "2026-02-28T00:00:00.000Z",
     });
-    vi.mocked(episodesRepository.listEpisodesByWorkForUser).mockResolvedValue([
+    vi.mocked(episodesRepository.listEpisodeSummariesByWorkForUser).mockResolvedValue([
       {
         id: "31bb9184-b357-449b-95e2-cf36b32f5fdb",
         workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
         episodeNumber: 1,
         episodeType: "main",
         title: "1화",
-        contentJson: null,
-        contentText: null,
         charCount: 0,
         charCountWithSpaces: 0,
         status: "draft",
@@ -599,8 +953,6 @@ describe("works-service", () => {
         episodeNumber: 2,
         episodeType: "main",
         title: "2화",
-        contentJson: null,
-        contentText: null,
         charCount: 0,
         charCountWithSpaces: 0,
         status: "draft",
