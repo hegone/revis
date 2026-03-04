@@ -89,7 +89,9 @@ async function createContextOrActionError(): Promise<
   { success: true; data: ServiceContext } | ReturnType<typeof mapActionError>
 > {
   try {
-    const authSession = await requireAuthWithClient();
+    const authSession = await requireAuthWithClient({
+      trustProxyHeaders: true,
+    });
     return {
       success: true,
       data: authSession,

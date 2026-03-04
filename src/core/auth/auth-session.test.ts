@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   PROXY_AUTH_USER_EMAIL_HEADER,
+  PROXY_AUTH_TRUSTED_HEADER,
   PROXY_AUTH_USER_ID_HEADER,
 } from "@/core/auth/proxy-auth-headers";
 import { createServerSupabaseClient } from "@/core/db/supabase/server";
@@ -93,7 +94,7 @@ describe("getAuthUserOrNull", () => {
     expect(authenticatedUser).toBeNull();
   });
 
-  it("returns trusted proxy user without calling auth.getUser again", async () => {
+  it("returns trusted proxy user when proxy trust mode is enabled", async () => {
     const getUser = vi.fn(async (): Promise<FakeGetUserResult> => ({
       data: {
         user: {
@@ -111,6 +112,10 @@ describe("getAuthUserOrNull", () => {
     } as never);
     vi.mocked(headers).mockResolvedValue({
       get(name: string) {
+        if (name === PROXY_AUTH_TRUSTED_HEADER) {
+          return "1";
+        }
+
         if (name === PROXY_AUTH_USER_ID_HEADER) {
           return "user-from-proxy";
         }
@@ -123,13 +128,56 @@ describe("getAuthUserOrNull", () => {
       },
     } as never);
 
-    const authenticatedUser = await getAuthUserOrNull();
+    const authenticatedUser = await getAuthUserOrNull({
+      trustProxyHeaders: true,
+    });
 
     expect(authenticatedUser).toEqual({
       id: "user-from-proxy",
       email: "proxy@example.com",
     });
     expect(getUser).not.toHaveBeenCalled();
+  });
+
+  it("falls back to auth.getUser when trusted marker header is missing", async () => {
+    const getUser = vi.fn(async (): Promise<FakeGetUserResult> => ({
+      data: {
+        user: {
+          id: "session-user-id",
+          email: "session@example.com",
+        },
+      },
+      error: null,
+    }));
+
+    vi.mocked(createServerSupabaseClient).mockResolvedValue({
+      auth: {
+        getUser,
+      },
+    } as never);
+    vi.mocked(headers).mockResolvedValue({
+      get(name: string) {
+        if (name === PROXY_AUTH_USER_ID_HEADER) {
+          return "spoofed-user-id";
+        }
+
+        if (name === PROXY_AUTH_USER_EMAIL_HEADER) {
+          return "spoofed@example.com";
+        }
+
+        return null;
+      },
+    } as never);
+
+    const authenticatedUser = await getAuthUserOrNull({
+      trustProxyHeaders: true,
+    });
+
+    expect(authenticatedUser).toEqual({
+      id: "session-user-id",
+      email: "session@example.com",
+    });
+    expect(getUser).toHaveBeenCalledTimes(1);
   });
 
   it("rethrows Next.js dynamic server usage errors", async () => {

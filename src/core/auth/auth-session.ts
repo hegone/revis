@@ -4,6 +4,7 @@ import { cache } from "react";
 import {
   PROXY_AUTH_USER_EMAIL_HEADER,
   PROXY_AUTH_USER_ID_HEADER,
+  PROXY_AUTH_TRUSTED_HEADER,
 } from "@/core/auth/proxy-auth-headers";
 import { createServerSupabaseClient } from "@/core/db/supabase/server";
 import { logger } from "@/core/utils/logger";
@@ -50,6 +51,7 @@ export interface AuthenticatedUser {
  */
 export interface AuthDependencies<TClient extends ServerAuthClient = ServerSupabaseClient> {
   createServerClient?: () => Promise<TClient>;
+  trustProxyHeaders?: boolean;
 }
 
 /**
@@ -116,20 +118,26 @@ async function loadAuthSessionWithClientOrNull<
 }
 
 const getDefaultAuthSessionWithClientOrNull = cache(
-  async (): Promise<AuthSessionWithClient<ServerSupabaseClient> | null> => {
+  async (
+    trustProxyHeaders: boolean,
+  ): Promise<AuthSessionWithClient<ServerSupabaseClient> | null> => {
     const supabaseClient = await createServerSupabaseClient();
-    const requestHeaders = await headers();
-    const trustedUserId = requestHeaders.get(PROXY_AUTH_USER_ID_HEADER);
 
-    if (trustedUserId) {
-      const trustedEmail = requestHeaders.get(PROXY_AUTH_USER_EMAIL_HEADER);
-      return {
-        user: {
-          id: trustedUserId,
-          email: trustedEmail && trustedEmail.length > 0 ? trustedEmail : null,
-        },
-        supabaseClient,
-      };
+    if (trustProxyHeaders) {
+      const requestHeaders = await headers();
+      const trustedByProxy = requestHeaders.get(PROXY_AUTH_TRUSTED_HEADER) === "1";
+      const trustedUserId = requestHeaders.get(PROXY_AUTH_USER_ID_HEADER);
+
+      if (trustedByProxy && trustedUserId) {
+        const trustedEmail = requestHeaders.get(PROXY_AUTH_USER_EMAIL_HEADER);
+        return {
+          user: {
+            id: trustedUserId,
+            email: trustedEmail && trustedEmail.length > 0 ? trustedEmail : null,
+          },
+          supabaseClient,
+        };
+      }
     }
 
     return loadAuthSessionWithClientOrNull(async () => supabaseClient);
@@ -143,7 +151,9 @@ async function getAuthSessionWithClientOrNull<
 ): Promise<AuthSessionWithClient<TClient> | null> {
   try {
     if (!dependencies.createServerClient) {
-      return (await getDefaultAuthSessionWithClientOrNull()) as
+      return (await getDefaultAuthSessionWithClientOrNull(
+        dependencies.trustProxyHeaders === true,
+      )) as
         | AuthSessionWithClient<TClient>
         | null;
     }

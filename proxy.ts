@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import {
   PROXY_AUTH_USER_EMAIL_HEADER,
   PROXY_AUTH_USER_ID_HEADER,
+  PROXY_AUTH_TRUSTED_HEADER,
 } from "@/core/auth/proxy-auth-headers";
 import { getPublicEnvironment } from "@/core/config/env";
 import { getSupabaseSessionCookieOptions } from "@/core/db/supabase/cookie-options";
@@ -47,6 +48,9 @@ export async function proxy(request: NextRequest) {
   );
 
   if (!isProtectedRoute) {
+    requestHeaders.delete(PROXY_AUTH_USER_ID_HEADER);
+    requestHeaders.delete(PROXY_AUTH_USER_EMAIL_HEADER);
+    requestHeaders.delete(PROXY_AUTH_TRUSTED_HEADER);
     const passthroughResponse = NextResponse.next({
       request: {
         headers: requestHeaders,
@@ -111,6 +115,7 @@ export async function proxy(request: NextRequest) {
   } else {
     requestHeaders.delete(PROXY_AUTH_USER_EMAIL_HEADER);
   }
+  requestHeaders.set(PROXY_AUTH_TRUSTED_HEADER, "1");
 
   const protectedResponse = NextResponse.next({
     request: {

@@ -13,7 +13,9 @@ interface EntryPageProps {
 
 export async function generateMetadata({ params }: EntryPageProps): Promise<Metadata> {
   const { workId, entryId } = await params;
-  const { supabaseClient } = await requireAuthWithClient();
+  const { supabaseClient } = await requireAuthWithClient({
+    trustProxyHeaders: true,
+  });
 
   const entry = await codexRepository.getCodexEntryByIdForWork(
     supabaseClient,
@@ -28,7 +30,9 @@ export async function generateMetadata({ params }: EntryPageProps): Promise<Meta
 
 export default async function CodexEntryPage({ params }: EntryPageProps) {
   const { workId, entryId } = await params;
-  const { supabaseClient } = await requireAuthWithClient();
+  const { supabaseClient } = await requireAuthWithClient({
+    trustProxyHeaders: true,
+  });
 
   const [entry, changelog, entryLinks, allEntries] = await Promise.all([
     codexRepository.getCodexEntryByIdForWork(supabaseClient, workId, entryId),

@@ -27,7 +27,9 @@ export default async function WorkDetailPage({
     notFound();
   }
 
-  const { user, supabaseClient } = await requireAuthWithClient();
+  const { user, supabaseClient } = await requireAuthWithClient({
+    trustProxyHeaders: true,
+  });
   const context = { supabaseClient, user };
 
   const [workResult, episodesResult] = await Promise.all([

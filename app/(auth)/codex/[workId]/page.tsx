@@ -18,7 +18,9 @@ interface CodexPageProps {
 
 export default async function CodexPage({ params }: CodexPageProps) {
   const { workId } = await params;
-  const { user, supabaseClient } = await requireAuthWithClient();
+  const { user, supabaseClient } = await requireAuthWithClient({
+    trustProxyHeaders: true,
+  });
   const serviceContext = { supabaseClient, user };
 
   const [entriesResult, entryLinks] = await Promise.all([

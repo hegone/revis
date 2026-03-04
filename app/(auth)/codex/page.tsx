@@ -8,7 +8,9 @@ export const metadata: Metadata = {
 };
 
 export default async function CodexIndexPage() {
-  const { user, supabaseClient } = await requireAuthWithClient();
+  const { user, supabaseClient } = await requireAuthWithClient({
+    trustProxyHeaders: true,
+  });
   const serviceContext = { supabaseClient, user };
 
   const worksResult = await listWorksForUser(
