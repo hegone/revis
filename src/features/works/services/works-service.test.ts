@@ -6,7 +6,7 @@ import {
   reorderEpisodesForWorkForUser,
   updateEpisodeStatusForUser,
 } from "@/features/works/services/works-service";
-import { RepositoryError } from "@/features/works/data/repository-error";
+import { RepositoryError } from "@/core/db/repository-error";
 import { worksRepository } from "@/features/works/data/works-repository";
 import { episodesRepository } from "@/features/works/data/episodes-repository";
 import { episodeVersionsRepository } from "@/features/works/data/episode-versions-repository";
