@@ -270,34 +270,37 @@ describe("EditorPageContent — confirmed state commits", () => {
     title: EPISODE_A.title,
   };
 
-  beforeEach(() => {
+  // Spy on EditorPagePresentation to capture props (actions + sidebarEpisodes)
+  // passed from the container, so we can invoke handlers and inspect state directly.
+  let capturedActions: Record<string, (...args: never[]) => unknown> = {};
+  let capturedSidebarEpisodes: EpisodeSummary[] = [];
+  let presentationSpy: ReturnType<typeof vi.spyOn> | null = null;
+
+  beforeEach(async () => {
     vi.mocked(updateEpisodeAction).mockReset();
     vi.mocked(updateEpisodeStatusAction).mockReset();
     vi.mocked(reorderEpisodesAction).mockReset();
-  });
-
-  it("title change success commits snapshot — later reorder failure preserves title", async () => {
-    // Title change succeeds
-    vi.mocked(updateEpisodeAction).mockResolvedValueOnce({ success: true } as never);
-    // Reorder fails after
-    vi.mocked(reorderEpisodesAction).mockResolvedValueOnce({
-      success: false,
-      error: { code: "UNKNOWN", message: "fail" },
-    } as never);
-
-    // We need to capture the handlers from EditorPagePresentation.
-    // Use a spy module approach: mock the presentation to expose actions.
-    let capturedActions: Record<string, (...args: never[]) => unknown> = {};
-    let capturedSidebarEpisodes: EpisodeSummary[] = [];
 
     const PresentationModule = await import("./editor-page-presentation");
     const OriginalPresentation = PresentationModule.EditorPagePresentation;
-    const spy = vi.spyOn(PresentationModule, "EditorPagePresentation");
-    spy.mockImplementation((props: Parameters<typeof OriginalPresentation>[0]) => {
+    presentationSpy = vi.spyOn(PresentationModule, "EditorPagePresentation");
+    presentationSpy.mockImplementation((props: Parameters<typeof OriginalPresentation>[0]) => {
       capturedActions = props.actions as unknown as Record<string, (...args: never[]) => unknown>;
       capturedSidebarEpisodes = props.sidebarEpisodes;
       return OriginalPresentation(props);
     });
+  });
+
+  afterEach(() => {
+    presentationSpy?.mockRestore();
+  });
+
+  it("title change success commits snapshot — later reorder failure preserves title", async () => {
+    vi.mocked(updateEpisodeAction).mockResolvedValueOnce({ success: true } as never);
+    vi.mocked(reorderEpisodesAction).mockResolvedValueOnce({
+      success: false,
+      error: { code: "UNKNOWN", message: "fail" },
+    } as never);
 
     render(
       <EditorPageContent
@@ -316,35 +319,17 @@ describe("EditorPageContent — confirmed state commits", () => {
     // 2. Reorder fails → should rollback to confirmed ref (which includes the title change)
     await capturedActions.onReorderEpisodes([EPISODE_B.id, EPISODE_A.id] as never);
     await waitFor(() => {
-      // After reorder failure, sidebar should rollback to confirmed state
-      // which has the new title from step 1 (not the original title)
       const ep = capturedSidebarEpisodes.find((e) => e.id === EPISODE_A.id);
       expect(ep?.title).toBe("새 제목");
     });
-
-    spy.mockRestore();
   });
 
   it("status change success commits snapshot — later rename failure preserves status", async () => {
-    // Status change succeeds
     vi.mocked(updateEpisodeStatusAction).mockResolvedValueOnce({ success: true } as never);
-    // Rename fails after
     vi.mocked(updateEpisodeAction).mockResolvedValueOnce({
       success: false,
       error: { code: "UNKNOWN", message: "fail" },
     } as never);
-
-    let capturedActions: Record<string, (...args: never[]) => unknown> = {};
-    let capturedSidebarEpisodes: EpisodeSummary[] = [];
-
-    const PresentationModule = await import("./editor-page-presentation");
-    const OriginalPresentation = PresentationModule.EditorPagePresentation;
-    const spy = vi.spyOn(PresentationModule, "EditorPagePresentation");
-    spy.mockImplementation((props: Parameters<typeof OriginalPresentation>[0]) => {
-      capturedActions = props.actions as unknown as Record<string, (...args: never[]) => unknown>;
-      capturedSidebarEpisodes = props.sidebarEpisodes;
-      return OriginalPresentation(props);
-    });
 
     render(
       <EditorPageContent
@@ -366,24 +351,10 @@ describe("EditorPageContent — confirmed state commits", () => {
       const ep = capturedSidebarEpisodes.find((e) => e.id === EPISODE_A.id);
       expect(ep?.status).toBe("reviewing");
     });
-
-    spy.mockRestore();
   });
 
   it("sidebar rename success commits confirmed state", async () => {
     vi.mocked(updateEpisodeAction).mockResolvedValueOnce({ success: true } as never);
-
-    let capturedActions: Record<string, (...args: never[]) => unknown> = {};
-    let capturedSidebarEpisodes: EpisodeSummary[] = [];
-
-    const PresentationModule = await import("./editor-page-presentation");
-    const OriginalPresentation = PresentationModule.EditorPagePresentation;
-    const spy = vi.spyOn(PresentationModule, "EditorPagePresentation");
-    spy.mockImplementation((props: Parameters<typeof OriginalPresentation>[0]) => {
-      capturedActions = props.actions as unknown as Record<string, (...args: never[]) => unknown>;
-      capturedSidebarEpisodes = props.sidebarEpisodes;
-      return OriginalPresentation(props);
-    });
 
     render(
       <EditorPageContent
@@ -408,11 +379,8 @@ describe("EditorPageContent — confirmed state commits", () => {
 
     await capturedActions.onRenameEpisode(EPISODE_A.id as never, "실패할 제목" as never);
     await waitFor(() => {
-      // Episode B's rename should be preserved in the rollback
       const epB = capturedSidebarEpisodes.find((e) => e.id === EPISODE_B.id);
       expect(epB?.title).toBe("새로운 2화");
     });
-
-    spy.mockRestore();
   });
 });
