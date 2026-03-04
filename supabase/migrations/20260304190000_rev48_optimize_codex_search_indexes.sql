@@ -49,6 +49,11 @@ AS $$
       entry.name ILIKE pattern.keyword_pattern
       OR COALESCE(entry.description, '') ILIKE pattern.keyword_pattern
       OR entry.attributes::text ILIKE pattern.keyword_pattern
+      OR EXISTS (
+        SELECT 1
+        FROM UNNEST(entry.speech_samples) AS sample
+        WHERE sample ILIKE pattern.keyword_pattern
+      )
     )
   ORDER BY
     CASE WHEN input_sort_key = 'name' AND input_sort_ascending THEN entry.name END ASC,
@@ -110,7 +115,7 @@ AS $$
     FROM normalized_query AS query
     WHERE query.keyword_query IS NOT NULL
   ),
-  semantic_results AS (
+  semantic_scored AS (
     SELECT
       entry.id AS entry_id,
       GREATEST(0::DOUBLE PRECISION, 1 - (embedding_row.embedding <=> input_query_embedding::vector)) AS semantic_score
@@ -120,7 +125,13 @@ AS $$
     WHERE embedding_row.work_id = input_work_id
       AND (input_category IS NULL OR entry.category = input_category)
       AND (input_status IS NULL OR entry.status = input_status)
-      AND GREATEST(0::DOUBLE PRECISION, 1 - (embedding_row.embedding <=> input_query_embedding::vector)) >= COALESCE(input_threshold, 0.3)
+  ),
+  semantic_results AS (
+    SELECT
+      semantic_scored.entry_id,
+      semantic_scored.semantic_score
+    FROM semantic_scored
+    WHERE semantic_scored.semantic_score >= COALESCE(input_threshold, 0.3)
   ),
   keyword_results AS (
     SELECT
@@ -141,17 +152,7 @@ AS $$
       SELECT
         entry.name ILIKE pattern.keyword_pattern ESCAPE E'\\' AS name_matches,
         COALESCE(entry.description, '') ILIKE pattern.keyword_pattern ESCAPE E'\\' AS description_matches,
-        EXISTS (
-          SELECT 1
-          FROM jsonb_each_text(
-            CASE
-              WHEN jsonb_typeof(entry.attributes) = 'object' THEN entry.attributes
-              ELSE '{}'::jsonb
-            END
-          ) AS attribute_pair
-          WHERE attribute_pair.key ILIKE pattern.keyword_pattern ESCAPE E'\\'
-             OR attribute_pair.value ILIKE pattern.keyword_pattern ESCAPE E'\\'
-        ) AS attributes_matches,
+        entry.attributes::text ILIKE pattern.keyword_pattern ESCAPE E'\\' AS attributes_matches,
         EXISTS (
           SELECT 1
           FROM UNNEST(entry.speech_samples) AS sample
