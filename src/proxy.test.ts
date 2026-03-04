@@ -83,15 +83,11 @@ describe("proxy", () => {
     expect(createServerClient).not.toHaveBeenCalled();
   });
 
-  it("uses a matcher that excludes API/static routes and prefetch requests", () => {
+  it("uses a matcher that excludes only API/static routes", () => {
     expect(config).toEqual({
       matcher: [
         {
           source: "/((?!api|_next/static|_next/image|favicon.ico).*)",
-          missing: [
-            { type: "header", key: "next-router-prefetch" },
-            { type: "header", key: "purpose", value: "prefetch" },
-          ],
         },
       ],
     });

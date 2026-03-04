@@ -6,7 +6,9 @@ export const metadata: Metadata = {
 };
 
 export default async function DashboardPage() {
-  const authenticatedUser = await requireAuth();
+  const authenticatedUser = await requireAuth({
+    trustProxyHeaders: true,
+  });
 
   return (
     <div className="mx-auto max-w-3xl p-8">

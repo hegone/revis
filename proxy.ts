@@ -1,5 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
+import {
+  PROXY_AUTH_USER_EMAIL_HEADER,
+  PROXY_AUTH_USER_ID_HEADER,
+  PROXY_AUTH_TRUSTED_HEADER,
+} from "@/core/auth/proxy-auth-headers";
 import { getPublicEnvironment } from "@/core/config/env";
 import { getSupabaseSessionCookieOptions } from "@/core/db/supabase/cookie-options";
 
@@ -42,18 +47,25 @@ export async function proxy(request: NextRequest) {
       request.nextUrl.pathname === routePrefix || request.nextUrl.pathname.startsWith(`${routePrefix}/`),
   );
 
-  const response = NextResponse.next({
-    request: {
-      headers: requestHeaders,
-    },
-  });
-  response.headers.set("Content-Security-Policy", cspHeaderValue);
-
   if (!isProtectedRoute) {
-    return response;
+    requestHeaders.delete(PROXY_AUTH_USER_ID_HEADER);
+    requestHeaders.delete(PROXY_AUTH_USER_EMAIL_HEADER);
+    requestHeaders.delete(PROXY_AUTH_TRUSTED_HEADER);
+    const passthroughResponse = NextResponse.next({
+      request: {
+        headers: requestHeaders,
+      },
+    });
+    passthroughResponse.headers.set("Content-Security-Policy", cspHeaderValue);
+    return passthroughResponse;
   }
 
   const publicEnvironment = getPublicEnvironment();
+  const pendingCookies: Array<{
+    name: string;
+    value: string;
+    options?: Record<string, unknown>;
+  }> = [];
   const supabaseClient = createServerClient(
     publicEnvironment.NEXT_PUBLIC_SUPABASE_URL,
     publicEnvironment.NEXT_PUBLIC_SUPABASE_ANON_KEY,
@@ -66,7 +78,7 @@ export async function proxy(request: NextRequest) {
         setAll(cookiesToSet) {
           cookiesToSet.forEach(({ name, value, options }) => {
             request.cookies.set(name, value);
-            response.cookies.set(name, value, options);
+            pendingCookies.push({ name, value, options });
           });
         },
       },
@@ -86,24 +98,45 @@ export async function proxy(request: NextRequest) {
     loginRedirectUrl.search = "";
     loginRedirectUrl.searchParams.set("next", `${request.nextUrl.pathname}${request.nextUrl.search}`);
     const redirectResponse = NextResponse.redirect(loginRedirectUrl);
-    response.cookies.getAll().forEach((cookie) => {
-      redirectResponse.cookies.set(cookie);
+    pendingCookies.forEach((cookie) => {
+      redirectResponse.cookies.set({
+        name: cookie.name,
+        value: cookie.value,
+        ...(cookie.options ?? {}),
+      });
     });
     redirectResponse.headers.set("Content-Security-Policy", cspHeaderValue);
     return redirectResponse;
   }
 
-  return response;
+  requestHeaders.set(PROXY_AUTH_USER_ID_HEADER, user.id);
+  if (user.email) {
+    requestHeaders.set(PROXY_AUTH_USER_EMAIL_HEADER, user.email);
+  } else {
+    requestHeaders.delete(PROXY_AUTH_USER_EMAIL_HEADER);
+  }
+  requestHeaders.set(PROXY_AUTH_TRUSTED_HEADER, "1");
+
+  const protectedResponse = NextResponse.next({
+    request: {
+      headers: requestHeaders,
+    },
+  });
+  protectedResponse.headers.set("Content-Security-Policy", cspHeaderValue);
+  pendingCookies.forEach((cookie) => {
+    protectedResponse.cookies.set({
+      name: cookie.name,
+      value: cookie.value,
+      ...(cookie.options ?? {}),
+    });
+  });
+  return protectedResponse;
 }
 
 export const config = {
   matcher: [
     {
       source: "/((?!api|_next/static|_next/image|favicon.ico).*)",
-      missing: [
-        { type: "header", key: "next-router-prefetch" },
-        { type: "header", key: "purpose", value: "prefetch" },
-      ],
     },
   ],
 };

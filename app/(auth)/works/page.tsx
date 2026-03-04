@@ -15,7 +15,9 @@ export const metadata: Metadata = {
 };
 
 export default async function WorksPage() {
-  const { user, supabaseClient } = await requireAuthWithClient();
+  const { user, supabaseClient } = await requireAuthWithClient({
+    trustProxyHeaders: true,
+  });
   const serviceContext = { supabaseClient, user };
 
   const [worksResult, planResult] = await Promise.all([
