@@ -4,7 +4,6 @@ import { computeEditorCharCounts } from "@/core/utils/text-metrics";
 import { logger } from "@/core/utils/logger";
 import { episodesRepository as defaultEpisodesRepository } from "@/features/works/data/episodes-repository";
 import { RepositoryError } from "@/core/db/repository-error";
-import { worksRepository as defaultWorksRepository } from "@/features/works/data/works-repository";
 
 type ServerSupabaseClient = Awaited<
   ReturnType<typeof import("@/core/db/supabase/server").createServerSupabaseClient>
@@ -16,7 +15,6 @@ type ServerSupabaseClient = Awaited<
 export interface EpisodeEditorServiceContext {
   supabaseClient: ServerSupabaseClient;
   user: AuthenticatedUser;
-  worksRepository?: typeof defaultWorksRepository;
   episodesRepository?: typeof defaultEpisodesRepository;
 }
 
@@ -52,56 +50,12 @@ export async function autosaveEpisodeForUser(
   },
   context: EpisodeEditorServiceContext,
 ): Promise<ActionResult<{ savedAt: string; version: number }>> {
-  const worksRepository = context.worksRepository ?? defaultWorksRepository;
   const episodesRepository = context.episodesRepository ?? defaultEpisodesRepository;
 
   try {
-    const work = await worksRepository.getWorkByIdForUser(context.supabaseClient, {
-      userId: context.user.id,
-      workId: input.workId,
-      includeArchived: false,
-    });
-
-    if (!work) {
-      return {
-        success: false,
-        error: {
-          code: "NOT_FOUND",
-          message: "작품을 찾을 수 없습니다.",
-        },
-      };
-    }
-
-    const episode = await episodesRepository.getEpisodeByIdForWork(
-      context.supabaseClient,
-      { workId: input.workId, episodeId: input.episodeId },
-    );
-
-    if (!episode) {
-      return {
-        success: false,
-        error: {
-          code: "NOT_FOUND",
-          message: "회차를 찾을 수 없습니다.",
-        },
-      };
-    }
-
-    if (input.clientVersion !== episode.version) {
-      return {
-        success: false,
-        error: {
-          code: "CONCURRENT_UPDATE",
-          message: "회차가 다른 요청에서 먼저 저장되었습니다. 새로고침 후 다시 시도해주세요.",
-        },
-      };
-    }
-
     const { charCount, charCountWithSpaces } = computeEditorCharCounts(input.contentText);
-    const newWritingTimeSeconds = episode.writingTimeSeconds + input.writingTimeDeltaSeconds;
-    const newVersion = episode.version + 1;
 
-    const updatedEpisode = await episodesRepository.autosaveEpisodeForWork(
+    const autosaveResult = await episodesRepository.autosaveEpisodeForWork(
       context.supabaseClient,
       {
         workId: input.workId,
@@ -110,13 +64,32 @@ export async function autosaveEpisodeForUser(
         contentText: input.contentText,
         charCount,
         charCountWithSpaces,
-        writingTimeSeconds: newWritingTimeSeconds,
-        version: newVersion,
-        expectedCurrentVersion: episode.version,
+        writingTimeDeltaSeconds: input.writingTimeDeltaSeconds,
+        clientVersion: input.clientVersion,
       },
     );
 
-    if (!updatedEpisode) {
+    if (autosaveResult.outcome !== "saved") {
+      if (autosaveResult.outcome === "work_not_found") {
+        return {
+          success: false,
+          error: {
+            code: "NOT_FOUND",
+            message: "작품을 찾을 수 없습니다.",
+          },
+        };
+      }
+
+      if (autosaveResult.outcome === "episode_not_found") {
+        return {
+          success: false,
+          error: {
+            code: "NOT_FOUND",
+            message: "회차를 찾을 수 없습니다.",
+          },
+        };
+      }
+
       return {
         success: false,
         error: {
@@ -129,8 +102,8 @@ export async function autosaveEpisodeForUser(
     return {
       success: true,
       data: {
-        savedAt: updatedEpisode.updatedAt,
-        version: updatedEpisode.version,
+        savedAt: autosaveResult.savedAt,
+        version: autosaveResult.version,
       },
     };
   } catch (error: unknown) {

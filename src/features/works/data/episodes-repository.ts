@@ -27,6 +27,29 @@ const episodeStatusBreakdownRecordSchema = z.object({
   episode_count: z.number().int().nonnegative(),
 });
 
+const autosaveEpisodeRpcResultSchema = z.discriminatedUnion("result_code", [
+  z.object({
+    result_code: z.literal("saved"),
+    saved_at: z.string(),
+    version: z.number().int().positive(),
+  }),
+  z.object({
+    result_code: z.literal("work_not_found"),
+    saved_at: z.null(),
+    version: z.null(),
+  }),
+  z.object({
+    result_code: z.literal("episode_not_found"),
+    saved_at: z.null(),
+    version: z.null(),
+  }),
+  z.object({
+    result_code: z.literal("concurrent_update"),
+    saved_at: z.null(),
+    version: z.null(),
+  }),
+]);
+
 function mapEpisodeRecord(record: z.infer<typeof episodeRecordSchema>): Episode {
   return {
     id: record.id,
@@ -102,6 +125,16 @@ export interface WorkEpisodeStats {
   charCount: number;
 }
 
+export type AutosaveEpisodeForWorkResult =
+  | {
+    outcome: "saved";
+    savedAt: string;
+    version: number;
+  }
+  | {
+    outcome: "work_not_found" | "episode_not_found" | "concurrent_update";
+  };
+
 export interface EpisodesRepository {
   getEpisodeStatsByWorkIds: (
     supabaseClient: ServerSupabaseClient,
@@ -128,11 +161,10 @@ export interface EpisodesRepository {
       contentText: string;
       charCount: number;
       charCountWithSpaces: number;
-      writingTimeSeconds: number;
-      version: number;
-      expectedCurrentVersion: number;
+      writingTimeDeltaSeconds: number;
+      clientVersion: number;
     },
-  ) => Promise<Episode | null>;
+  ) => Promise<AutosaveEpisodeForWorkResult>;
   createEpisodeForWork: (
     supabaseClient: ServerSupabaseClient,
     input: CreateEpisodeInput,
@@ -364,26 +396,22 @@ export const episodesRepository: EpisodesRepository = {
       contentText,
       charCount,
       charCountWithSpaces,
-      writingTimeSeconds,
-      version,
-      expectedCurrentVersion,
+      writingTimeDeltaSeconds,
+      clientVersion,
     },
   ) {
     const { data, error } = await supabaseClient
-      .from("episodes")
-      .update({
-        content_json: contentJson,
-        content_text: contentText,
-        char_count: charCount,
-        char_count_with_spaces: charCountWithSpaces,
-        writing_time_seconds: writingTimeSeconds,
-        version,
+      .rpc("autosave_episode_for_work", {
+        p_work_id: workId,
+        p_episode_id: episodeId,
+        p_content_json: contentJson,
+        p_content_text: contentText,
+        p_char_count: charCount,
+        p_char_count_with_spaces: charCountWithSpaces,
+        p_writing_time_delta_seconds: writingTimeDeltaSeconds,
+        p_client_version: clientVersion,
       })
-      .eq("id", episodeId)
-      .eq("work_id", workId)
-      .eq("version", expectedCurrentVersion)
-      .select("*")
-      .maybeSingle();
+      .single();
 
     if (error) {
       throw createRepositoryError(
@@ -393,11 +421,7 @@ export const episodesRepository: EpisodesRepository = {
       );
     }
 
-    if (!data) {
-      return null;
-    }
-
-    const parsed = episodeRecordSchema.safeParse(data);
+    const parsed = autosaveEpisodeRpcResultSchema.safeParse(data);
     if (!parsed.success) {
       throw new RepositoryError(
         "EPISODE_AUTOSAVE_PARSE_FAILED",
@@ -405,7 +429,17 @@ export const episodesRepository: EpisodesRepository = {
       );
     }
 
-    return mapEpisodeRecord(parsed.data);
+    if (parsed.data.result_code === "saved") {
+      return {
+        outcome: "saved",
+        savedAt: parsed.data.saved_at,
+        version: parsed.data.version,
+      };
+    }
+
+    return {
+      outcome: parsed.data.result_code,
+    };
   },
 
   async createEpisodeForWork(supabaseClient, input) {
