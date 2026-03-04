@@ -1,18 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import type { Editor } from "@tiptap/react";
 import type { JSONContent } from "@tiptap/react";
 import type { Episode, EpisodeStatus, EpisodeSummary } from "@/core/types/episode";
 import type { Work } from "@/core/types/work";
-import type { EditorDocumentSettings } from "@/features/editor/types";
-import {
-  EDITOR_FONTS,
-  DEFAULT_DOCUMENT_SETTINGS,
-  DEFAULT_CHAR_TARGET,
-} from "@/features/editor/types";
 import type { VersionMetadata } from "@/features/editor/types";
 import { computeEditorCharCounts } from "@/core/utils/text-metrics";
 import { useToast } from "@/core/ui/toast";
@@ -29,15 +22,15 @@ import {
   dispatchEditorCodexEvent,
   useEditorCodexEvent,
 } from "@/core/hooks/editor-codex-events";
-import { TiptapEditor } from "./tiptap-editor";
-import { EditorTitleBar } from "./editor-title-bar";
-import { EditorToolbar } from "./editor-toolbar";
-import { EditorFooter } from "./editor-footer";
-import { ResizeHandle } from "@/core/ui/resize-handle";
 import { useEditorApi } from "../hooks/use-editor-api";
 import { useAutosave } from "../hooks/use-autosave";
 import { useWritingTimer } from "../hooks/use-writing-timer";
 import { useLocalBackup } from "../hooks/use-local-backup";
+import { useEditorDisplayPreferences } from "@/features/editor/ui/hooks/use-editor-display-preferences";
+import {
+  EditorPagePresentation,
+  type PendingNavTarget,
+} from "@/features/editor/ui/components/editor-page-presentation";
 import {
   createEntityHighlightPlugin,
   setHighlightEntitiesImmediate,
@@ -56,54 +49,6 @@ function updateCharCounts(editor: Editor) {
   const plainText = editor.getText();
   return computeEditorCharCounts(plainText);
 }
-
-/** Apply stored preferences from localStorage — extracted to avoid lint false positive. */
-function applyStoredPrefs(
-  prefs: Record<string, unknown>,
-  setFont: (id: string) => void,
-  setSize: (size: number) => void,
-  setSettings: (fn: (prev: EditorDocumentSettings) => EditorDocumentSettings) => void,
-) {
-  if (typeof prefs.fontId === "string") setFont(prefs.fontId);
-  if (typeof prefs.fontSize === "number" && prefs.fontSize > 0) setSize(prefs.fontSize);
-  if (prefs.documentSettings && typeof prefs.documentSettings === "object") {
-    setSettings((prev) => ({ ...prev, ...(prefs.documentSettings as Partial<EditorDocumentSettings>) }));
-  }
-}
-
-const LazyEpisodeSidebar = dynamic(
-  () =>
-    import("./episode-sidebar").then((module) => ({
-      default: module.EpisodeSidebar,
-    })),
-  {
-    ssr: false,
-    loading: () => (
-      <div
-        className="h-full shrink-0 border-r border-border-light bg-surface/70"
-        style={{ width: 262 }}
-        aria-hidden="true"
-      />
-    ),
-  },
-);
-
-const LazyAssistantSidebar = dynamic(
-  () =>
-    import("./assistant-sidebar").then((module) => ({
-      default: module.AssistantSidebar,
-    })),
-  {
-    ssr: false,
-    loading: () => (
-      <div
-        className="h-full shrink-0 border-l border-border-light bg-surface/70"
-        style={{ width: 362 }}
-        aria-hidden="true"
-      />
-    ),
-  },
-);
 
 export function EditorPageContent({
   work,
@@ -145,65 +90,17 @@ export function EditorPageContent({
     enabled: rightOpen && !focusMode,
   });
 
-  // Formatting state (persisted in localStorage)
-  const [fontId, setFontId] = useState("noto-sans");
-  const [fontSize, setFontSize] = useState(16);
-  const [documentSettings, setDocumentSettings] = useState<EditorDocumentSettings>(
-    DEFAULT_DOCUMENT_SETTINGS,
-  );
-
-  // Load saved formatting preferences after hydration
-  useEffect(() => {
-    const raw = localStorage.getItem("revis:editorPrefs");
-    if (!raw) return;
-    try {
-      const prefs = JSON.parse(raw) as Record<string, unknown>;
-      applyStoredPrefs(prefs, setFontId, setFontSize, setDocumentSettings);
-    } catch (error: unknown) {
-      logger.warn("editor.load_prefs_failed", undefined, error);
-    }
-  }, []);
-
-  const persistPrefs = useCallback(
-    (nextFontId: string, nextFontSize: number, nextSettings: EditorDocumentSettings) => {
-      localStorage.setItem(
-        "revis:editorPrefs",
-        JSON.stringify({ fontId: nextFontId, fontSize: nextFontSize, documentSettings: nextSettings }),
-      );
-    },
-    [],
-  );
-
-  const fontIdRef = useRef(fontId);
-  fontIdRef.current = fontId;
-  const fontSizeRef = useRef(fontSize);
-  fontSizeRef.current = fontSize;
-  const documentSettingsRef = useRef(documentSettings);
-  documentSettingsRef.current = documentSettings;
-
-  const handleFontChange = useCallback(
-    (id: string) => {
-      setFontId(id);
-      persistPrefs(id, fontSizeRef.current, documentSettingsRef.current);
-    },
-    [persistPrefs],
-  );
-
-  const handleFontSizeChange = useCallback(
-    (size: number) => {
-      setFontSize(size);
-      persistPrefs(fontIdRef.current, size, documentSettingsRef.current);
-    },
-    [persistPrefs],
-  );
-
-  const handleDocumentSettingsChange = useCallback(
-    (settings: EditorDocumentSettings) => {
-      setDocumentSettings(settings);
-      persistPrefs(fontIdRef.current, fontSizeRef.current, settings);
-    },
-    [persistPrefs],
-  );
+  const {
+    fontId,
+    fontSize,
+    documentSettings,
+    targetChars,
+    currentFont,
+    handleFontChange,
+    handleFontSizeChange,
+    handleDocumentSettingsChange,
+    handleTargetChange,
+  } = useEditorDisplayPreferences();
 
   // Episode title (local editable state) + sidebar episodes list
   const [episodeTitle, setEpisodeTitle] = useState(episode.title);
@@ -215,33 +112,12 @@ export function EditorPageContent({
   // Version history
   const [versions, setVersions] = useState<VersionMetadata[]>([]);
 
-  // Target character count (persisted in localStorage)
-  const [targetChars, setTargetChars] = useState(DEFAULT_CHAR_TARGET);
-  // Load saved target after hydration to avoid SSR mismatch
-  useEffect(() => {
-    const stored = localStorage.getItem("revis:charTarget");
-    if (!stored) return;
-    const parsed = parseInt(stored, 10);
-    if (!Number.isNaN(parsed) && parsed > 0) {
-      setTargetChars(parsed);
-    }
-  }, []);
-  const handleTargetChange = useCallback((target: number) => {
-    setTargetChars(target);
-    localStorage.setItem("revis:charTarget", String(target));
-  }, []);
-
   // Character counts — computed from editor text
   const [charCounts, setCharCounts] = useState({
     charCount: episode.charCount,
     charCountWithSpaces: episode.charCountWithSpaces,
     paragraphCount: 0,
   });
-
-  // Remove unused state - editorInstance tracks readiness
-
-  const currentFont =
-    EDITOR_FONTS.find((f) => f.id === fontId) ?? EDITOR_FONTS[0];
 
   // --- Hooks ---
   const editorApi = useEditorApi(work.id, episode.id);
@@ -308,7 +184,6 @@ export function EditorPageContent({
   }, [localBackupControls.clearBackup]);
 
   // --- Entity highlight plugin ---
-  const editorAreaRef = useRef<HTMLDivElement>(null);
   const handleEntityClickRef = useRef<(entityId: string) => void>(() => undefined);
 
   // Stable entity-click handler: opens sidebar panel + broadcasts event
@@ -571,9 +446,6 @@ export function EditorPageContent({
   }, [saveState]);
 
   // --- Unsaved changes navigation guard ---
-  type PendingNavTarget =
-    | { type: "back" }
-    | { type: "episode"; episodeId: string };
   const [pendingNavTarget, setPendingNavTarget] =
     useState<PendingNavTarget | null>(null);
 
@@ -837,234 +709,59 @@ export function EditorPageContent({
   );
 
   return (
-    <div className="flex h-screen flex-col bg-bg font-sans text-ink">
-      {/* Full-screen loading overlay for episode creation/navigation */}
-      {creatingEpisode && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-bg/60">
-          <div className="flex flex-col items-center gap-3">
-            <div
-              className="h-8 w-8 animate-spin rounded-full border-[3px] border-t-transparent"
-              style={{ borderColor: "var(--border-light)", borderTopColor: "var(--coral)" }}
-            />
-            <span className="text-sm text-ink-muted">새 회차를 만들고 있어요...</span>
-          </div>
-        </div>
-      )}
-
-      {/* Title bar */}
-      <EditorTitleBar
-        episodeNumber={episode.episodeNumber}
-        episodeTitle={episodeTitle}
-        currentStatus={currentStatus}
-        saveState={autosave.saveState}
-        lastSavedAt={autosave.lastSavedAt}
-        leftPanelOpen={leftOpen}
-        rightPanelOpen={rightOpen}
-        focusMode={focusMode}
-        versions={versions}
-        versionsLoading={versionsLoading}
-        onTitleChange={handleTitleChange}
-        onStatusChange={handleStatusChange}
-        onManualSave={handleManualSave}
-        onRetrySave={autosave.retrySave}
-        onRollback={handleRollback}
-        onLoadVersions={handleLoadVersions}
-        onToggleLeftPanel={handleToggleLeftPanel}
-        onToggleRightPanel={handleToggleRightPanel}
-        onToggleFocusMode={handleToggleFocusMode}
-        onNavigateBack={handleNavigateBack}
-      />
-
-      {/* Toolbar — hidden in focus mode */}
-      {!focusMode && (
-        <EditorToolbar
-          editor={editorInstance}
-          fontId={fontId}
-          fontSize={fontSize}
-          documentSettings={documentSettings}
-          onFontChange={handleFontChange}
-          onFontSizeChange={handleFontSizeChange}
-          onDocumentSettingsChange={handleDocumentSettingsChange}
-          onExportTxt={handleExportTxt}
-        />
-      )}
-
-      {/* Main content area: left sidebar + editor + right sidebar */}
-      <div
-        className="flex flex-1 overflow-hidden"
-        style={{
-          "--modal-offset-left": `${!focusMode && leftOpen ? leftResize.width + 5 : 0}px`,
-          "--modal-offset-right": `${!focusMode && rightOpen ? rightResize.width + 5 : 0}px`,
-        } as React.CSSProperties}
-      >
-        {/* Episode sidebar (left) */}
-        <LazyEpisodeSidebar
-          episodes={sidebarEpisodes}
-          activeEpisodeId={episode.id}
-          workId={work.id}
-          isOpen={!focusMode && leftOpen}
-          width={leftResize.width}
-          isResizing={leftResize.isDragging}
-          onCreateEpisode={handleCreateEpisode}
-          onRenameEpisode={handleRenameEpisode}
-          onDeleteEpisode={handleDeleteEpisode}
-          onReorderEpisodes={handleReorderEpisodes}
-          onEpisodeClick={handleEpisodeClick}
-          isCreating={creatingEpisode}
-        />
-        {!focusMode && leftOpen && (
-          <ResizeHandle
-            isDragging={leftResize.isDragging}
-            handleProps={leftResize.handleProps}
-            side="left"
-          />
-        )}
-
-        {/* Editor area */}
-        <div
-          ref={editorAreaRef}
-          className={`relative flex flex-1 justify-center overflow-y-auto transition-opacity duration-150${documentSettings.smoothScroll ? " smooth-scroll" : ""}${isSwitchingEpisode ? " pointer-events-none opacity-40" : ""}`}
-        >
-          <div className="w-full max-w-[875px] px-10 py-8">
-            <TiptapEditor
-              initialContent={episode.contentJson as JSONContent | null}
-              fontFamily={currentFont.css}
-              fontSize={fontSize}
-              lineHeight={documentSettings.lineHeight}
-              textIndent={documentSettings.textIndent}
-              paragraphSpacing={documentSettings.paragraphSpacing}
-              smartQuotes={documentSettings.smartQuotes}
-              autoIndent={documentSettings.autoIndent}
-              showParagraphMarks={documentSettings.showParagraphMarks}
-              textAlign="left"
-              onUpdate={handleEditorUpdate}
-              onEditorReady={handleEditorReady}
-            />
-          </div>
-          {textSelectionBar}
-        </div>
-
-        {/* Assistant sidebar (right) */}
-        {!focusMode && rightOpen && (
-          <ResizeHandle
-            isDragging={rightResize.isDragging}
-            handleProps={rightResize.handleProps}
-            side="right"
-          />
-        )}
-        <LazyAssistantSidebar
-          isOpen={!focusMode && rightOpen}
-          activeTab={rightTab}
-          onTabChange={setRightTab}
-          codexContent={codexSidebar}
-          width={rightResize.width}
-          isResizing={rightResize.isDragging}
-        />
-      </div>
-
-      {/* Leave editor dialog (back button) */}
-      {pendingNavTarget?.type === "back" && (
-        <div
-          className="animate-fade-in fixed inset-0 z-[200] flex items-center justify-center"
-          style={{ background: "rgba(30, 41, 59, 0.5)" }}
-          onClick={() => setPendingNavTarget(null)}
-        >
-          <div
-            className="animate-dialog-in w-[400px] rounded-[16px] bg-surface p-6 shadow-lg"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="leave-dialog-title"
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setPendingNavTarget(null);
-            }}
-          >
-            <h3
-              id="leave-dialog-title"
-              className="text-[15px] font-semibold text-ink"
-            >
-              저장하지 않은 변경사항이 있습니다
-            </h3>
-            <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">
-              저장하지 않고 나가면 마지막 저장 이후의 변경사항이 유실됩니다.
-            </p>
-            <div className="mt-5 flex justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setPendingNavTarget(null)}
-                className="rounded-[8px] border px-4 py-[8px] text-[13px] font-semibold text-ink-light transition-colors hover:bg-bg-alt"
-                style={{ borderColor: "var(--border)" }}
-              >
-                계속 작성
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveAndLeave}
-                className="rounded-[8px] bg-coral px-4 py-[8px] text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
-              >
-                저장 후 나가기
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Switch episode dialog (sidebar) */}
-      {pendingNavTarget?.type === "episode" && (
-        <div
-          className="animate-fade-in fixed inset-0 z-[200] flex items-center justify-center"
-          style={{ background: "rgba(30, 41, 59, 0.5)" }}
-          onClick={() => setPendingNavTarget(null)}
-        >
-          <div
-            className="animate-dialog-in w-[400px] rounded-[16px] bg-surface p-6 shadow-lg"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="switch-dialog-title"
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => {
-              if (event.key === "Escape") setPendingNavTarget(null);
-            }}
-          >
-            <h3
-              id="switch-dialog-title"
-              className="text-[15px] font-semibold text-ink"
-            >
-              현재 회차에 저장하지 않은 변경사항이 있습니다
-            </h3>
-            <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">
-              다른 회차로 이동하기 전에 변경사항을 저장합니다.
-            </p>
-            <div className="mt-5 flex justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setPendingNavTarget(null)}
-                className="rounded-[8px] border px-4 py-[8px] text-[13px] font-semibold text-ink-light transition-colors hover:bg-bg-alt"
-                style={{ borderColor: "var(--border)" }}
-              >
-                취소
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveAndLeave}
-                className="rounded-[8px] bg-coral px-4 py-[8px] text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
-              >
-                저장 후 이동
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Footer */}
-      <EditorFooter
-        charCount={charCounts.charCount}
-        charCountWithSpaces={charCounts.charCountWithSpaces}
-        paragraphCount={charCounts.paragraphCount}
-        targetChars={targetChars}
-        focusMode={focusMode}
-        onTargetChange={handleTargetChange}
-      />
-    </div>
+    <EditorPagePresentation
+      workId={work.id}
+      episode={episode}
+      episodeTitle={episodeTitle}
+      currentStatus={currentStatus}
+      editorInstance={editorInstance}
+      sidebarEpisodes={sidebarEpisodes}
+      leftOpen={leftOpen}
+      rightOpen={rightOpen}
+      focusMode={focusMode}
+      rightTab={rightTab}
+      creatingEpisode={creatingEpisode}
+      isSwitchingEpisode={isSwitchingEpisode}
+      versions={versions}
+      versionsLoading={versionsLoading}
+      saveState={autosave.saveState}
+      lastSavedAt={autosave.lastSavedAt}
+      fontId={fontId}
+      fontSize={fontSize}
+      currentFontCss={currentFont.css}
+      documentSettings={documentSettings}
+      targetChars={targetChars}
+      charCounts={charCounts}
+      textSelectionBar={textSelectionBar}
+      codexSidebar={codexSidebar}
+      leftResize={leftResize}
+      rightResize={rightResize}
+      pendingNavTarget={pendingNavTarget}
+      setPendingNavTarget={setPendingNavTarget}
+      onTitleChange={handleTitleChange}
+      onStatusChange={handleStatusChange}
+      onManualSave={handleManualSave}
+      onRetrySave={autosave.retrySave}
+      onRollback={handleRollback}
+      onLoadVersions={handleLoadVersions}
+      onToggleLeftPanel={handleToggleLeftPanel}
+      onToggleRightPanel={handleToggleRightPanel}
+      onToggleFocusMode={handleToggleFocusMode}
+      onNavigateBack={handleNavigateBack}
+      onFontChange={handleFontChange}
+      onFontSizeChange={handleFontSizeChange}
+      onDocumentSettingsChange={handleDocumentSettingsChange}
+      onExportTxt={handleExportTxt}
+      onCreateEpisode={handleCreateEpisode}
+      onRenameEpisode={handleRenameEpisode}
+      onDeleteEpisode={handleDeleteEpisode}
+      onReorderEpisodes={handleReorderEpisodes}
+      onEpisodeClick={handleEpisodeClick}
+      onEditorUpdate={handleEditorUpdate}
+      onEditorReady={handleEditorReady}
+      onRightTabChange={setRightTab}
+      onSaveAndLeave={handleSaveAndLeave}
+      onTargetChange={handleTargetChange}
+    />
   );
 }
