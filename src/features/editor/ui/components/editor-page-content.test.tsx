@@ -270,10 +270,12 @@ describe("EditorPageContent — confirmed state commits", () => {
     title: EPISODE_A.title,
   };
 
-  // Spy on EditorPagePresentation to capture props (actions + sidebarEpisodes)
-  // passed from the container, so we can invoke handlers and inspect state directly.
+  // Spy on EditorPagePresentation to capture props (actions, sidebarEpisodes,
+  // episodeTitle, currentStatus) so we can invoke handlers and inspect state.
   let capturedActions: Record<string, (...args: never[]) => unknown> = {};
   let capturedSidebarEpisodes: EpisodeSummary[] = [];
+  let capturedEpisodeTitle: string | null = null;
+  let capturedCurrentStatus: string = "draft";
   let presentationSpy: ReturnType<typeof vi.spyOn> | null = null;
 
   beforeEach(async () => {
@@ -287,6 +289,8 @@ describe("EditorPageContent — confirmed state commits", () => {
     presentationSpy.mockImplementation((props: Parameters<typeof OriginalPresentation>[0]) => {
       capturedActions = props.actions as unknown as Record<string, (...args: never[]) => unknown>;
       capturedSidebarEpisodes = props.sidebarEpisodes;
+      capturedEpisodeTitle = props.episodeTitle;
+      capturedCurrentStatus = props.currentStatus;
       return OriginalPresentation(props);
     });
   });
@@ -316,11 +320,39 @@ describe("EditorPageContent — confirmed state commits", () => {
       expect(capturedSidebarEpisodes[0].title).toBe("새 제목");
     });
 
-    // 2. Reorder fails → should rollback to confirmed ref (which includes the title change)
+    // 2. Reorder fails → sidebar and title bar both preserve the committed title
     await capturedActions.onReorderEpisodes([EPISODE_B.id, EPISODE_A.id] as never);
     await waitFor(() => {
       const ep = capturedSidebarEpisodes.find((e) => e.id === EPISODE_A.id);
       expect(ep?.title).toBe("새 제목");
+    });
+  });
+
+  it("title change success then title change failure — title bar rolls back to confirmed, not initial", async () => {
+    vi.mocked(updateEpisodeAction)
+      .mockResolvedValueOnce({ success: true } as never)
+      .mockResolvedValueOnce({ success: false, error: { code: "UNKNOWN", message: "fail" } } as never);
+
+    render(
+      <EditorPageContent
+        work={MOCK_WORK}
+        episode={FULL_EPISODE}
+        episodes={[EPISODE_A, EPISODE_B]}
+      />,
+    );
+
+    // 1. Title change "A" succeeds
+    await capturedActions.onTitleChange("제목 A" as never);
+    await waitFor(() => {
+      expect(capturedEpisodeTitle).toBe("제목 A");
+    });
+
+    // 2. Title change "B" fails — should rollback to "제목 A", not the initial title
+    await capturedActions.onTitleChange("제목 B" as never);
+    await waitFor(() => {
+      expect(capturedEpisodeTitle).toBe("제목 A");
+      const ep = capturedSidebarEpisodes.find((e) => e.id === EPISODE_A.id);
+      expect(ep?.title).toBe("제목 A");
     });
   });
 
@@ -343,13 +375,15 @@ describe("EditorPageContent — confirmed state commits", () => {
     await capturedActions.onStatusChange("reviewing" as never);
     await waitFor(() => {
       expect(capturedSidebarEpisodes[0].status).toBe("reviewing");
+      expect(capturedCurrentStatus).toBe("reviewing");
     });
 
-    // 2. Rename fails → rollback to confirmed ref (which has "reviewing" status)
+    // 2. Rename fails → sidebar and status bar both preserve "reviewing"
     await capturedActions.onRenameEpisode(EPISODE_B.id as never, "실패할 제목" as never);
     await waitFor(() => {
       const ep = capturedSidebarEpisodes.find((e) => e.id === EPISODE_A.id);
       expect(ep?.status).toBe("reviewing");
+      expect(capturedCurrentStatus).toBe("reviewing");
     });
   });
 

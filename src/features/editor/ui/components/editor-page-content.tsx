@@ -291,7 +291,8 @@ export function EditorPageContent({
       });
       if (!titleResult.success) {
         addToast("제목 변경에 실패했습니다.", "error");
-        setEpisodeTitle(episode.title);
+        const confirmedTitle = lastConfirmedEpisodesRef.current.find((ep) => ep.id === episode.id)?.title ?? episode.title;
+        setEpisodeTitle(confirmedTitle);
         setSidebarEpisodes(lastConfirmedEpisodesRef.current);
       } else {
         commitSidebarSnapshot();
@@ -316,7 +317,8 @@ export function EditorPageContent({
       });
       if (!statusResult.success) {
         addToast("상태 변경에 실패했습니다.", "error");
-        setCurrentStatus(episode.status);
+        const confirmedStatus = lastConfirmedEpisodesRef.current.find((ep) => ep.id === episode.id)?.status ?? episode.status;
+        setCurrentStatus(confirmedStatus);
         setSidebarEpisodes(lastConfirmedEpisodesRef.current);
       } else {
         commitSidebarSnapshot();
@@ -632,7 +634,10 @@ export function EditorPageContent({
       if (!renameResult.success) {
         addToast("제목 변경에 실패했습니다.", "error");
         setSidebarEpisodes(lastConfirmedEpisodesRef.current);
-        if (episodeId === episode.id) setEpisodeTitle(episode.title);
+        if (episodeId === episode.id) {
+          const confirmedTitle = lastConfirmedEpisodesRef.current.find((ep) => ep.id === episode.id)?.title ?? episode.title;
+          setEpisodeTitle(confirmedTitle);
+        }
       } else {
         commitSidebarSnapshot();
       }
