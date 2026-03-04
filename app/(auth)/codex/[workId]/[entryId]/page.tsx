@@ -1,3 +1,4 @@
+import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { requireAuthWithClient } from "@/core/auth/auth-session";
@@ -11,17 +12,19 @@ interface EntryPageProps {
   params: Promise<{ workId: string; entryId: string }>;
 }
 
-export async function generateMetadata({ params }: EntryPageProps): Promise<Metadata> {
-  const { workId, entryId } = await params;
+const getCodexEntryForPage = cache(async (workId: string, entryId: string) => {
   const { supabaseClient } = await requireAuthWithClient({
     trustProxyHeaders: true,
   });
-
-  const entry = await codexRepository.getCodexEntryByIdForWork(
+  return {
+    entry: await codexRepository.getCodexEntryByIdForWork(supabaseClient, workId, entryId),
     supabaseClient,
-    workId,
-    entryId,
-  );
+  };
+});
+
+export async function generateMetadata({ params }: EntryPageProps): Promise<Metadata> {
+  const { workId, entryId } = await params;
+  const { entry } = await getCodexEntryForPage(workId, entryId);
 
   return {
     title: entry ? `${entry.name} — 코덱스 — Revis` : "코덱스 — Revis",
@@ -30,12 +33,9 @@ export async function generateMetadata({ params }: EntryPageProps): Promise<Meta
 
 export default async function CodexEntryPage({ params }: EntryPageProps) {
   const { workId, entryId } = await params;
-  const { supabaseClient } = await requireAuthWithClient({
-    trustProxyHeaders: true,
-  });
+  const { entry, supabaseClient } = await getCodexEntryForPage(workId, entryId);
 
-  const [entry, changelog, entryLinks, allEntries] = await Promise.all([
-    codexRepository.getCodexEntryByIdForWork(supabaseClient, workId, entryId),
+  const [changelog, entryLinks, allEntries] = await Promise.all([
     codexChangelogRepository.listChangelogForEntry(supabaseClient, entryId),
     codexEntryLinksRepository.listForEntryWithDetails(supabaseClient, workId, entryId),
     codexRepository.listCodexEntriesForWork(supabaseClient, workId),

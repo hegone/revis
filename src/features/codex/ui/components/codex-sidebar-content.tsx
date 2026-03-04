@@ -21,11 +21,18 @@ import { DetectedEntitiesList } from "./detected-entities-list";
 interface CodexSidebarContentProps {
   workId: string;
   episodeText?: string;
+  initialEntries?: CodexEntry[];
+  initialLinks?: CodexEntryLink[];
 }
 
 /* ---------- Component ---------- */
 
-export function CodexSidebarContent({ workId, episodeText: initialEpisodeText = "" }: CodexSidebarContentProps) {
+export function CodexSidebarContent({
+  workId,
+  episodeText: initialEpisodeText = "",
+  initialEntries,
+  initialLinks,
+}: CodexSidebarContentProps) {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   // Track episode text locally so it updates on client-side episode switches
@@ -37,10 +44,11 @@ export function CodexSidebarContent({ workId, episodeText: initialEpisodeText = 
     }
   });
 
-  // Core data
-  const [allEntries, setAllEntries] = useState<CodexEntry[]>([]);
-  const [allLinks, setAllLinks] = useState<CodexEntryLink[]>([]);
-  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  // Core data — use server-preloaded data when available
+  const hasPreloadedData = initialEntries !== undefined && initialLinks !== undefined;
+  const [allEntries, setAllEntries] = useState<CodexEntry[]>(initialEntries ?? []);
+  const [allLinks, setAllLinks] = useState<CodexEntryLink[]>(initialLinks ?? []);
+  const [isInitialLoading, setIsInitialLoading] = useState(!hasPreloadedData);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const allEntriesRef = useRef<CodexEntry[]>([]);
 
@@ -297,8 +305,19 @@ export function CodexSidebarContent({ workId, episodeText: initialEpisodeText = 
     }
   }, [workId]);
 
-  // Initial load
+  // Initial load — skip if server preloaded data, but broadcast entities for editor highlights
   useEffect(() => {
+    if (hasPreloadedData) {
+      dispatchEditorCodexEvent("entitiesLoaded", {
+        entities: allEntriesRef.current.map((e) => ({
+          id: e.id,
+          name: e.name,
+          color: entityIdToColor(e.id),
+          label: getCategoryLabel(e.category),
+        })),
+      });
+      return;
+    }
     const signal = { cancelled: false };
     fetchEntriesAndLinks(signal)
       .catch((error) => {
@@ -310,7 +329,7 @@ export function CodexSidebarContent({ workId, episodeText: initialEpisodeText = 
         if (!signal.cancelled) setIsInitialLoading(false);
       });
     return () => { signal.cancelled = true; };
-  }, [fetchEntriesAndLinks, workId]);
+  }, [fetchEntriesAndLinks, hasPreloadedData, workId]);
 
   // Manual refresh
   const handleRefresh = useCallback(async () => {
