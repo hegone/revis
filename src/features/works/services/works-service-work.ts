@@ -194,6 +194,7 @@ export async function updateWorkForUser(
     );
 
     if (!updatedWork) {
+      invalidateActiveWorkLookupCacheForUser({ workId: input.workId }, context);
       return {
         success: false,
         error: createWorkNotFoundError(),
