@@ -4,10 +4,9 @@ import type { Work } from "@/core/types/work";
 import { WorksPageContent } from "./works-page-content";
 
 const mockPush = vi.fn();
-const mockPrefetch = vi.fn();
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mockPush, prefetch: mockPrefetch }),
+  useRouter: () => ({ push: mockPush }),
 }));
 
 vi.mock("@/features/works/actions", () => ({
@@ -70,13 +69,6 @@ const mockWorks: Work[] = [
 describe("WorksPageContent", () => {
   afterEach(() => {
     vi.clearAllMocks();
-  });
-
-  it("prefetches work detail routes for visible works", () => {
-    render(<WorksPageContent works={mockWorks} userPlan="pro" />);
-
-    expect(mockPrefetch).toHaveBeenCalledWith("/works/w1");
-    expect(mockPrefetch).toHaveBeenCalledWith("/works/w2");
   });
 
   it("navigates to work detail when a work card is clicked", async () => {

@@ -9,11 +9,10 @@ import {
 } from "@/features/works/actions";
 
 const mockPush = vi.fn();
-const mockPrefetch = vi.fn();
 
 // Mock next/navigation
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mockPush, prefetch: mockPrefetch }),
+  useRouter: () => ({ push: mockPush }),
 }));
 
 // Mock server actions
@@ -121,21 +120,6 @@ describe("EpisodesPageContent", () => {
       <EpisodesPageContent work={mockWork} initialEpisodes={[baseEpisode]} />,
     );
     expect(screen.getByText("새 회차")).toBeInTheDocument();
-  });
-
-  it("prefetches editor route for visible episodes", () => {
-    render(
-      <EpisodesPageContent
-        work={mockWork}
-        initialEpisodes={[
-          baseEpisode,
-          { ...baseEpisode, id: "e2", episodeNumber: 2, title: "두 번째 화" },
-        ]}
-      />,
-    );
-
-    expect(mockPrefetch).toHaveBeenCalledWith("/editor/w1/e1");
-    expect(mockPrefetch).toHaveBeenCalledWith("/editor/w1/e2");
   });
 
   it("navigates to editor when an episode row is clicked", async () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Plus } from "lucide-react";
@@ -58,12 +58,6 @@ export function EpisodesPageContent({
     episodes.length > 0
       ? Math.max(...episodes.map((ep) => ep.episodeNumber)) + 1
       : 1;
-
-  useEffect(() => {
-    episodes.forEach((ep) => {
-      void router.prefetch(`/editor/${work.id}/${ep.id}`);
-    });
-  }, [episodes, router, work.id]);
 
   // --- Handlers ---
 
