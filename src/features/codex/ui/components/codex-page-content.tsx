@@ -2,15 +2,28 @@
 
 import { useState, useCallback, useMemo, useDeferredValue } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { Loader2, Search } from "lucide-react";
 import type { CodexEntry, CodexChangelog, CodexEntryLink } from "@/core/types/codex";
 import { EmptyState } from "@/core/ui/empty-state";
 import { CodexHeader } from "@/features/codex/ui/components/codex-header";
 import { CodexStatsBar } from "@/features/codex/ui/components/codex-stats-bar";
-import { CharacterCardGrid } from "@/features/codex/ui/components/character-card-grid";
-import { WorldEntryList } from "@/features/codex/ui/components/world-entry-list";
-import { CodexTableView } from "@/features/codex/ui/components/codex-table-view";
 import { useCodexFilters } from "@/features/codex/ui/hooks/use-codex-filters";
+
+const LazyCharacterCardGrid = dynamic(
+  () => import("./character-card-grid").then((m) => ({ default: m.CharacterCardGrid })),
+  { ssr: false },
+);
+
+const LazyWorldEntryList = dynamic(
+  () => import("./world-entry-list").then((m) => ({ default: m.WorldEntryList })),
+  { ssr: false },
+);
+
+const LazyCodexTableView = dynamic(
+  () => import("./codex-table-view").then((m) => ({ default: m.CodexTableView })),
+  { ssr: false },
+);
 
 interface CodexPageContentProps {
   workId: string;
@@ -164,7 +177,7 @@ export function CodexPageContent({
           {/* Table view */}
           {filters.viewMode === "table" ? (
             <div key="table" className="animate-card-enter">
-              <CodexTableView
+              <LazyCodexTableView
                 entries={allFilteredEntries}
                 workId={workId}
                 epRange={filters.epRange}
@@ -176,7 +189,7 @@ export function CodexPageContent({
             </div>
           ) : (
             <div key={filters.viewMode}>
-              <CharacterCardGrid
+              <LazyCharacterCardGrid
                 characters={deferredCharacters}
                 workId={workId}
                 linkCountMap={linkCountMap}
@@ -191,7 +204,7 @@ export function CodexPageContent({
                 onCharacterSortChange={filters.setCharacterSort}
               />
 
-              <WorldEntryList
+              <LazyWorldEntryList
                 entries={deferredWorldEntries}
                 workId={workId}
                 recentChanges={recentChanges}

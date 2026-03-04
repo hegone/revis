@@ -7,6 +7,24 @@ import { ToastProvider } from "@/core/ui/toast";
 import { CodexPageContent } from "@/features/codex/ui/components/codex-page-content";
 import { searchCodexEntriesAction, semanticSearchCodexAction } from "@/features/codex/actions";
 
+// Mock next/dynamic so lazy-loaded components render in jsdom
+vi.mock("next/dynamic", async () => {
+  const React = await import("react");
+  return {
+    __esModule: true,
+    default: (loader: () => Promise<{ default: React.ComponentType }>) => {
+      const LazyComponent = React.lazy(loader);
+      return function DynamicMock(props: Record<string, unknown>) {
+        return React.createElement(
+          React.Suspense,
+          { fallback: null },
+          React.createElement(LazyComponent, props),
+        );
+      };
+    },
+  };
+});
+
 const mockPush = vi.fn();
 
 vi.mock("next/navigation", () => ({
@@ -149,27 +167,36 @@ describe("CodexPageContent", () => {
     expect(screen.getByRole("button", { name: /새 설정/ })).toBeInTheDocument();
   });
 
-  it("renders character section with character entries", () => {
+  it("renders character section with character entries", async () => {
     renderPage();
-    expect(screen.getByText("강하늘")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("강하늘")).toBeInTheDocument();
+    });
     expect(screen.getByText("이서연")).toBeInTheDocument();
   });
 
-  it("renders world section with non-character entries", () => {
+  it("renders world section with non-character entries", async () => {
     renderPage();
-    expect(screen.getByText("검의 학교")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("검의 학교")).toBeInTheDocument();
+    });
     expect(screen.getByText("성검")).toBeInTheDocument();
   });
 
-  it("renders empty state with no entries", () => {
+  it("renders empty state with no entries", async () => {
     renderPage({ initialEntries: [] });
-    expect(screen.getByText("등록된 등장인물이 없습니다")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByText("등록된 등장인물이 없습니다")).toBeInTheDocument();
+    });
   });
 
   // --- Search filtering ---
 
   it("keeps the main list static while typing (applies search on Enter)", async () => {
     renderPage();
+    await waitFor(() => {
+      expect(screen.getByText("강하늘")).toBeInTheDocument();
+    });
     const searchInput = screen.getByPlaceholderText(/설정 검색/);
     await userEvent.click(searchInput);
     await userEvent.type(searchInput, "강하늘");
@@ -726,8 +753,10 @@ describe("CodexPageContent", () => {
 
   // --- Table view ---
 
-  it("renders table view when view mode is table", () => {
+  it("renders table view when view mode is table", async () => {
     renderPage({}, { view: "table" });
-    expect(screen.getByTestId("codex-table-view")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByTestId("codex-table-view")).toBeInTheDocument();
+    });
   });
 });
