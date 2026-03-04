@@ -1,60 +1,20 @@
-import {
-  Gothic_A1,
-  Gowun_Batang,
-  Gowun_Dodum,
-  IBM_Plex_Sans_KR,
-  Nanum_Gothic,
-  Nanum_Myeongjo,
-  Song_Myung,
-} from "next/font/google";
 import { ToastProvider } from "@/core/ui/toast";
 
-const nanumMyeongjo = Nanum_Myeongjo({
-  variable: "--font-nanum-myeongjo",
-  subsets: ["latin"],
-  weight: ["400", "700"],
-  preload: false,
-});
+/**
+ * Load editor-only fonts at runtime so font switching remains distinct without
+ * triggering Turbopack's build-time Google font fetch path.
+ */
+const editorFontFallbackVariables = {
+  "--font-nanum-myeongjo": '"Nanum Myeongjo"',
+  "--font-nanum-gothic": '"Nanum Gothic"',
+  "--font-gowun-batang": '"Gowun Batang"',
+  "--font-gowun-dodum": '"Gowun Dodum"',
+  "--font-ibm-plex-sans-kr": '"IBM Plex Sans KR"',
+  "--font-gothic-a1": '"Gothic A1"',
+  "--font-song-myung": '"Song Myung"',
+} as React.CSSProperties;
 
-const nanumGothic = Nanum_Gothic({
-  variable: "--font-nanum-gothic",
-  subsets: ["latin"],
-  weight: ["400", "700"],
-  preload: false,
-});
-
-const gowunBatang = Gowun_Batang({
-  variable: "--font-gowun-batang",
-  subsets: ["latin"],
-  weight: ["400", "700"],
-  preload: false,
-});
-
-const gowunDodum = Gowun_Dodum({
-  variable: "--font-gowun-dodum",
-  subsets: ["latin"],
-  weight: ["400"],
-  preload: false,
-});
-
-const ibmPlexSansKr = IBM_Plex_Sans_KR({
-  variable: "--font-ibm-plex-sans-kr",
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-  preload: false,
-});
-
-const gothicA1 = Gothic_A1({
-  variable: "--font-gothic-a1",
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-  preload: false,
-});
-
-const songMyung = Song_Myung({
-  variable: "--font-song-myung",
-  weight: ["400"],
-});
+const editorFontImportCss = `@import url("https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;700&family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=IBM+Plex+Sans+KR:wght@400;500;700&family=Nanum+Gothic:wght@400;700&family=Nanum+Myeongjo:wght@400;700&family=Song+Myung&display=swap");`;
 
 export default async function AuthEditorLayout({
   children,
@@ -63,11 +23,8 @@ export default async function AuthEditorLayout({
 }) {
   return (
     <ToastProvider>
-      <div
-        className={`${nanumMyeongjo.variable} ${nanumGothic.variable} ${gowunBatang.variable} ${gowunDodum.variable} ${ibmPlexSansKr.variable} ${gothicA1.variable} ${songMyung.variable}`}
-      >
-        {children}
-      </div>
+      <style>{editorFontImportCss}</style>
+      <div style={editorFontFallbackVariables}>{children}</div>
     </ToastProvider>
   );
 }
