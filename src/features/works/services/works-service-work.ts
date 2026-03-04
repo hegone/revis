@@ -232,6 +232,7 @@ export async function archiveWorkForUser(
     );
 
     if (!archivedWork) {
+      invalidateActiveWorkLookupCacheForUser({ workId: input.workId }, context);
       return {
         success: false,
         error: createWorkNotFoundError(),

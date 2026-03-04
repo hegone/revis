@@ -369,6 +369,47 @@ describe("works-service", () => {
     expect(worksRepository.getWorkByIdForUser).toHaveBeenCalledTimes(2);
   });
 
+  it("invalidates cached active-work lookup when archive returns null after pre-check", async () => {
+    const supabaseClient = {} as never;
+    const workId = "ecafba6f-f6a4-412c-a507-9de05804d6dc";
+    vi.mocked(worksRepository.getWorkByIdForUser)
+      .mockResolvedValueOnce({
+        id: workId,
+        userId: authenticatedUser.id,
+        title: "작품",
+        genre: "판타지",
+        platform: "kakaopage",
+        status: "active",
+        settings: {},
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      })
+      .mockResolvedValueOnce(null);
+    vi.mocked(worksRepository.archiveWorkForUser).mockResolvedValue(null);
+
+    const context = { supabaseClient, user: authenticatedUser };
+    const firstRead = await getWorkForUser({ workId, includeArchived: false }, context);
+    const archiveResult = await archiveWorkForUser({ workId }, context);
+    const readAfterMiss = await getWorkForUser({ workId, includeArchived: false }, context);
+
+    expect(firstRead.success).toBe(true);
+    expect(archiveResult).toEqual({
+      success: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "작품을 찾을 수 없습니다.",
+      },
+    });
+    expect(readAfterMiss).toEqual({
+      success: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "작품을 찾을 수 없습니다.",
+      },
+    });
+    expect(worksRepository.getWorkByIdForUser).toHaveBeenCalledTimes(2);
+  });
+
   it("allows backward episode status transition", async () => {
     vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
       id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
