@@ -351,8 +351,8 @@ export function EntryLinksSection({
         관계 추가
       </Button>
 
-      <LazyEntryLinkModal
-        open={modalOpen}
+      {modalOpen && <LazyEntryLinkModal
+        open
         onClose={() => {
           setModalOpen(false);
           setEditingLink(null);
@@ -366,7 +366,7 @@ export function EntryLinksSection({
         onSubmitEdit={handleUpdate}
         onQuickCreate={onQuickCreate}
         preselectedToEntryId={preselectedToEntryId}
-      />
+      />}
     </CollapsibleSection>
   );
 }

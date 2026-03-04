@@ -213,14 +213,16 @@ export function TextSelectionBar({ workId }: TextSelectionBarProps) {
         </div>
       )}
 
-      <LazyQuickCreateModal
-        open={showModal}
-        onClose={handleModalClose}
-        workId={workId}
-        initialName={savedText}
-        onCreated={handleModalCreated}
-        editorCentered
-      />
+      {showModal && (
+        <LazyQuickCreateModal
+          open
+          onClose={handleModalClose}
+          workId={workId}
+          initialName={savedText}
+          onCreated={handleModalCreated}
+          editorCentered
+        />
+      )}
     </>
   );
 }

@@ -25,9 +25,28 @@ import {
   updateEpisodeAction,
 } from "@/features/works/actions";
 
+function EpisodeListSkeleton() {
+  return (
+    <div className="space-y-1.5" aria-hidden="true">
+      {Array.from({ length: 6 }).map((_, i) => (
+        <div
+          key={i}
+          className="flex items-center gap-4 rounded-lg border border-border-light px-4 py-3"
+        >
+          <div className="h-4 w-8 animate-pulse rounded bg-border-light" />
+          <div className="h-4 w-48 animate-pulse rounded bg-border-light" />
+          <div className="flex-1" />
+          <div className="h-4 w-16 animate-pulse rounded bg-border-light" />
+          <div className="h-4 w-20 animate-pulse rounded bg-border-light" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const LazyEpisodeList = dynamic(
   () => import("./episode-list").then((m) => ({ default: m.EpisodeList })),
-  { ssr: false },
+  { ssr: false, loading: () => <EpisodeListSkeleton /> },
 );
 
 const LazyCreateEpisodeModal = dynamic(
@@ -297,13 +316,15 @@ export function EpisodesPageContent({
         onCreateClick={() => setShowCreateModal(true)}
       />
 
-      {/* Create modal */}
-      <LazyCreateEpisodeModal
-        open={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
-        onSubmit={handleCreateEpisode}
-        nextEpisodeNumber={nextEpisodeNumber}
-      />
+      {/* Create modal — gated to defer chunk load until needed */}
+      {showCreateModal && (
+        <LazyCreateEpisodeModal
+          open
+          onClose={() => setShowCreateModal(false)}
+          onSubmit={handleCreateEpisode}
+          nextEpisodeNumber={nextEpisodeNumber}
+        />
+      )}
     </main>
   );
 }

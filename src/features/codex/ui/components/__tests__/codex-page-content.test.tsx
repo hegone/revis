@@ -9,20 +9,8 @@ import { searchCodexEntriesAction, semanticSearchCodexAction } from "@/features/
 
 // Mock next/dynamic so lazy-loaded components render in jsdom
 vi.mock("next/dynamic", async () => {
-  const React = await import("react");
-  return {
-    __esModule: true,
-    default: (loader: () => Promise<{ default: React.ComponentType }>) => {
-      const LazyComponent = React.lazy(loader);
-      return function DynamicMock(props: Record<string, unknown>) {
-        return React.createElement(
-          React.Suspense,
-          { fallback: null },
-          React.createElement(LazyComponent, props),
-        );
-      };
-    },
-  };
+  const { mockNextDynamic } = await import("@/core/test-utils/mock-next-dynamic");
+  return mockNextDynamic();
 });
 
 const mockPush = vi.fn();

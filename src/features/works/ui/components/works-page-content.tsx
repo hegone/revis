@@ -215,12 +215,14 @@ export function WorksPageContent({
         />
       )}
 
-      {/* Create modal */}
-      <LazyCreateWorkModal
-        open={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
-        onCreated={handleWorkCreated}
-      />
+      {/* Create modal — gated to defer chunk load until needed */}
+      {showCreateModal && (
+        <LazyCreateWorkModal
+          open
+          onClose={() => setShowCreateModal(false)}
+          onCreated={handleWorkCreated}
+        />
+      )}
 
       {/* Edit modal */}
       {editTarget && (
@@ -232,17 +234,15 @@ export function WorksPageContent({
         />
       )}
 
-      {/* Archive modal */}
-      <LazyArchiveWorkModal
-        open={archiveTarget !== null}
-        onClose={() => setArchiveTarget(null)}
-        onConfirm={() =>
-          archiveTarget
-            ? handleArchiveWork(archiveTarget.id)
-            : Promise.resolve({ success: false })
-        }
-        workTitle={archiveTarget?.title ?? ""}
-      />
+      {/* Archive modal — gated to defer chunk load until needed */}
+      {archiveTarget && (
+        <LazyArchiveWorkModal
+          open
+          onClose={() => setArchiveTarget(null)}
+          onConfirm={() => handleArchiveWork(archiveTarget.id)}
+          workTitle={archiveTarget.title}
+        />
+      )}
     </main>
   );
 }

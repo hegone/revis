@@ -450,23 +450,25 @@ export function CodexEntryPageContent({
         onEntryClick={(entryId) => router.push(`/codex/${workId}/${entryId}`)}
       />
 
-      {/* Quick-create modal for preset-based link flow */}
-      <LazyQuickCreateModal
-        open={quickCreateOpen}
-        onClose={() => {
-          setQuickCreateOpen(false);
-          setQuickCreateCategory(null);
-          setQuickCreateAllowedCategories(null);
-        }}
-        workId={workId}
-        redirectOnCreated={false}
-        initialCategory={quickCreateCategory ?? undefined}
-        allowedCategories={quickCreateAllowedCategories ?? undefined}
-        onCreated={(newEntry: CodexEntry) => {
-          setAllEntries((prev) => [newEntry, ...prev]);
-          setPreselectedToEntryId(newEntry.id);
-        }}
-      />
+      {/* Quick-create modal — gated to defer chunk load until needed */}
+      {quickCreateOpen && (
+        <LazyQuickCreateModal
+          open
+          onClose={() => {
+            setQuickCreateOpen(false);
+            setQuickCreateCategory(null);
+            setQuickCreateAllowedCategories(null);
+          }}
+          workId={workId}
+          redirectOnCreated={false}
+          initialCategory={quickCreateCategory ?? undefined}
+          allowedCategories={quickCreateAllowedCategories ?? undefined}
+          onCreated={(newEntry: CodexEntry) => {
+            setAllEntries((prev) => [newEntry, ...prev]);
+            setPreselectedToEntryId(newEntry.id);
+          }}
+        />
+      )}
     </main>
   );
 }

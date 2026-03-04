@@ -10,19 +10,57 @@ import { CodexHeader } from "@/features/codex/ui/components/codex-header";
 import { CodexStatsBar } from "@/features/codex/ui/components/codex-stats-bar";
 import { useCodexFilters } from "@/features/codex/ui/hooks/use-codex-filters";
 
+function CardGridSkeleton() {
+  return (
+    <div aria-hidden="true">
+      <div className="mb-3 h-5 w-20 animate-pulse rounded bg-bg-alt" />
+      <div className="grid grid-cols-2 gap-4">
+        <div className="col-span-2 h-48 animate-pulse rounded-xl bg-bg-alt" />
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="h-40 animate-pulse rounded-xl bg-bg-alt" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function WorldListSkeleton() {
+  return (
+    <div aria-hidden="true">
+      <div className="mb-3 h-5 w-28 animate-pulse rounded bg-bg-alt" />
+      <div className="flex flex-col gap-2">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="h-16 animate-pulse rounded-lg bg-bg-alt" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function TableViewSkeleton() {
+  return (
+    <div className="space-y-1.5" aria-hidden="true">
+      <div className="mb-2 h-10 animate-pulse rounded-lg bg-bg-alt" />
+      {Array.from({ length: 8 }).map((_, i) => (
+        <div key={i} className="h-12 animate-pulse rounded-lg bg-bg-alt" />
+      ))}
+    </div>
+  );
+}
+
 const LazyCharacterCardGrid = dynamic(
   () => import("./character-card-grid").then((m) => ({ default: m.CharacterCardGrid })),
-  { ssr: false },
+  { ssr: false, loading: () => <CardGridSkeleton /> },
 );
 
 const LazyWorldEntryList = dynamic(
   () => import("./world-entry-list").then((m) => ({ default: m.WorldEntryList })),
-  { ssr: false },
+  { ssr: false, loading: () => <WorldListSkeleton /> },
 );
 
 const LazyCodexTableView = dynamic(
   () => import("./codex-table-view").then((m) => ({ default: m.CodexTableView })),
-  { ssr: false },
+  { ssr: false, loading: () => <TableViewSkeleton /> },
 );
 
 interface CodexPageContentProps {
