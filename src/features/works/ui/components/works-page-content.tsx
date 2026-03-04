@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect, useMemo } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { FolderOpen, Lock } from "lucide-react";
 import type { Work, UserPlan } from "@/core/types/work";
@@ -55,12 +55,6 @@ export function WorksPageContent({
   const [activeFilter, setActiveFilter] = useState<StatusFilter>("all");
 
   const canCreate = userPlan === "free" ? works.length < 1 : true;
-
-  useEffect(() => {
-    works.forEach((work) => {
-      void router.prefetch(`/works/${work.id}`);
-    });
-  }, [router, works]);
 
   const filteredWorks = useMemo(
     () =>
