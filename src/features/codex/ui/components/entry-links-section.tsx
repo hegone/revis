@@ -351,22 +351,24 @@ export function EntryLinksSection({
         관계 추가
       </Button>
 
-      {modalOpen && <LazyEntryLinkModal
-        open
-        onClose={() => {
-          setModalOpen(false);
-          setEditingLink(null);
-        }}
-        mode={modalMode}
-        entry={entry}
-        presets={presets}
-        availableEntries={allEntries}
-        editingLink={editingLink}
-        onSubmitCreate={handleCreate}
-        onSubmitEdit={handleUpdate}
-        onQuickCreate={onQuickCreate}
-        preselectedToEntryId={preselectedToEntryId}
-      />}
+      {modalOpen && (
+        <LazyEntryLinkModal
+          open
+          onClose={() => {
+            setModalOpen(false);
+            setEditingLink(null);
+          }}
+          mode={modalMode}
+          entry={entry}
+          presets={presets}
+          availableEntries={allEntries}
+          editingLink={editingLink}
+          onSubmitCreate={handleCreate}
+          onSubmitEdit={handleUpdate}
+          onQuickCreate={onQuickCreate}
+          preselectedToEntryId={preselectedToEntryId}
+        />
+      )}
     </CollapsibleSection>
   );
 }
