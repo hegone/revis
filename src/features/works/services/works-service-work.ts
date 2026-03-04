@@ -4,7 +4,10 @@ import type { CreateWorkInput, UpdateWorkInput, Work } from "@/core/types/work";
 import { userPlanSchema } from "@/core/types/work";
 import { logger } from "@/core/utils/logger";
 import { RepositoryError } from "@/core/db/repository-error";
-import { loadActiveWorkForUser } from "@/features/works/services/works-service-active-work";
+import {
+  invalidateActiveWorkLookupCacheForUser,
+  loadActiveWorkForUser,
+} from "@/features/works/services/works-service-active-work";
 import { type WorksServiceContext, getWorksRepository } from "@/features/works/services/works-service-context";
 import {
   createUnexpectedError,
@@ -48,7 +51,6 @@ export async function getWorkForUser(
   input: { workId: string; includeArchived?: boolean },
   context: WorksServiceContext,
 ): Promise<ActionResult<{ work: Work }>> {
-  const worksRepository = getWorksRepository(context);
   const includeArchived = input.includeArchived ?? false;
 
   try {
@@ -70,6 +72,7 @@ export async function getWorkForUser(
       };
     }
 
+    const worksRepository = getWorksRepository(context);
     const work = await worksRepository.getWorkByIdForUser(context.supabaseClient, {
       userId: context.user.id,
       workId: input.workId,
@@ -197,6 +200,8 @@ export async function updateWorkForUser(
       };
     }
 
+    invalidateActiveWorkLookupCacheForUser({ workId: input.workId }, context);
+
     return {
       success: true,
       data: { work: updatedWork },
@@ -231,6 +236,8 @@ export async function archiveWorkForUser(
         error: createWorkNotFoundError(),
       };
     }
+
+    invalidateActiveWorkLookupCacheForUser({ workId: input.workId }, context);
 
     return {
       success: true,
