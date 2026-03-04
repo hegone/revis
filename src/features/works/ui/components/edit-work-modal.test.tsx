@@ -21,6 +21,53 @@ const mockWork: Work = {
 };
 
 describe("EditWorkModal", () => {
+  it("re-initializes form values when reopened for another work", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const onUpdated = vi.fn();
+    const nextWork: Work = {
+      ...mockWork,
+      id: "w2",
+      title: "두 번째 작품",
+      genre: "martial,modern",
+      platform: "series,ridi",
+    };
+
+    const { rerender } = render(
+      <EditWorkModal
+        open
+        onClose={onClose}
+        onUpdated={onUpdated}
+        work={mockWork}
+      />,
+    );
+
+    const [titleInput] = screen.getAllByRole("textbox");
+    await user.clear(titleInput);
+    await user.type(titleInput, "임시 제목");
+    expect(screen.getByDisplayValue("임시 제목")).toBeInTheDocument();
+
+    rerender(
+      <EditWorkModal
+        open={false}
+        onClose={onClose}
+        onUpdated={onUpdated}
+        work={mockWork}
+      />,
+    );
+
+    rerender(
+      <EditWorkModal
+        open
+        onClose={onClose}
+        onUpdated={onUpdated}
+        work={nextWork}
+      />,
+    );
+
+    expect(screen.getByDisplayValue("두 번째 작품")).toBeInTheDocument();
+  });
+
   it("calls onUpdated + onClose when updateWorkAction succeeds", async () => {
     const updatedWork: Work = { ...mockWork, title: "수정된 작품" };
     const actionResult = {
