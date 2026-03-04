@@ -25,6 +25,10 @@ import {
   updateEpisodeStatusAction,
 } from "@/features/editor/actions";
 import { useResizable } from "@/core/hooks/use-resizable";
+import {
+  dispatchEditorCodexEvent,
+  useEditorCodexEvent,
+} from "@/core/hooks/editor-codex-events";
 import { TiptapEditor } from "./tiptap-editor";
 import { EditorTitleBar } from "./editor-title-bar";
 import { EditorToolbar } from "./editor-toolbar";
@@ -305,6 +309,7 @@ export function EditorPageContent({
 
   // --- Entity highlight plugin ---
   const editorAreaRef = useRef<HTMLDivElement>(null);
+  const handleEntityClickRef = useRef<(entityId: string) => void>(() => undefined);
 
   // Stable entity-click handler: opens sidebar panel + broadcasts event
   const handleEntityClick = useCallback(
@@ -314,36 +319,22 @@ export function EditorPageContent({
       setRightTab("codex");
       if (focusMode) setFocusMode(false);
       requestAnimationFrame(() => {
-        window.dispatchEvent(
-          new CustomEvent("codex-open-entry", { detail: { entryId: entityId } }),
-        );
+        dispatchEditorCodexEvent("openEntry", { entryId: entityId });
       });
     },
     [focusMode],
   );
+  handleEntityClickRef.current = handleEntityClick;
 
   // Create plugin once (stable ref to avoid re-registering)
   const highlightPluginRef = useRef<ReturnType<typeof createEntityHighlightPlugin> | null>(null);
   if (!highlightPluginRef.current) {
     highlightPluginRef.current = createEntityHighlightPlugin({
       onEntityClick: (entityId) => {
-        // Use a dispatch to avoid stale closure
-        window.dispatchEvent(
-          new CustomEvent("entity-highlight-click", { detail: { entityId } }),
-        );
+        handleEntityClickRef.current(entityId);
       },
     });
   }
-
-  // Bridge plugin click event to the actual handler (avoids stale closure in plugin)
-  useEffect(() => {
-    function handlePluginClick(event: Event) {
-      const entityId = (event as CustomEvent<{ entityId: string }>).detail?.entityId;
-      if (entityId) handleEntityClick(entityId);
-    }
-    window.addEventListener("entity-highlight-click", handlePluginClick);
-    return () => window.removeEventListener("entity-highlight-click", handlePluginClick);
-  }, [handleEntityClick]);
 
   // Ensure codex sidebar is visible when requested (e.g. from TextSelectionBar search/create)
   const ensureCodexVisible = useCallback(() => {
@@ -352,40 +343,27 @@ export function EditorPageContent({
     if (focusMode) setFocusMode(false);
   }, [focusMode]);
 
-  useEffect(() => {
-    function handleEnsureVisible() {
-      ensureCodexVisible();
-    }
-    window.addEventListener("codex-ensure-visible", handleEnsureVisible);
-    return () => window.removeEventListener("codex-ensure-visible", handleEnsureVisible);
-  }, [ensureCodexVisible]);
+  useEditorCodexEvent("ensureVisible", () => {
+    ensureCodexVisible();
+  });
 
   // Buffer entities if they arrive before editor is ready
   const pendingEntitiesRef = useRef<HighlightEntity[] | null>(null);
 
-  // Listen for codex-entities-loaded to update highlight decorations
-  useEffect(() => {
-    function handleEntitiesLoaded(event: Event) {
-      const entities = (
-        event as CustomEvent<{
-          entities: HighlightEntity[];
-        }>
-      ).detail?.entities;
-      if (!entities) return;
+  // Listen for bridge-provided entity updates to refresh highlight decorations
+  useEditorCodexEvent("entitiesLoaded", (detail) => {
+    const entities = detail?.entities;
+    if (!entities) return;
 
-      const editor = editorRef.current;
-      if (!editor?.view) {
-        // Editor not ready yet — buffer for replay in handleEditorReady
-        pendingEntitiesRef.current = entities;
-        return;
-      }
-
-      setHighlightEntitiesImmediate(editor.view, entities);
+    const editor = editorRef.current;
+    if (!editor?.view) {
+      // Editor not ready yet — buffer for replay in handleEditorReady
+      pendingEntitiesRef.current = entities;
+      return;
     }
 
-    window.addEventListener("codex-entities-loaded", handleEntitiesLoaded);
-    return () => window.removeEventListener("codex-entities-loaded", handleEntitiesLoaded);
-  }, []);
+    setHighlightEntitiesImmediate(editor.view, entities);
+  });
 
   // --- Editor callbacks ---
   const handleEditorUpdate = useCallback((editor: Editor) => {
@@ -543,7 +521,7 @@ export function EditorPageContent({
         setRightOpen(true);
         setRightTab("codex");
         requestAnimationFrame(() => {
-          window.dispatchEvent(new CustomEvent("codex-search-focus"));
+          dispatchEditorCodexEvent("searchFocus");
         });
       }
     }
@@ -669,11 +647,9 @@ export function EditorPageContent({
       writingTimer.reset(newEpisode.writingTimeSeconds);
 
       // Notify codex sidebar of new episode text so detected entities update
-      window.dispatchEvent(
-        new CustomEvent("codex-episode-text-changed", {
-          detail: { text: newEpisode.contentText ?? "" },
-        }),
-      );
+      dispatchEditorCodexEvent("episodeTextChanged", {
+        text: newEpisode.contentText ?? "",
+      });
 
       // Update URL without server navigation
       window.history.pushState(null, "", `/editor/${work.id}/${targetEpisodeId}`);

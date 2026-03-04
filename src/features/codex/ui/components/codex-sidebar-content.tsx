@@ -5,6 +5,10 @@ import { RefreshCw, Search, X } from "lucide-react";
 import type { CodexEntry, CodexEntryLink } from "@/core/types/codex";
 import { logger } from "@/core/utils/logger";
 import {
+  dispatchEditorCodexEvent,
+  useEditorCodexEvent,
+} from "@/core/hooks/editor-codex-events";
+import {
   listCodexEntriesAction,
   listEntryLinksAction,
 } from "@/features/codex/actions";
@@ -27,20 +31,22 @@ export function CodexSidebarContent({ workId, episodeText: initialEpisodeText = 
   // Track episode text locally so it updates on client-side episode switches
   const [episodeText, setEpisodeText] = useState(initialEpisodeText);
 
-  useEffect(() => {
-    function handleTextChanged(event: Event) {
-      const text = (event as CustomEvent<{ text: string }>).detail?.text;
-      if (typeof text === "string") setEpisodeText(text);
+  useEditorCodexEvent("episodeTextChanged", (detail) => {
+    if (typeof detail?.text === "string") {
+      setEpisodeText(detail.text);
     }
-    window.addEventListener("codex-episode-text-changed", handleTextChanged);
-    return () => window.removeEventListener("codex-episode-text-changed", handleTextChanged);
-  }, []);
+  });
 
   // Core data
   const [allEntries, setAllEntries] = useState<CodexEntry[]>([]);
   const [allLinks, setAllLinks] = useState<CodexEntryLink[]>([]);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const allEntriesRef = useRef<CodexEntry[]>([]);
+
+  useEffect(() => {
+    allEntriesRef.current = allEntries;
+  }, [allEntries]);
 
   // UI state
   const [searchQuery, setSearchQuery] = useState("");
@@ -230,26 +236,17 @@ export function CodexSidebarContent({ workId, episodeText: initialEpisodeText = 
   }, [allLinks, entriesMap]);
 
   // ⌘K focus listener
-  useEffect(() => {
-    function handleFocus() {
+  useEditorCodexEvent("searchFocus", () => {
+    searchInputRef.current?.focus();
+  });
+
+  // Listen for search text from floating selection bar
+  useEditorCodexEvent("searchText", (detail) => {
+    if (detail?.text) {
+      setSearchQuery(detail.text);
       searchInputRef.current?.focus();
     }
-    window.addEventListener("codex-search-focus", handleFocus);
-    return () => window.removeEventListener("codex-search-focus", handleFocus);
-  }, []);
-
-  // Listen for codex-search-text from floating selection bar
-  useEffect(() => {
-    function handleSearchText(event: Event) {
-      const text = (event as CustomEvent<{ text: string }>).detail?.text;
-      if (text) {
-        setSearchQuery(text);
-        searchInputRef.current?.focus();
-      }
-    }
-    window.addEventListener("codex-search-text", handleSearchText);
-    return () => window.removeEventListener("codex-search-text", handleSearchText);
-  }, []);
+  });
 
   // Shared fetch logic — used by initial load and manual refresh
   const fetchEntriesAndLinks = useCallback(async (signal?: { cancelled: boolean }) => {
@@ -263,21 +260,18 @@ export function CodexSidebarContent({ workId, episodeText: initialEpisodeText = 
       const entriesResult = entriesSettled.value;
       if (entriesResult.success) {
         const loadedEntries = entriesResult.data.entries;
+        allEntriesRef.current = loadedEntries;
         setAllEntries(loadedEntries);
 
         // Broadcast entities to editor highlight plugin (include hex color)
-        window.dispatchEvent(
-          new CustomEvent("codex-entities-loaded", {
-            detail: {
-              entities: loadedEntries.map((e) => ({
-                id: e.id,
-                name: e.name,
-                color: entityIdToColor(e.id),
-                label: getCategoryLabel(e.category),
-              })),
-            },
-          }),
-        );
+        dispatchEditorCodexEvent("entitiesLoaded", {
+          entities: loadedEntries.map((e) => ({
+            id: e.id,
+            name: e.name,
+            color: entityIdToColor(e.id),
+            label: getCategoryLabel(e.category),
+          })),
+        });
       } else {
         logger.error("codex_sidebar.load.entries_failed", {
           workId,
@@ -335,59 +329,41 @@ export function CodexSidebarContent({ workId, episodeText: initialEpisodeText = 
     setSelectedEntryId(entryId);
   }, []);
 
-  // Listen for codex-open-entry from editor entity clicks
-  useEffect(() => {
-    function handleOpenEntry(event: Event) {
-      const entryId = (event as CustomEvent<{ entryId: string }>).detail?.entryId;
-      if (entryId) openEntry(entryId);
+  // Listen for open-entry requests from editor entity clicks
+  useEditorCodexEvent("openEntry", (detail) => {
+    if (detail?.entryId) {
+      openEntry(detail.entryId);
     }
-    window.addEventListener("codex-open-entry", handleOpenEntry);
-    return () => window.removeEventListener("codex-open-entry", handleOpenEntry);
-  }, [openEntry]);
+  });
 
   // Optimistic update: immediately add new entry to sidebar + re-broadcast highlights
-  useEffect(() => {
-    function handleEntryCreated(event: Event) {
-      const entry = (event as CustomEvent<{ entry: CodexEntry }>).detail?.entry;
-      if (!entry) return;
+  useEditorCodexEvent("entryCreated", (detail) => {
+    const entry = detail?.entry;
+    if (!entry) return;
 
-      // Optimistic: prepend to allEntries (skip if already present)
-      let didUpdate = false;
-      let updatedEntries: CodexEntry[] = [];
-      setAllEntries((prev) => {
-        if (prev.some((e) => e.id === entry.id)) return prev;
-        const next = [entry, ...prev];
-        didUpdate = true;
-        updatedEntries = next;
-        return next;
-      });
+    const previousEntries = allEntriesRef.current;
+    if (previousEntries.some((existingEntry) => existingEntry.id === entry.id)) return;
 
-      // Re-broadcast entities so editor highlights include the new entry
-      // (side effect kept outside the functional updater to stay pure)
-      if (didUpdate) {
-        window.dispatchEvent(
-          new CustomEvent("codex-entities-loaded", {
-            detail: {
-              entities: updatedEntries.map((e) => ({
-                id: e.id,
-                name: e.name,
-                color: entityIdToColor(e.id),
-                label: getCategoryLabel(e.category),
-              })),
-            },
-          }),
-        );
-      }
+    // Optimistic: prepend to allEntries (skip if already present)
+    const updatedEntries = [entry, ...previousEntries];
+    allEntriesRef.current = updatedEntries;
+    setAllEntries(updatedEntries);
 
-      // Background sync to get full server state (including links)
-      fetchEntriesAndLinks().catch((syncError) => {
-        logger.warn("codex_sidebar.entry_created.sync_failed", { workId }, syncError);
-      });
-    }
+    // Re-broadcast entities so editor highlights include the new entry
+    dispatchEditorCodexEvent("entitiesLoaded", {
+      entities: updatedEntries.map((e) => ({
+        id: e.id,
+        name: e.name,
+        color: entityIdToColor(e.id),
+        label: getCategoryLabel(e.category),
+      })),
+    });
 
-    window.addEventListener("codex-entry-created", handleEntryCreated);
-    return () => window.removeEventListener("codex-entry-created", handleEntryCreated);
-  }, [fetchEntriesAndLinks, workId]);
+    // Background sync to get full server state (including links)
+    fetchEntriesAndLinks().catch((syncError) => {
+      logger.warn("codex_sidebar.entry_created.sync_failed", { workId }, syncError);
+    });
+  });
 
   const closePanel = useCallback(() => {
     setSelectedEntryId(null);
