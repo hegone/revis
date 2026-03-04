@@ -3,6 +3,7 @@
 import { useState, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { ChevronLeft, Plus } from "lucide-react";
 import type { Work } from "@/core/types/work";
 import type { EpisodeStatus, EpisodeSummary } from "@/core/types/episode";
@@ -15,8 +16,6 @@ import {
   WORK_STATUS_DISPLAY,
   EPISODE_STATUS_DISPLAY,
 } from "@/features/works/ui/constants";
-import { EpisodeList } from "@/features/works/ui/components/episode-list";
-import { CreateEpisodeModal } from "@/features/works/ui/components/create-episode-modal";
 import { GenreBadge } from "@/features/works/ui/components/genre-badge";
 import { PlatformBadge } from "@/features/works/ui/components/platform-badge";
 import {
@@ -25,6 +24,35 @@ import {
   reorderEpisodesAction,
   updateEpisodeAction,
 } from "@/features/works/actions";
+
+function EpisodeListSkeleton() {
+  return (
+    <div className="space-y-1.5" aria-hidden="true">
+      {Array.from({ length: 6 }).map((_, i) => (
+        <div
+          key={i}
+          className="flex items-center gap-4 rounded-lg border border-border-light px-4 py-3"
+        >
+          <div className="h-4 w-8 animate-pulse rounded bg-border-light" />
+          <div className="h-4 w-48 animate-pulse rounded bg-border-light" />
+          <div className="flex-1" />
+          <div className="h-4 w-16 animate-pulse rounded bg-border-light" />
+          <div className="h-4 w-20 animate-pulse rounded bg-border-light" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const LazyEpisodeList = dynamic(
+  () => import("./episode-list").then((m) => ({ default: m.EpisodeList })),
+  { ssr: false, loading: () => <EpisodeListSkeleton /> },
+);
+
+const LazyCreateEpisodeModal = dynamic(
+  () => import("./create-episode-modal").then((m) => ({ default: m.CreateEpisodeModal })),
+  { ssr: false },
+);
 
 interface EpisodesPageContentProps {
   work: Work;
@@ -279,7 +307,7 @@ export function EpisodesPageContent({
       </div>
 
       {/* Episode list */}
-      <EpisodeList
+      <LazyEpisodeList
         episodes={episodes}
         onDelete={handleDeleteEpisode}
         onEpisodeClick={handleEpisodeClick}
@@ -288,13 +316,15 @@ export function EpisodesPageContent({
         onCreateClick={() => setShowCreateModal(true)}
       />
 
-      {/* Create modal */}
-      <CreateEpisodeModal
-        open={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
-        onSubmit={handleCreateEpisode}
-        nextEpisodeNumber={nextEpisodeNumber}
-      />
+      {/* Create modal — gated to defer chunk load until needed */}
+      {showCreateModal && (
+        <LazyCreateEpisodeModal
+          open
+          onClose={() => setShowCreateModal(false)}
+          onSubmit={handleCreateEpisode}
+          nextEpisodeNumber={nextEpisodeNumber}
+        />
+      )}
     </main>
   );
 }

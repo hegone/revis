@@ -15,6 +15,12 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: mockPush }),
 }));
 
+// Mock next/dynamic so lazy-loaded components render in jsdom
+vi.mock("next/dynamic", async () => {
+  const { mockNextDynamic } = await import("@/core/test-utils/mock-next-dynamic");
+  return mockNextDynamic();
+});
+
 // Mock server actions
 vi.mock("@/features/works/actions", () => ({
   createEpisodeAction: vi.fn(),
@@ -128,6 +134,11 @@ describe("EpisodesPageContent", () => {
       <EpisodesPageContent work={mockWork} initialEpisodes={[baseEpisode]} />,
     );
 
+    // Wait for lazy-loaded EpisodeList to render
+    await waitFor(() => {
+      expect(screen.getByText("첫 회차")).toBeInTheDocument();
+    });
+
     await user.click(screen.getByText("첫 회차"));
 
     expect(mockPush).toHaveBeenCalledWith("/editor/w1/e1");
@@ -140,6 +151,10 @@ describe("EpisodesPageContent", () => {
     });
 
     render(<EpisodesPageContent work={mockWork} initialEpisodes={[baseEpisode]} />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("rename-button")).toBeInTheDocument();
+    });
 
     await userEvent.click(screen.getByTestId("rename-button"));
 
@@ -164,8 +179,10 @@ describe("EpisodesPageContent", () => {
 
     render(<EpisodesPageContent work={mockWork} initialEpisodes={[baseEpisode]} />);
 
-    // Verify episode is rendered
-    expect(screen.getByText("첫 회차")).toBeInTheDocument();
+    // Wait for lazy-loaded EpisodeList to render
+    await waitFor(() => {
+      expect(screen.getByText("첫 회차")).toBeInTheDocument();
+    });
 
     // Click trash → dialog → confirm
     await userEvent.click(screen.getByLabelText("삭제"));
@@ -189,6 +206,10 @@ describe("EpisodesPageContent", () => {
     });
 
     render(<EpisodesPageContent work={mockWork} initialEpisodes={[baseEpisode]} />);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText("삭제")).toBeInTheDocument();
+    });
 
     await userEvent.click(screen.getByLabelText("삭제"));
     await userEvent.click(screen.getByTestId("delete-confirm"));

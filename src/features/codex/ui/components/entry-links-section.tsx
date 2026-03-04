@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useMemo } from "react";
+import dynamic from "next/dynamic";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import type {
   CodexCategory,
@@ -14,12 +15,16 @@ import { logger } from "@/core/utils/logger";
 import { useToast } from "@/core/ui/toast";
 import { CategoryIcon } from "@/features/codex/ui/components/category-icon";
 import { CollapsibleSection } from "@/features/codex/ui/components/collapsible-section";
-import { EntryLinkModal } from "@/features/codex/ui/components/entry-link-modal";
 import {
   createEntryLinkAction,
   updateEntryLinkAction,
   deleteEntryLinkAction,
 } from "@/features/codex/actions";
+
+const LazyEntryLinkModal = dynamic(
+  () => import("./entry-link-modal").then((m) => ({ default: m.EntryLinkModal })),
+  { ssr: false },
+);
 
 interface EntryLinksSectionProps {
   entry: CodexEntry;
@@ -346,22 +351,24 @@ export function EntryLinksSection({
         관계 추가
       </Button>
 
-      <EntryLinkModal
-        open={modalOpen}
-        onClose={() => {
-          setModalOpen(false);
-          setEditingLink(null);
-        }}
-        mode={modalMode}
-        entry={entry}
-        presets={presets}
-        availableEntries={allEntries}
-        editingLink={editingLink}
-        onSubmitCreate={handleCreate}
-        onSubmitEdit={handleUpdate}
-        onQuickCreate={onQuickCreate}
-        preselectedToEntryId={preselectedToEntryId}
-      />
+      {modalOpen && (
+        <LazyEntryLinkModal
+          open
+          onClose={() => {
+            setModalOpen(false);
+            setEditingLink(null);
+          }}
+          mode={modalMode}
+          entry={entry}
+          presets={presets}
+          availableEntries={allEntries}
+          editingLink={editingLink}
+          onSubmitCreate={handleCreate}
+          onSubmitEdit={handleUpdate}
+          onQuickCreate={onQuickCreate}
+          preselectedToEntryId={preselectedToEntryId}
+        />
+      )}
     </CollapsibleSection>
   );
 }

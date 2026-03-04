@@ -2,6 +2,7 @@
 
 import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { Trash2, X, Plus, Check, Quote } from "lucide-react";
 import type {
   CodexCategory,
@@ -21,7 +22,6 @@ import { EntryHero } from "./entry-hero";
 import { EntrySidebar } from "./entry-sidebar";
 import { EntryLinksSection } from "./entry-links-section";
 import { LinkSuggestionsSection } from "./link-suggestions-section";
-import { QuickCreateModal } from "./quick-create-modal";
 import {
   CATEGORY_FIELDS,
 } from "@/features/codex/ui/codex-constants";
@@ -29,6 +29,11 @@ import {
   updateCodexEntryFieldAction,
   deleteCodexEntryAction,
 } from "@/features/codex/actions";
+
+const LazyQuickCreateModal = dynamic(
+  () => import("./quick-create-modal").then((m) => ({ default: m.QuickCreateModal })),
+  { ssr: false },
+);
 
 // ─── Types ──────────────────────────────────────────────────────────
 
@@ -445,8 +450,8 @@ export function CodexEntryPageContent({
         onEntryClick={(entryId) => router.push(`/codex/${workId}/${entryId}`)}
       />
 
-      {/* Quick-create modal for preset-based link flow */}
-      <QuickCreateModal
+      {/* Quick-create modal — kept mounted to preserve availableEntries cache across open/close */}
+      <LazyQuickCreateModal
         open={quickCreateOpen}
         onClose={() => {
           setQuickCreateOpen(false);
@@ -457,7 +462,7 @@ export function CodexEntryPageContent({
         redirectOnCreated={false}
         initialCategory={quickCreateCategory ?? undefined}
         allowedCategories={quickCreateAllowedCategories ?? undefined}
-        onCreated={(newEntry) => {
+        onCreated={(newEntry: CodexEntry) => {
           setAllEntries((prev) => [newEntry, ...prev]);
           setPreselectedToEntryId(newEntry.id);
         }}

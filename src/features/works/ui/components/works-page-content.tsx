@@ -2,22 +2,35 @@
 
 import { useState, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
 import { FolderOpen, Lock } from "lucide-react";
 import type { Work, UserPlan } from "@/core/types/work";
 import type { EpisodeStatusBreakdown } from "@/core/types/episode";
 import { Button } from "@/core/ui/button";
 import { EmptyState } from "@/core/ui/empty-state";
 import { WorkCard } from "@/features/works/ui/components/work-card";
-import { CreateWorkModal } from "@/features/works/ui/components/create-work-modal";
-import { EditWorkModal } from "@/features/works/ui/components/edit-work-modal";
 import { PlanLimitBanner } from "@/features/works/ui/components/plan-limit-banner";
-import { ArchiveWorkModal } from "@/features/works/ui/components/archive-work-modal";
 import { SummaryStatsBar } from "@/features/works/ui/components/summary-stats-bar";
 import {
   StatusFilterTabs,
   type StatusFilter,
 } from "@/features/works/ui/components/status-filter-tabs";
 import { archiveWorkAction } from "@/features/works/actions";
+
+const LazyCreateWorkModal = dynamic(
+  () => import("./create-work-modal").then((m) => ({ default: m.CreateWorkModal })),
+  { ssr: false },
+);
+
+const LazyEditWorkModal = dynamic(
+  () => import("./edit-work-modal").then((m) => ({ default: m.EditWorkModal })),
+  { ssr: false },
+);
+
+const LazyArchiveWorkModal = dynamic(
+  () => import("./archive-work-modal").then((m) => ({ default: m.ArchiveWorkModal })),
+  { ssr: false },
+);
 
 interface EpisodeStats {
   episodeCount: number;
@@ -202,16 +215,18 @@ export function WorksPageContent({
         />
       )}
 
-      {/* Create modal */}
-      <CreateWorkModal
-        open={showCreateModal}
-        onClose={() => setShowCreateModal(false)}
-        onCreated={handleWorkCreated}
-      />
+      {/* Create modal — gated to defer chunk load until needed */}
+      {showCreateModal && (
+        <LazyCreateWorkModal
+          open
+          onClose={() => setShowCreateModal(false)}
+          onCreated={handleWorkCreated}
+        />
+      )}
 
       {/* Edit modal */}
       {editTarget && (
-        <EditWorkModal
+        <LazyEditWorkModal
           open={editTarget !== null}
           onClose={() => setEditTarget(null)}
           onUpdated={handleWorkUpdated}
@@ -219,17 +234,15 @@ export function WorksPageContent({
         />
       )}
 
-      {/* Archive modal */}
-      <ArchiveWorkModal
-        open={archiveTarget !== null}
-        onClose={() => setArchiveTarget(null)}
-        onConfirm={() =>
-          archiveTarget
-            ? handleArchiveWork(archiveTarget.id)
-            : Promise.resolve({ success: false })
-        }
-        workTitle={archiveTarget?.title ?? ""}
-      />
+      {/* Archive modal — gated to defer chunk load until needed */}
+      {archiveTarget && (
+        <LazyArchiveWorkModal
+          open
+          onClose={() => setArchiveTarget(null)}
+          onConfirm={() => handleArchiveWork(archiveTarget.id)}
+          workTitle={archiveTarget.title}
+        />
+      )}
     </main>
   );
 }

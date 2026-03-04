@@ -1,11 +1,16 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { BookPlus, MessageSquare, Search } from "lucide-react";
 import type { CodexEntry } from "@/core/types/codex";
 import { dispatchEditorCodexEvent } from "@/core/hooks/editor-codex-events";
 import { useToast } from "@/core/ui/toast";
-import { QuickCreateModal } from "./quick-create-modal";
+
+const LazyQuickCreateModal = dynamic(
+  () => import("./quick-create-modal").then((m) => ({ default: m.QuickCreateModal })),
+  { ssr: false },
+);
 
 interface TextSelectionBarProps {
   workId: string;
@@ -208,7 +213,8 @@ export function TextSelectionBar({ workId }: TextSelectionBarProps) {
         </div>
       )}
 
-      <QuickCreateModal
+      {/* Kept mounted to preserve availableEntries cache across open/close */}
+      <LazyQuickCreateModal
         open={showModal}
         onClose={handleModalClose}
         workId={workId}
