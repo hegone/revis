@@ -8,6 +8,9 @@ type ServerSupabaseClient = Awaited<
   ReturnType<typeof import("@/core/db/supabase/server").createServerSupabaseClient>
 >;
 
+const CODEX_SUGGESTION_SELECT_COLUMNS =
+  "id, work_id, job_id, episode_id, suggestion_type, category, target_entry_id, suggested_data, reasoning, status, resolved_at, created_at";
+
 function mapSuggestionRecord(
   record: z.infer<typeof codexSuggestionRecordSchema>,
 ): CodexSuggestion {
@@ -50,7 +53,7 @@ export const codexSuggestionsRepository: CodexSuggestionsRepository = {
   async getByIdForWork(supabaseClient, workId, suggestionId) {
     const { data, error } = await supabaseClient
       .from("codex_suggestions")
-      .select("*")
+      .select(CODEX_SUGGESTION_SELECT_COLUMNS)
       .eq("id", suggestionId)
       .eq("work_id", workId)
       .maybeSingle();
@@ -79,10 +82,11 @@ export const codexSuggestionsRepository: CodexSuggestionsRepository = {
   async listPendingForWork(supabaseClient, workId, suggestionType) {
     let query = supabaseClient
       .from("codex_suggestions")
-      .select("*")
+      .select(CODEX_SUGGESTION_SELECT_COLUMNS)
       .eq("work_id", workId)
       .eq("status", "pending")
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
 
     if (suggestionType) {
       query = query.eq("suggestion_type", suggestionType);

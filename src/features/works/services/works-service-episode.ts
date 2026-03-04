@@ -328,7 +328,7 @@ export async function reorderEpisodesForWorkForUser(
       };
     }
 
-    const currentEpisodes = await episodesRepository.listEpisodesByWorkForUser(
+    const currentEpisodes = await episodesRepository.listEpisodeSummariesByWorkForUser(
       context.supabaseClient,
       { workId: input.workId },
     );

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthenticatedUser } from "@/core/auth/auth-session";
 import {
   createWorkForUser,
+  getWorkForUser,
   listEpisodeSummariesForWorkForUser,
   reorderEpisodesForWorkForUser,
   updateEpisodeStatusForUser,
@@ -159,6 +160,34 @@ describe("works-service", () => {
         ],
       },
     });
+  });
+
+  it("reuses one active-work lookup across get-work and list-episodes summary reads in the same request context", async () => {
+    const supabaseClient = {} as never;
+    const workId = "ecafba6f-f6a4-412c-a507-9de05804d6dc";
+
+    vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
+      id: workId,
+      userId: authenticatedUser.id,
+      title: "작품",
+      genre: "판타지",
+      platform: "kakaopage",
+      status: "active",
+      settings: {},
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
+    vi.mocked(episodesRepository.listEpisodeSummariesByWorkForUser).mockResolvedValue([]);
+
+    const context = { supabaseClient, user: authenticatedUser };
+    const [workResult, summariesResult] = await Promise.all([
+      getWorkForUser({ workId, includeArchived: false }, context),
+      listEpisodeSummariesForWorkForUser({ workId }, context),
+    ]);
+
+    expect(workResult.success).toBe(true);
+    expect(summariesResult.success).toBe(true);
+    expect(worksRepository.getWorkByIdForUser).toHaveBeenCalledTimes(1);
   });
 
   it("allows backward episode status transition", async () => {
@@ -575,15 +604,13 @@ describe("works-service", () => {
       createdAt: "2026-02-28T00:00:00.000Z",
       updatedAt: "2026-02-28T00:00:00.000Z",
     });
-    vi.mocked(episodesRepository.listEpisodesByWorkForUser).mockResolvedValue([
+    vi.mocked(episodesRepository.listEpisodeSummariesByWorkForUser).mockResolvedValue([
       {
         id: "31bb9184-b357-449b-95e2-cf36b32f5fdb",
         workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
         episodeNumber: 1,
         episodeType: "main",
         title: "1화",
-        contentJson: null,
-        contentText: null,
         charCount: 0,
         charCountWithSpaces: 0,
         status: "draft",
@@ -599,8 +626,6 @@ describe("works-service", () => {
         episodeNumber: 2,
         episodeType: "main",
         title: "2화",
-        contentJson: null,
-        contentText: null,
         charCount: 0,
         charCountWithSpaces: 0,
         status: "draft",

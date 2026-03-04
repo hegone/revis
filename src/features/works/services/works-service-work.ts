@@ -49,12 +49,31 @@ export async function getWorkForUser(
   context: WorksServiceContext,
 ): Promise<ActionResult<{ work: Work }>> {
   const worksRepository = getWorksRepository(context);
+  const includeArchived = input.includeArchived ?? false;
 
   try {
+    if (!includeArchived) {
+      const activeWorkResult = await loadActiveWorkForUser(
+        { workId: input.workId },
+        context,
+      );
+      if (!activeWorkResult.success) {
+        return {
+          success: false,
+          error: activeWorkResult.error,
+        };
+      }
+
+      return {
+        success: true,
+        data: { work: activeWorkResult.data.work },
+      };
+    }
+
     const work = await worksRepository.getWorkByIdForUser(context.supabaseClient, {
       userId: context.user.id,
       workId: input.workId,
-      includeArchived: input.includeArchived ?? false,
+      includeArchived,
     });
 
     if (!work) {

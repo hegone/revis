@@ -18,6 +18,9 @@ type ServerSupabaseClient = Awaited<
   ReturnType<typeof import("@/core/db/supabase/server").createServerSupabaseClient>
 >;
 
+const ENTRY_LINK_SELECT_COLUMNS =
+  "id, work_id, preset_key, from_entry_id, to_entry_id, properties, description, start_episode, end_episode, source, suggestion_id, created_at, updated_at";
+
 function mapEntryLinkRecord(
   record: z.infer<typeof codexEntryLinkRecordSchema>,
 ): CodexEntryLink {
@@ -96,7 +99,7 @@ export const codexEntryLinksRepository: CodexEntryLinksRepository = {
   async getByIdForWork(supabaseClient, workId, linkId) {
     const { data, error } = await supabaseClient
       .from("codex_entry_links")
-      .select("*")
+      .select(ENTRY_LINK_SELECT_COLUMNS)
       .eq("id", linkId)
       .eq("work_id", workId)
       .maybeSingle();
@@ -125,9 +128,10 @@ export const codexEntryLinksRepository: CodexEntryLinksRepository = {
   async listForWork(supabaseClient, workId) {
     const { data, error } = await supabaseClient
       .from("codex_entry_links")
-      .select("*")
+      .select(ENTRY_LINK_SELECT_COLUMNS)
       .eq("work_id", workId)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
 
     if (error) {
       throw createRepositoryError(
@@ -151,10 +155,11 @@ export const codexEntryLinksRepository: CodexEntryLinksRepository = {
   async listForEntry(supabaseClient, workId, entryId) {
     const { data, error } = await supabaseClient
       .from("codex_entry_links")
-      .select("*")
+      .select(ENTRY_LINK_SELECT_COLUMNS)
       .eq("work_id", workId)
       .or(`from_entry_id.eq.${entryId},to_entry_id.eq.${entryId}`)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
 
     if (error) {
       throw createRepositoryError(
@@ -179,13 +184,14 @@ export const codexEntryLinksRepository: CodexEntryLinksRepository = {
     const { data, error } = await supabaseClient
       .from("codex_entry_links")
       .select(`
-        *,
+        ${ENTRY_LINK_SELECT_COLUMNS},
         from_entry:codex_entries!codex_entry_links_from_entry_id_fkey(id, name, category),
         to_entry:codex_entries!codex_entry_links_to_entry_id_fkey(id, name, category)
       `)
       .eq("work_id", workId)
       .or(`from_entry_id.eq.${entryId},to_entry_id.eq.${entryId}`)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
 
     if (error) {
       throw createRepositoryError(

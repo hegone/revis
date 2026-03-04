@@ -11,6 +11,9 @@ type ServerSupabaseClient = Awaited<
   ReturnType<typeof import("@/core/db/supabase/server").createServerSupabaseClient>
 >;
 
+const WORK_SELECT_COLUMNS =
+  "id, user_id, title, genre, platform, status, settings, created_at, updated_at";
+
 function mapWorkRecord(record: z.infer<typeof workRecordSchema>): Work {
   return {
     id: record.id,
@@ -89,9 +92,10 @@ export const worksRepository: WorksRepository = {
   async listWorksForUser(supabaseClient, userId, includeArchived) {
     let query = supabaseClient
       .from("works")
-      .select("*")
+      .select(WORK_SELECT_COLUMNS)
       .eq("user_id", userId)
-      .order("created_at", { ascending: false });
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false });
 
     if (!includeArchived) {
       query = query.neq("status", "archived");
@@ -123,7 +127,7 @@ export const worksRepository: WorksRepository = {
   ) {
     let query = supabaseClient
       .from("works")
-      .select("*")
+      .select(WORK_SELECT_COLUMNS)
       .eq("id", workId)
       .eq("user_id", userId);
 
