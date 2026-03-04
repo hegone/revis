@@ -174,7 +174,9 @@ describe("EpisodesPageContent", () => {
   it("optimistically removes episode on delete and calls action", async () => {
     vi.mocked(deleteEpisodeAction).mockResolvedValueOnce({
       success: true,
-      data: { deleted: true },
+      data: {
+        episodes: [],
+      },
     });
 
     render(<EpisodesPageContent work={mockWork} initialEpisodes={[baseEpisode]} />);

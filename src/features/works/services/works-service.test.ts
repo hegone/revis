@@ -3,6 +3,7 @@ import type { AuthenticatedUser } from "@/core/auth/auth-session";
 import {
   archiveWorkForUser,
   createWorkForUser,
+  deleteEpisodeForWorkForUser,
   getWorkForUser,
   listEpisodeSummariesForWorkForUser,
   reorderEpisodesForWorkForUser,
@@ -30,6 +31,7 @@ vi.mock("@/features/works/data/episodes-repository", () => ({
     listEpisodeSummariesByWorkForUser: vi.fn(),
     listEpisodesByWorkForUser: vi.fn(),
     getEpisodeByIdForWork: vi.fn(),
+    deleteEpisodeForWork: vi.fn(),
     reorderEpisodesByIdsForWork: vi.fn(),
     updateEpisodeStatusForWork: vi.fn(),
   },
@@ -977,6 +979,136 @@ describe("works-service", () => {
       error: {
         code: "REORDER_INVALID",
         message: "회차 순서 변경은 해당 작품의 모든 회차를 중복 없이 포함해야 합니다.",
+      },
+    });
+  });
+
+  it("returns canonical episode summaries after atomic delete+reorder", async () => {
+    vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
+      id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+      userId: authenticatedUser.id,
+      title: "작품",
+      genre: "판타지",
+      platform: "kakaopage",
+      status: "active",
+      settings: {},
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
+    vi.mocked(episodesRepository.deleteEpisodeForWork).mockResolvedValue([
+      {
+        id: "31bb9184-b357-449b-95e2-cf36b32f5fdb",
+        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+        episodeNumber: 0,
+        episodeType: "prologue",
+        title: "프롤로그",
+        charCount: 0,
+        charCountWithSpaces: 0,
+        status: "draft",
+        writingTimeSeconds: 0,
+        version: 1,
+        lastSnapshotAt: null,
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      },
+      {
+        id: "972fd25f-f1d6-4a4a-b217-51d7e4470cef",
+        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+        episodeNumber: 1,
+        episodeType: "main",
+        title: "1화",
+        charCount: 0,
+        charCountWithSpaces: 0,
+        status: "draft",
+        writingTimeSeconds: 0,
+        version: 1,
+        lastSnapshotAt: null,
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      },
+    ]);
+
+    const result = await deleteEpisodeForWorkForUser(
+      {
+        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+        episodeId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+      },
+      { supabaseClient: {} as never, user: authenticatedUser },
+    );
+
+    expect(episodesRepository.deleteEpisodeForWork).toHaveBeenCalledWith(
+      {} as never,
+      {
+        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+        episodeId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+      },
+    );
+    expect(result).toEqual({
+      success: true,
+      data: {
+        episodes: [
+          {
+            id: "31bb9184-b357-449b-95e2-cf36b32f5fdb",
+            workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+            episodeNumber: 0,
+            episodeType: "prologue",
+            title: "프롤로그",
+            charCount: 0,
+            charCountWithSpaces: 0,
+            status: "draft",
+            writingTimeSeconds: 0,
+            version: 1,
+            lastSnapshotAt: null,
+            createdAt: "2026-02-28T00:00:00.000Z",
+            updatedAt: "2026-02-28T00:00:00.000Z",
+          },
+          {
+            id: "972fd25f-f1d6-4a4a-b217-51d7e4470cef",
+            workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+            episodeNumber: 1,
+            episodeType: "main",
+            title: "1화",
+            charCount: 0,
+            charCountWithSpaces: 0,
+            status: "draft",
+            writingTimeSeconds: 0,
+            version: 1,
+            lastSnapshotAt: null,
+            createdAt: "2026-02-28T00:00:00.000Z",
+            updatedAt: "2026-02-28T00:00:00.000Z",
+          },
+        ],
+      },
+    });
+  });
+
+  it("returns NOT_FOUND when atomic delete reports missing episode", async () => {
+    vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
+      id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+      userId: authenticatedUser.id,
+      title: "작품",
+      genre: "판타지",
+      platform: "kakaopage",
+      status: "active",
+      settings: {},
+      createdAt: "2026-02-28T00:00:00.000Z",
+      updatedAt: "2026-02-28T00:00:00.000Z",
+    });
+    vi.mocked(episodesRepository.deleteEpisodeForWork).mockResolvedValue(null);
+
+    const result = await deleteEpisodeForWorkForUser(
+      {
+        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+        episodeId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+      },
+      { supabaseClient: {} as never, user: authenticatedUser },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "회차를 찾을 수 없습니다.",
       },
     });
   });

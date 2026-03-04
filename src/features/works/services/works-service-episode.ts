@@ -257,12 +257,12 @@ export async function updateEpisodeForWorkForUser(
 }
 
 /**
- * Deletes an episode in a work owned by the authenticated user.
+ * Deletes one episode and returns the server-canonical episode summaries.
  */
 export async function deleteEpisodeForWorkForUser(
   input: { workId: string; episodeId: string },
   context: WorksServiceContext,
-): Promise<ActionResult<{ deleted: true }>> {
+): Promise<ActionResult<{ episodes: EpisodeSummary[] }>> {
   const episodesRepository = getEpisodesRepository(context);
 
   try {
@@ -274,12 +274,12 @@ export async function deleteEpisodeForWorkForUser(
       };
     }
 
-    const isDeleted = await episodesRepository.deleteEpisodeForWork(
+    const episodes = await episodesRepository.deleteEpisodeForWork(
       context.supabaseClient,
       input,
     );
 
-    if (!isDeleted) {
+    if (!episodes) {
       return {
         success: false,
         error: createEpisodeNotFoundError(),
@@ -288,7 +288,7 @@ export async function deleteEpisodeForWorkForUser(
 
     return {
       success: true,
-      data: { deleted: true },
+      data: { episodes },
     };
   } catch (error: unknown) {
     if (error instanceof RepositoryError) {

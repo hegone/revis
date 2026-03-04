@@ -129,6 +129,8 @@ export function EpisodesPageContent({
 
   const handleDeleteEpisode = useCallback(
     async (episodeId: string) => {
+      const rollbackSnapshot = [...lastConfirmedEpisodesRef.current];
+
       // Optimistic removal
       setEpisodes((prev) => prev.filter((ep) => ep.id !== episodeId));
 
@@ -138,14 +140,11 @@ export function EpisodesPageContent({
       });
 
       if (actionResult.success) {
-        // Confirm optimistic state
-        setEpisodes((prev) => {
-          lastConfirmedEpisodesRef.current = prev;
-          return prev;
-        });
+        lastConfirmedEpisodesRef.current = actionResult.data.episodes;
+        setEpisodes(actionResult.data.episodes);
       } else {
         // Rollback on failure
-        setEpisodes(lastConfirmedEpisodesRef.current);
+        setEpisodes(rollbackSnapshot);
       }
     },
     [work.id],

@@ -181,7 +181,7 @@ export interface EpisodesRepository {
   deleteEpisodeForWork: (
     supabaseClient: ServerSupabaseClient,
     input: { workId: string; episodeId: string },
-  ) => Promise<boolean>;
+  ) => Promise<EpisodeSummary[] | null>;
   updateEpisodeStatusForWork: (
     supabaseClient: ServerSupabaseClient,
     input: {
@@ -528,23 +528,38 @@ export const episodesRepository: EpisodesRepository = {
   },
 
   async deleteEpisodeForWork(supabaseClient, { workId, episodeId }) {
-    const { data, error } = await supabaseClient
-      .from("episodes")
-      .delete()
-      .eq("id", episodeId)
-      .eq("work_id", workId)
-      .select("id")
-      .maybeSingle();
+    const { data, error } = await supabaseClient.rpc(
+      "delete_episode_and_reorder_work_episodes",
+      {
+        p_work_id: workId,
+        p_episode_id: episodeId,
+      },
+    );
+
+    if (
+      error?.code === "P0001" &&
+      error.message.includes("episode_not_found")
+    ) {
+      return null;
+    }
 
     if (error) {
       throw createRepositoryError(
         "EPISODE_DELETE_FAILED",
-        "회차를 삭제하지 못했습니다.",
+        "회차 삭제 및 재정렬에 실패했습니다.",
         error,
       );
     }
 
-    return Boolean(data);
+    const parsed = episodeSummaryRecordSchema.array().safeParse(data ?? []);
+    if (!parsed.success) {
+      throw new RepositoryError(
+        "EPISODE_DELETE_PARSE_FAILED",
+        "삭제 후 회차 목록 응답 파싱에 실패했습니다.",
+      );
+    }
+
+    return parsed.data.map(mapEpisodeSummaryRecord);
   },
 
   async updateEpisodeStatusForWork(
