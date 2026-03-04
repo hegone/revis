@@ -109,24 +109,39 @@ export function useEditorDisplayPreferences() {
 
   const handleFontChange = useCallback(
     (id: string) => {
+      const nextPrefs = {
+        ...prefsRef.current,
+        fontId: id,
+      };
+      prefsRef.current = nextPrefs;
       setFontId(id);
-      persistPrefs(id, prefsRef.current.fontSize, prefsRef.current.documentSettings);
+      persistPrefs(nextPrefs.fontId, nextPrefs.fontSize, nextPrefs.documentSettings);
     },
     [persistPrefs],
   );
 
   const handleFontSizeChange = useCallback(
     (size: number) => {
+      const nextPrefs = {
+        ...prefsRef.current,
+        fontSize: size,
+      };
+      prefsRef.current = nextPrefs;
       setFontSize(size);
-      persistPrefs(prefsRef.current.fontId, size, prefsRef.current.documentSettings);
+      persistPrefs(nextPrefs.fontId, nextPrefs.fontSize, nextPrefs.documentSettings);
     },
     [persistPrefs],
   );
 
   const handleDocumentSettingsChange = useCallback(
     (settings: EditorDocumentSettings) => {
+      const nextPrefs = {
+        ...prefsRef.current,
+        documentSettings: settings,
+      };
+      prefsRef.current = nextPrefs;
       setDocumentSettings(settings);
-      persistPrefs(prefsRef.current.fontId, prefsRef.current.fontSize, settings);
+      persistPrefs(nextPrefs.fontId, nextPrefs.fontSize, nextPrefs.documentSettings);
     },
     [persistPrefs],
   );
