@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { getEpisodeInputSchema, listEpisodesInputSchema } from "@/core/types/episode";
 import { getWorkInputSchema } from "@/core/types/work";
 import { requireAuthWithClient } from "@/core/auth/auth-session";
+import { logger } from "@/core/utils/logger";
 import {
   getEpisodeForWorkForUser,
   getWorkForUser,
@@ -44,10 +45,16 @@ export default async function EditorPage({
       ),
       codexRepository
         .listCodexEntriesForWork(supabaseClient, workId)
-        .catch(() => null),
+        .catch((error) => {
+          logger.warn("editor.codex_preload.entries_failed", { workId }, error);
+          return null;
+        }),
       codexEntryLinksRepository
         .listForWork(supabaseClient, workId)
-        .catch(() => null),
+        .catch((error) => {
+          logger.warn("editor.codex_preload.links_failed", { workId }, error);
+          return null;
+        }),
     ]);
 
   if (!workResult.success || !episodeResult.success || !episodesResult.success) {

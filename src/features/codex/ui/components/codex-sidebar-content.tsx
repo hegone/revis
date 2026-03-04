@@ -308,15 +308,19 @@ export function CodexSidebarContent({
   // Initial load — skip if server preloaded data, but broadcast entities for editor highlights
   useEffect(() => {
     if (hasPreloadedData) {
-      dispatchEditorCodexEvent("entitiesLoaded", {
-        entities: allEntriesRef.current.map((e) => ({
-          id: e.id,
-          name: e.name,
-          color: entityIdToColor(e.id),
-          label: getCategoryLabel(e.category),
-        })),
+      // Defer dispatch so parent listeners (EditorPageContent) are registered first —
+      // React fires child effects before parent effects in the same commit.
+      const frame = requestAnimationFrame(() => {
+        dispatchEditorCodexEvent("entitiesLoaded", {
+          entities: initialEntries!.map((e) => ({
+            id: e.id,
+            name: e.name,
+            color: entityIdToColor(e.id),
+            label: getCategoryLabel(e.category),
+          })),
+        });
       });
-      return;
+      return () => cancelAnimationFrame(frame);
     }
     const signal = { cancelled: false };
     fetchEntriesAndLinks(signal)
@@ -329,7 +333,7 @@ export function CodexSidebarContent({
         if (!signal.cancelled) setIsInitialLoading(false);
       });
     return () => { signal.cancelled = true; };
-  }, [fetchEntriesAndLinks, hasPreloadedData, workId]);
+  }, [fetchEntriesAndLinks, hasPreloadedData, initialEntries, workId]);
 
   // Manual refresh
   const handleRefresh = useCallback(async () => {
