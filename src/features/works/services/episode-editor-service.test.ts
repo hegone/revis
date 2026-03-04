@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthenticatedUser } from "@/core/auth/auth-session";
+import { RepositoryError } from "@/core/db/repository-error";
 import { autosaveEpisodeForUser } from "@/features/works/services/episode-editor-service";
 import { episodesRepository } from "@/features/works/data/episodes-repository";
 
@@ -162,6 +163,32 @@ describe("episode-editor-service", () => {
       error: {
         code: "CONCURRENT_UPDATE",
         message: "회차가 다른 요청에서 먼저 저장되었습니다. 새로고침 후 다시 시도해주세요.",
+      },
+    });
+  });
+
+  it("maps WORK_ARCHIVED repository errors to NOT_FOUND", async () => {
+    vi.mocked(episodesRepository.autosaveEpisodeForWork).mockRejectedValue(
+      new RepositoryError("WORK_ARCHIVED", "보관된 작품에는 회차를 변경할 수 없습니다."),
+    );
+
+    const result = await autosaveEpisodeForUser(
+      {
+        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+        episodeId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+        contentJson: { type: "doc" },
+        contentText: "안녕",
+        writingTimeDeltaSeconds: 5,
+        clientVersion: 3,
+      },
+      { supabaseClient: {} as never, user: authenticatedUser },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "작품을 찾을 수 없습니다.",
       },
     });
   });

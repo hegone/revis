@@ -38,13 +38,16 @@ AS $$
     SET
       content_json = p_content_json,
       content_text = p_content_text,
-      char_count = p_char_count,
-      char_count_with_spaces = p_char_count_with_spaces,
-      writing_time_seconds = episode.writing_time_seconds + p_writing_time_delta_seconds,
+      char_count = GREATEST(0, p_char_count),
+      char_count_with_spaces = GREATEST(0, p_char_count_with_spaces),
+      writing_time_seconds = GREATEST(
+        0,
+        episode.writing_time_seconds + GREATEST(0, p_writing_time_delta_seconds)
+      ),
       version = episode.version + 1
     FROM target_episode
     WHERE episode.id = target_episode.id
-      AND target_episode.version = p_client_version
+      AND episode.version = p_client_version
     RETURNING episode.updated_at, episode.version
   )
   SELECT

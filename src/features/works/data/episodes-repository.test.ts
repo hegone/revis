@@ -143,4 +143,76 @@ describe("episodesRepository.autosaveEpisodeForWork", () => {
       outcome: "concurrent_update",
     });
   });
+
+  it("returns work_not_found outcome when RPC reports inaccessible work", async () => {
+    const single = vi.fn().mockResolvedValue({
+      data: {
+        result_code: "work_not_found",
+        saved_at: null,
+        version: null,
+      },
+      error: null,
+    });
+    const rpc = vi.fn().mockReturnValue({ single });
+
+    const fakeSupabaseClient = {
+      rpc,
+    } as unknown as Parameters<
+      typeof episodesRepository.autosaveEpisodeForWork
+    >[0];
+
+    const result = await episodesRepository.autosaveEpisodeForWork(
+      fakeSupabaseClient,
+      {
+        workId: WORK_ID,
+        episodeId: EPISODE_ID,
+        contentJson: { type: "doc" },
+        contentText: "본문",
+        charCount: 2,
+        charCountWithSpaces: 2,
+        writingTimeDeltaSeconds: 30,
+        clientVersion: 6,
+      },
+    );
+
+    expect(result).toEqual({
+      outcome: "work_not_found",
+    });
+  });
+
+  it("returns episode_not_found outcome when RPC reports missing episode", async () => {
+    const single = vi.fn().mockResolvedValue({
+      data: {
+        result_code: "episode_not_found",
+        saved_at: null,
+        version: null,
+      },
+      error: null,
+    });
+    const rpc = vi.fn().mockReturnValue({ single });
+
+    const fakeSupabaseClient = {
+      rpc,
+    } as unknown as Parameters<
+      typeof episodesRepository.autosaveEpisodeForWork
+    >[0];
+
+    const result = await episodesRepository.autosaveEpisodeForWork(
+      fakeSupabaseClient,
+      {
+        workId: WORK_ID,
+        episodeId: EPISODE_ID,
+        contentJson: { type: "doc" },
+        contentText: "본문",
+        charCount: 2,
+        charCountWithSpaces: 2,
+        writingTimeDeltaSeconds: 30,
+        clientVersion: 6,
+      },
+    );
+
+    expect(result).toEqual({
+      outcome: "episode_not_found",
+    });
+  });
 });
