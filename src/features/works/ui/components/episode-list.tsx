@@ -24,8 +24,8 @@ import {
   sortEpisodesByKey,
   isDragSortKey,
   EPISODE_SORT_OPTIONS,
-} from "@/features/works/ui/sort-utils";
-import type { EpisodeSortKey } from "@/features/works/ui/sort-utils";
+} from "@/core/utils/episode-sort";
+import type { EpisodeSortKey } from "@/core/utils/episode-sort";
 import { SortableEpisodeRow } from "./sortable-episode-row";
 import { EpisodeRowDragOverlay } from "./episode-row-drag-overlay";
 
