@@ -37,6 +37,7 @@ describe("QuickCreateModal", () => {
   it("syncs initialName only on open transition and preserves edits while open", async () => {
     const onClose = vi.fn();
     const onCreated = vi.fn();
+    const user = userEvent.setup();
 
     const { rerender } = render(
       <ToastProvider>
@@ -66,8 +67,8 @@ describe("QuickCreateModal", () => {
     const nameInput = await screen.findByPlaceholderText("등장인물 이름을 입력하세요...");
     await waitFor(() => expect(nameInput).toHaveValue("초기 이름"));
 
-    await userEvent.clear(nameInput);
-    await userEvent.type(nameInput, "사용자 수정");
+    await user.clear(nameInput);
+    await user.type(nameInput, "사용자 수정");
 
     rerender(
       <ToastProvider>
