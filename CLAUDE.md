@@ -67,13 +67,24 @@ pnpm db:generate      # Generate Supabase types
 
 Invoke these skills proactively based on what you are changing (do this **before** implementing):
 
+**Anti-slop skills (fire before and during edits):**
+
+- `source-of-truth-finder` — before creating any new file, constant, type, or helper. Search for an existing owner of the concern first.
+- `clone-brake` — when a proposed file/function overlaps structurally with existing code (same state shape, same actions, same constants). Extract shared logic instead of forking.
+- `migration-guard` — before writing any Supabase migration. One logical schema change = one canonical migration. No retry churn.
+- `react-safety-guard` — when writing React components with state. No setState during render, no render-phase side effects, no rationalizing comments.
+- `boundary-guard` — when features need to communicate across boundaries. Use shared hooks/stores, not stringly-typed CustomEvents.
+- `pre-commit-slop-gate` — before committing, creating a PR, or claiming work is complete. Checks for near-duplicates, dead files, duplicate constants, migration churn, and more.
+
+**Framework & infrastructure skills:**
+
 - `next-best-practices` — edits under `app/`, `route.ts`, Server Actions, RSC boundaries, async `params/searchParams`, metadata, and edge entrypoints (`proxy.ts` in Next.js 16).
 - `vercel-react-best-practices` — any React/Next changes that can impact waterfalls, bundle size, hydration, global event listeners, re-renders, or rendering performance.
 - `supabase-postgres-best-practices` — use this whenever writing, reviewing, or optimizing Postgres queries, schema design, RLS policies, indexes, or connection management.
 
 Security rules are covered in the **Security — Non-Negotiable** section below and `docs/SECURITY.md`.
 
-If multiple apply, default to: `next-best-practices` → `vercel-react-best-practices` → `supabase-postgres-best-practices`.
+If multiple apply, anti-slop skills fire first, then: `next-best-practices` → `vercel-react-best-practices` → `supabase-postgres-best-practices`.
 
 ---
 
