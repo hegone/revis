@@ -1,5 +1,11 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
+import { headers } from "next/headers";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  PROXY_AUTH_USER_EMAIL_HEADER,
+  PROXY_AUTH_USER_ID_HEADER,
+} from "@/core/auth/proxy-auth-headers";
+import { createServerSupabaseClient } from "@/core/db/supabase/server";
 import {
   AuthError,
   assertUserOwnsResource,
@@ -7,6 +13,14 @@ import {
   requireAuth,
   requireAuthWithClient,
 } from "@/core/auth/auth-session";
+
+vi.mock("next/headers", () => ({
+  headers: vi.fn(),
+}));
+
+vi.mock("@/core/db/supabase/server", () => ({
+  createServerSupabaseClient: vi.fn(),
+}));
 
 type FakeSupabaseUser = {
   id: string;
@@ -21,6 +35,10 @@ type FakeGetUserResult = {
     message: string;
   } | null;
 };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 describe("getAuthUserOrNull", () => {
   it("returns an authenticated user shape when session user exists", async () => {
@@ -73,6 +91,45 @@ describe("getAuthUserOrNull", () => {
     });
 
     expect(authenticatedUser).toBeNull();
+  });
+
+  it("returns trusted proxy user without calling auth.getUser again", async () => {
+    const getUser = vi.fn(async (): Promise<FakeGetUserResult> => ({
+      data: {
+        user: {
+          id: "unexpected-id",
+          email: "unexpected@example.com",
+        },
+      },
+      error: null,
+    }));
+
+    vi.mocked(createServerSupabaseClient).mockResolvedValue({
+      auth: {
+        getUser,
+      },
+    } as never);
+    vi.mocked(headers).mockResolvedValue({
+      get(name: string) {
+        if (name === PROXY_AUTH_USER_ID_HEADER) {
+          return "user-from-proxy";
+        }
+
+        if (name === PROXY_AUTH_USER_EMAIL_HEADER) {
+          return "proxy@example.com";
+        }
+
+        return null;
+      },
+    } as never);
+
+    const authenticatedUser = await getAuthUserOrNull();
+
+    expect(authenticatedUser).toEqual({
+      id: "user-from-proxy",
+      email: "proxy@example.com",
+    });
+    expect(getUser).not.toHaveBeenCalled();
   });
 
   it("rethrows Next.js dynamic server usage errors", async () => {

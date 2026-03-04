@@ -1,17 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NextRequest } from "next/server";
 import { POST } from "../../../../../../../../app/api/works/[workId]/episodes/[episodeId]/rollback/route";
-import { createServerSupabaseClient } from "@/core/db/supabase/server";
-import { requireAuth } from "@/core/auth/auth-session";
+import { requireAuthWithClient } from "@/core/auth/auth-session";
 import { rollbackEpisodeToVersionForUser } from "@/features/works/services/episode-version-service";
-
-vi.mock("@/core/db/supabase/server", () => ({
-  createServerSupabaseClient: vi.fn(),
-}));
 
 vi.mock("@/core/auth/auth-session", () => ({
   AuthError: class AuthError extends Error {},
-  requireAuth: vi.fn(),
+  requireAuthWithClient: vi.fn(),
 }));
 
 vi.mock("@/features/works/services/episode-version-service", () => ({
@@ -36,10 +31,12 @@ describe("POST /api/works/:workId/episodes/:episodeId/rollback", () => {
   });
 
   it("returns restored_version_no and new_version on success", async () => {
-    vi.mocked(createServerSupabaseClient).mockResolvedValue({} as never);
-    vi.mocked(requireAuth).mockResolvedValue({
-      id: "user-1",
-      email: "author@example.com",
+    vi.mocked(requireAuthWithClient).mockResolvedValue({
+      supabaseClient: {} as never,
+      user: {
+        id: "user-1",
+        email: "author@example.com",
+      },
     });
     vi.mocked(rollbackEpisodeToVersionForUser).mockResolvedValue({
       success: true,
@@ -70,10 +67,12 @@ describe("POST /api/works/:workId/episodes/:episodeId/rollback", () => {
   });
 
   it("rate-limits rapid rollback requests", async () => {
-    vi.mocked(createServerSupabaseClient).mockResolvedValue({} as never);
-    vi.mocked(requireAuth).mockResolvedValue({
-      id: "rate-limit-user-3",
-      email: "author@example.com",
+    vi.mocked(requireAuthWithClient).mockResolvedValue({
+      supabaseClient: {} as never,
+      user: {
+        id: "rate-limit-user-3",
+        email: "author@example.com",
+      },
     });
     vi.mocked(rollbackEpisodeToVersionForUser).mockResolvedValue({
       success: true,

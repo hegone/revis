@@ -1,4 +1,10 @@
+import { headers } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
+import { cache } from "react";
+import {
+  PROXY_AUTH_USER_EMAIL_HEADER,
+  PROXY_AUTH_USER_ID_HEADER,
+} from "@/core/auth/proxy-auth-headers";
 import { createServerSupabaseClient } from "@/core/db/supabase/server";
 import { logger } from "@/core/utils/logger";
 
@@ -86,29 +92,65 @@ function resolveCreateServerClient<TClient extends ServerAuthClient>(
   return createServerSupabaseClient as unknown as () => Promise<TClient>;
 }
 
+async function loadAuthSessionWithClientOrNull<
+  TClient extends ServerAuthClient = ServerSupabaseClient,
+>(
+  createServerClient: () => Promise<TClient>,
+): Promise<AuthSessionWithClient<TClient> | null> {
+  const supabaseClient = await createServerClient();
+  // getUser() verifies the JWT against the Supabase Auth server and
+  // refreshes expired tokens. RLS enforces authorization on every query.
+  const { data, error } = await supabaseClient.auth.getUser();
+
+  if (error || !data.user) {
+    return null;
+  }
+
+  return {
+    user: {
+      id: data.user.id,
+      email: data.user.email ?? null,
+    },
+    supabaseClient,
+  };
+}
+
+const getDefaultAuthSessionWithClientOrNull = cache(
+  async (): Promise<AuthSessionWithClient<ServerSupabaseClient> | null> => {
+    const supabaseClient = await createServerSupabaseClient();
+    const requestHeaders = await headers();
+    const trustedUserId = requestHeaders.get(PROXY_AUTH_USER_ID_HEADER);
+
+    if (trustedUserId) {
+      const trustedEmail = requestHeaders.get(PROXY_AUTH_USER_EMAIL_HEADER);
+      return {
+        user: {
+          id: trustedUserId,
+          email: trustedEmail && trustedEmail.length > 0 ? trustedEmail : null,
+        },
+        supabaseClient,
+      };
+    }
+
+    return loadAuthSessionWithClientOrNull(async () => supabaseClient);
+  },
+);
+
 async function getAuthSessionWithClientOrNull<
   TClient extends ServerAuthClient = ServerSupabaseClient,
 >(
   dependencies: AuthDependencies<TClient> = {},
 ): Promise<AuthSessionWithClient<TClient> | null> {
   try {
-    const createServerClient = resolveCreateServerClient(dependencies);
-    const supabaseClient = await createServerClient();
-    // getUser() verifies the JWT against the Supabase Auth server and
-    // refreshes expired tokens. RLS enforces authorization on every query.
-    const { data, error } = await supabaseClient.auth.getUser();
-
-    if (error || !data.user) {
-      return null;
+    if (!dependencies.createServerClient) {
+      return (await getDefaultAuthSessionWithClientOrNull()) as
+        | AuthSessionWithClient<TClient>
+        | null;
     }
 
-    return {
-      user: {
-        id: data.user.id,
-        email: data.user.email ?? null,
-      },
-      supabaseClient,
-    };
+    return await loadAuthSessionWithClientOrNull(
+      resolveCreateServerClient(dependencies),
+    );
   } catch (error) {
     // Preserve Next.js framework-controlled errors (redirect/notFound/dynamic APIs)
     // so static prerender can correctly bail out to dynamic rendering.

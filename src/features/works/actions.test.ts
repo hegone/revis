@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { requireAuth, AuthError } from "@/core/auth/auth-session";
-import { createServerSupabaseClient } from "@/core/db/supabase/server";
+import { requireAuthWithClient, AuthError } from "@/core/auth/auth-session";
 import {
   createEpisodeAction,
   createWorkAction,
@@ -15,7 +14,7 @@ import {
 } from "@/features/works/services/works-service";
 
 vi.mock("@/core/auth/auth-session", () => ({
-  requireAuth: vi.fn(),
+  requireAuthWithClient: vi.fn(),
   AuthError: class extends Error {
     code: "UNAUTHORIZED";
     status: number;
@@ -26,10 +25,6 @@ vi.mock("@/core/auth/auth-session", () => ({
       this.status = status;
     }
   },
-}));
-
-vi.mock("@/core/db/supabase/server", () => ({
-  createServerSupabaseClient: vi.fn(),
 }));
 
 vi.mock("@/features/works/services/works-service", () => ({
@@ -51,10 +46,12 @@ vi.mock("@/core/utils/logger", () => ({
 describe("works actions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(createServerSupabaseClient).mockResolvedValue({} as never);
-    vi.mocked(requireAuth).mockResolvedValue({
-      id: "3f8608dc-17ce-4219-974f-d5cb74e6f55e",
-      email: "test@example.com",
+    vi.mocked(requireAuthWithClient).mockResolvedValue({
+      supabaseClient: {} as never,
+      user: {
+        id: "3f8608dc-17ce-4219-974f-d5cb74e6f55e",
+        email: "test@example.com",
+      },
     });
   });
 
@@ -99,7 +96,7 @@ describe("works actions", () => {
   });
 
   it("returns UNAUTHORIZED when auth is missing", async () => {
-    vi.mocked(requireAuth).mockRejectedValue(
+    vi.mocked(requireAuthWithClient).mockRejectedValue(
       new AuthError("UNAUTHORIZED", 401, "인증이 필요합니다"),
     );
 

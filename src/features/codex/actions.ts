@@ -2,8 +2,11 @@
 
 import { ZodType } from "zod";
 import { generateEmbedding, generateEmbeddings } from "@/core/ai/embedding-client";
-import { AuthError, requireAuth } from "@/core/auth/auth-session";
-import { createServerSupabaseClient } from "@/core/db/supabase/server";
+import {
+  AuthError,
+  type AuthSessionWithClient,
+  requireAuthWithClient,
+} from "@/core/auth/auth-session";
 import { usersRepository } from "@/core/db/users-repository";
 import {
   createCodexEntryInputSchema,
@@ -54,10 +57,7 @@ import {
   updateEntryLinkForWorkForUser,
 } from "@/features/codex/services/codex-link-service";
 
-type ServiceContext = {
-  supabaseClient: Awaited<ReturnType<typeof createServerSupabaseClient>>;
-  user: Awaited<ReturnType<typeof requireAuth>>;
-};
+type ServiceContext = AuthSessionWithClient;
 
 function createValidationErrorResult(message: string): {
   success: false;
@@ -116,13 +116,10 @@ async function createContextOrActionError(): Promise<
   { success: true; data: ServiceContext } | ReturnType<typeof mapActionError>
 > {
   try {
-    const [supabaseClient, user] = await Promise.all([
-      createServerSupabaseClient(),
-      requireAuth(),
-    ]);
+    const authSession = await requireAuthWithClient();
     return {
       success: true,
-      data: { supabaseClient, user },
+      data: authSession,
     };
   } catch (error: unknown) {
     return mapActionError(error);

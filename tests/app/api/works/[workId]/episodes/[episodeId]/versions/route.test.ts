@@ -1,20 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NextRequest } from "next/server";
 import { GET, POST } from "../../../../../../../../app/api/works/[workId]/episodes/[episodeId]/versions/route";
-import { createServerSupabaseClient } from "@/core/db/supabase/server";
-import { requireAuth } from "@/core/auth/auth-session";
+import { requireAuthWithClient } from "@/core/auth/auth-session";
 import {
   createEpisodeVersionSnapshotForUser,
   listEpisodeVersionsForUser,
 } from "@/features/works/services/episode-version-service";
 
-vi.mock("@/core/db/supabase/server", () => ({
-  createServerSupabaseClient: vi.fn(),
-}));
-
 vi.mock("@/core/auth/auth-session", () => ({
   AuthError: class AuthError extends Error {},
-  requireAuth: vi.fn(),
+  requireAuthWithClient: vi.fn(),
 }));
 
 vi.mock("@/features/works/services/episode-version-service", () => ({
@@ -40,10 +35,12 @@ describe("GET/POST /api/works/:workId/episodes/:episodeId/versions", () => {
   });
 
   it("returns versions list on success", async () => {
-    vi.mocked(createServerSupabaseClient).mockResolvedValue({} as never);
-    vi.mocked(requireAuth).mockResolvedValue({
-      id: "user-1",
-      email: "author@example.com",
+    vi.mocked(requireAuthWithClient).mockResolvedValue({
+      supabaseClient: {} as never,
+      user: {
+        id: "user-1",
+        email: "author@example.com",
+      },
     });
     vi.mocked(listEpisodeVersionsForUser).mockResolvedValue({
       success: true,
@@ -75,10 +72,12 @@ describe("GET/POST /api/works/:workId/episodes/:episodeId/versions", () => {
   });
 
   it("creates a version snapshot on success", async () => {
-    vi.mocked(createServerSupabaseClient).mockResolvedValue({} as never);
-    vi.mocked(requireAuth).mockResolvedValue({
-      id: "user-1",
-      email: "author@example.com",
+    vi.mocked(requireAuthWithClient).mockResolvedValue({
+      supabaseClient: {} as never,
+      user: {
+        id: "user-1",
+        email: "author@example.com",
+      },
     });
     vi.mocked(createEpisodeVersionSnapshotForUser).mockResolvedValue({
       success: true,
@@ -110,10 +109,12 @@ describe("GET/POST /api/works/:workId/episodes/:episodeId/versions", () => {
   });
 
   it("rate-limits rapid snapshot creation requests", async () => {
-    vi.mocked(createServerSupabaseClient).mockResolvedValue({} as never);
-    vi.mocked(requireAuth).mockResolvedValue({
-      id: "rate-limit-user-2",
-      email: "author@example.com",
+    vi.mocked(requireAuthWithClient).mockResolvedValue({
+      supabaseClient: {} as never,
+      user: {
+        id: "rate-limit-user-2",
+        email: "author@example.com",
+      },
     });
     vi.mocked(createEpisodeVersionSnapshotForUser).mockResolvedValue({
       success: true,

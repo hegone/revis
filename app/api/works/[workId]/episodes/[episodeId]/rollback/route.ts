@@ -1,7 +1,7 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { AuthError, requireAuth } from "@/core/auth/auth-session";
+import { AuthError, requireAuthWithClient } from "@/core/auth/auth-session";
 import { createServerSupabaseClient } from "@/core/db/supabase/server";
 import { getEpisodeInputSchema } from "@/core/types/episode";
 import { logger } from "@/core/utils/logger";
@@ -18,11 +18,9 @@ const rollbackBodySchema = z.object({
 });
 
 async function createContext() {
-  const [supabaseClient, user] = await Promise.all([
-    createServerSupabaseClient(),
-    requireAuth(),
-  ]);
-  return { supabaseClient, user };
+  return requireAuthWithClient({
+    createServerClient: createServerSupabaseClient,
+  });
 }
 
 export async function POST(

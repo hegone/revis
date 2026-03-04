@@ -1,18 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NextRequest } from "next/server";
 import { GET, PATCH } from "../../../../../../../app/api/works/[workId]/episodes/[episodeId]/route";
-import { createServerSupabaseClient } from "@/core/db/supabase/server";
-import { requireAuth } from "@/core/auth/auth-session";
+import { requireAuthWithClient } from "@/core/auth/auth-session";
 import { getEpisodeForWorkForUser } from "@/features/works/services/works-service";
 import { autosaveEpisodeForUser } from "@/features/works/services/episode-editor-service";
 
-vi.mock("@/core/db/supabase/server", () => ({
-  createServerSupabaseClient: vi.fn(),
-}));
-
 vi.mock("@/core/auth/auth-session", () => ({
   AuthError: class AuthError extends Error {},
-  requireAuth: vi.fn(),
+  requireAuthWithClient: vi.fn(),
 }));
 
 vi.mock("@/features/works/services/works-service", () => ({
@@ -56,10 +51,12 @@ describe("GET/PATCH /api/works/:workId/episodes/:episodeId", () => {
   });
 
   it("returns episode payload on success", async () => {
-    vi.mocked(createServerSupabaseClient).mockResolvedValue({} as never);
-    vi.mocked(requireAuth).mockResolvedValue({
-      id: "user-1",
-      email: "author@example.com",
+    vi.mocked(requireAuthWithClient).mockResolvedValue({
+      supabaseClient: {} as never,
+      user: {
+        id: "user-1",
+        email: "author@example.com",
+      },
     });
     vi.mocked(getEpisodeForWorkForUser).mockResolvedValue({
       success: true,
@@ -122,10 +119,12 @@ describe("GET/PATCH /api/works/:workId/episodes/:episodeId", () => {
   });
 
   it("returns saved_at and version on autosave success", async () => {
-    vi.mocked(createServerSupabaseClient).mockResolvedValue({} as never);
-    vi.mocked(requireAuth).mockResolvedValue({
-      id: "user-1",
-      email: "author@example.com",
+    vi.mocked(requireAuthWithClient).mockResolvedValue({
+      supabaseClient: {} as never,
+      user: {
+        id: "user-1",
+        email: "author@example.com",
+      },
     });
     vi.mocked(autosaveEpisodeForUser).mockResolvedValue({
       success: true,
@@ -239,10 +238,12 @@ describe("GET/PATCH /api/works/:workId/episodes/:episodeId", () => {
   });
 
   it("rate-limits write bursts per user", async () => {
-    vi.mocked(createServerSupabaseClient).mockResolvedValue({} as never);
-    vi.mocked(requireAuth).mockResolvedValue({
-      id: "rate-limit-user-1",
-      email: "author@example.com",
+    vi.mocked(requireAuthWithClient).mockResolvedValue({
+      supabaseClient: {} as never,
+      user: {
+        id: "rate-limit-user-1",
+        email: "author@example.com",
+      },
     });
     vi.mocked(autosaveEpisodeForUser).mockResolvedValue({
       success: true,
