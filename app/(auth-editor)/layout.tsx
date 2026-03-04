@@ -1,18 +1,20 @@
 import { ToastProvider } from "@/core/ui/toast";
 
 /**
- * Keep editor font variable names stable without requiring extra Google font downloads
- * during `next build` for this route group.
+ * Load editor-only fonts at runtime so font switching remains distinct without
+ * triggering Turbopack's build-time Google font fetch path.
  */
 const editorFontFallbackVariables = {
-  "--font-nanum-myeongjo": "var(--font-noto-serif-kr)",
-  "--font-nanum-gothic": "var(--font-noto-sans-kr)",
-  "--font-gowun-batang": "var(--font-noto-serif-kr)",
-  "--font-gowun-dodum": "var(--font-noto-sans-kr)",
-  "--font-ibm-plex-sans-kr": "var(--font-noto-sans-kr)",
-  "--font-gothic-a1": "var(--font-noto-sans-kr)",
-  "--font-song-myung": "var(--font-noto-serif-kr)",
+  "--font-nanum-myeongjo": '"Nanum Myeongjo"',
+  "--font-nanum-gothic": '"Nanum Gothic"',
+  "--font-gowun-batang": '"Gowun Batang"',
+  "--font-gowun-dodum": '"Gowun Dodum"',
+  "--font-ibm-plex-sans-kr": '"IBM Plex Sans KR"',
+  "--font-gothic-a1": '"Gothic A1"',
+  "--font-song-myung": '"Song Myung"',
 } as React.CSSProperties;
+
+const editorFontImportCss = `@import url("https://fonts.googleapis.com/css2?family=Gothic+A1:wght@400;500;700&family=Gowun+Batang:wght@400;700&family=Gowun+Dodum&family=IBM+Plex+Sans+KR:wght@400;500;700&family=Nanum+Gothic:wght@400;700&family=Nanum+Myeongjo:wght@400;700&family=Song+Myung&display=swap");`;
 
 export default async function AuthEditorLayout({
   children,
@@ -21,6 +23,7 @@ export default async function AuthEditorLayout({
 }) {
   return (
     <ToastProvider>
+      <style>{editorFontImportCss}</style>
       <div style={editorFontFallbackVariables}>{children}</div>
     </ToastProvider>
   );
