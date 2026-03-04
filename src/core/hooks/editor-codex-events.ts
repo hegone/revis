@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { CodexEntry } from "@/core/types/codex";
 import type { HighlightEntity } from "@/core/ui/editor/entity-highlight-plugin";
 
@@ -76,7 +76,15 @@ export function useEditorCodexEvent<T extends EditorCodexEventType>(
   type: T,
   handler: (detail: EditorCodexEventDetailMap[T]) => void,
 ): void {
+  const handlerRef = useRef(handler);
+
   useEffect(() => {
-    return subscribeEditorCodexEvent(type, handler);
-  }, [type, handler]);
+    handlerRef.current = handler;
+  }, [handler]);
+
+  useEffect(() => {
+    return subscribeEditorCodexEvent(type, (detail) => {
+      handlerRef.current(detail);
+    });
+  }, [type]);
 }

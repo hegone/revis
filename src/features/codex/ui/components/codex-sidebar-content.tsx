@@ -42,6 +42,11 @@ export function CodexSidebarContent({ workId, episodeText: initialEpisodeText = 
   const [allLinks, setAllLinks] = useState<CodexEntryLink[]>([]);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const allEntriesRef = useRef<CodexEntry[]>([]);
+
+  useEffect(() => {
+    allEntriesRef.current = allEntries;
+  }, [allEntries]);
 
   // UI state
   const [searchQuery, setSearchQuery] = useState("");
@@ -255,6 +260,7 @@ export function CodexSidebarContent({ workId, episodeText: initialEpisodeText = 
       const entriesResult = entriesSettled.value;
       if (entriesResult.success) {
         const loadedEntries = entriesResult.data.entries;
+        allEntriesRef.current = loadedEntries;
         setAllEntries(loadedEntries);
 
         // Broadcast entities to editor highlight plugin (include hex color)
@@ -335,29 +341,23 @@ export function CodexSidebarContent({ workId, episodeText: initialEpisodeText = 
     const entry = detail?.entry;
     if (!entry) return;
 
+    const previousEntries = allEntriesRef.current;
+    if (previousEntries.some((existingEntry) => existingEntry.id === entry.id)) return;
+
     // Optimistic: prepend to allEntries (skip if already present)
-    let didUpdate = false;
-    let updatedEntries: CodexEntry[] = [];
-    setAllEntries((prev) => {
-      if (prev.some((e) => e.id === entry.id)) return prev;
-      const next = [entry, ...prev];
-      didUpdate = true;
-      updatedEntries = next;
-      return next;
-    });
+    const updatedEntries = [entry, ...previousEntries];
+    allEntriesRef.current = updatedEntries;
+    setAllEntries(updatedEntries);
 
     // Re-broadcast entities so editor highlights include the new entry
-    // (side effect kept outside the functional updater to stay pure)
-    if (didUpdate) {
-      dispatchEditorCodexEvent("entitiesLoaded", {
-        entities: updatedEntries.map((e) => ({
-          id: e.id,
-          name: e.name,
-          color: entityIdToColor(e.id),
-          label: getCategoryLabel(e.category),
-        })),
-      });
-    }
+    dispatchEditorCodexEvent("entitiesLoaded", {
+      entities: updatedEntries.map((e) => ({
+        id: e.id,
+        name: e.name,
+        color: entityIdToColor(e.id),
+        label: getCategoryLabel(e.category),
+      })),
+    });
 
     // Background sync to get full server state (including links)
     fetchEntriesAndLinks().catch((syncError) => {
