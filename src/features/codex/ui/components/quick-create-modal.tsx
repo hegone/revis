@@ -44,6 +44,17 @@ type PendingLink = {
 };
 
 export function QuickCreateModal({
+  ...props
+}: QuickCreateModalProps) {
+  return (
+    <QuickCreateModalContent
+      key={props.open ? "open" : "closed"}
+      {...props}
+    />
+  );
+}
+
+function QuickCreateModalContent({
   open,
   onClose,
   workId,
@@ -75,16 +86,6 @@ export function QuickCreateModal({
   const [nestedCreateOpen, setNestedCreateOpen] = useState(false);
   const [nestedCreateCategory, setNestedCreateCategory] = useState<CodexCategory | undefined>();
   const [nestedCreateAllowedCategories, setNestedCreateAllowedCategories] = useState<CodexCategory[] | undefined>();
-
-  // Sync initialName when modal opens — derive-during-render pattern
-  const [prevOpen, setPrevOpen] = useState(false);
-  if (open && !prevOpen) {
-    setPrevOpen(true);
-    if (initialName) setEntryName(initialName);
-  }
-  if (!open && prevOpen) {
-    setPrevOpen(false);
-  }
 
   // Fetch entries for relations when modal opens (skip in nested mode)
   useEffect(() => {
