@@ -320,6 +320,60 @@ describe("works-service", () => {
     expect(worksRepository.getWorkByIdForUser).toHaveBeenCalledTimes(2);
   });
 
+  it("invalidates cached active-work lookup when update throws after pre-check", async () => {
+    const supabaseClient = {} as never;
+    const workId = "ecafba6f-f6a4-412c-a507-9de05804d6dc";
+    vi.mocked(worksRepository.getWorkByIdForUser)
+      .mockResolvedValueOnce({
+        id: workId,
+        userId: authenticatedUser.id,
+        title: "작품",
+        genre: "판타지",
+        platform: "kakaopage",
+        status: "active",
+        settings: {},
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      })
+      .mockResolvedValueOnce({
+        id: workId,
+        userId: authenticatedUser.id,
+        title: "작품",
+        genre: "판타지",
+        platform: "kakaopage",
+        status: "archived",
+        settings: {},
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      });
+    vi.mocked(worksRepository.updateWorkForUser).mockRejectedValue(
+      new RepositoryError("WORK_UPDATE_PARSE_FAILED", "파싱 실패", "500"),
+    );
+
+    const context = { supabaseClient, user: authenticatedUser };
+    const updateResult = await updateWorkForUser(
+      { workId, status: "archived" },
+      context,
+    );
+    const readAfterError = await getWorkForUser({ workId, includeArchived: false }, context);
+
+    expect(updateResult).toEqual({
+      success: false,
+      error: {
+        code: "UNEXPECTED_ERROR",
+        message: "요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.",
+      },
+    });
+    expect(readAfterError).toEqual({
+      success: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "작품을 찾을 수 없습니다.",
+      },
+    });
+    expect(worksRepository.getWorkByIdForUser).toHaveBeenCalledTimes(2);
+  });
+
   it("invalidates cached active-work lookup after archive and refetches current row", async () => {
     const supabaseClient = {} as never;
     const workId = "ecafba6f-f6a4-412c-a507-9de05804d6dc";
@@ -401,6 +455,59 @@ describe("works-service", () => {
       },
     });
     expect(readAfterMiss).toEqual({
+      success: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "작품을 찾을 수 없습니다.",
+      },
+    });
+    expect(worksRepository.getWorkByIdForUser).toHaveBeenCalledTimes(2);
+  });
+
+  it("invalidates cached active-work lookup when archive throws after pre-check", async () => {
+    const supabaseClient = {} as never;
+    const workId = "ecafba6f-f6a4-412c-a507-9de05804d6dc";
+    vi.mocked(worksRepository.getWorkByIdForUser)
+      .mockResolvedValueOnce({
+        id: workId,
+        userId: authenticatedUser.id,
+        title: "작품",
+        genre: "판타지",
+        platform: "kakaopage",
+        status: "active",
+        settings: {},
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      })
+      .mockResolvedValueOnce({
+        id: workId,
+        userId: authenticatedUser.id,
+        title: "작품",
+        genre: "판타지",
+        platform: "kakaopage",
+        status: "archived",
+        settings: {},
+        createdAt: "2026-02-28T00:00:00.000Z",
+        updatedAt: "2026-02-28T00:00:00.000Z",
+      });
+    vi.mocked(worksRepository.archiveWorkForUser).mockRejectedValue(
+      new RepositoryError("WORK_ARCHIVE_PARSE_FAILED", "파싱 실패", "500"),
+    );
+
+    const context = { supabaseClient, user: authenticatedUser };
+    const firstRead = await getWorkForUser({ workId, includeArchived: false }, context);
+    const archiveResult = await archiveWorkForUser({ workId }, context);
+    const readAfterError = await getWorkForUser({ workId, includeArchived: false }, context);
+
+    expect(firstRead.success).toBe(true);
+    expect(archiveResult).toEqual({
+      success: false,
+      error: {
+        code: "UNEXPECTED_ERROR",
+        message: "요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.",
+      },
+    });
+    expect(readAfterError).toEqual({
       success: false,
       error: {
         code: "NOT_FOUND",

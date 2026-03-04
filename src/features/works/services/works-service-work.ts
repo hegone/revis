@@ -208,6 +208,7 @@ export async function updateWorkForUser(
       data: { work: updatedWork },
     };
   } catch (error: unknown) {
+    invalidateActiveWorkLookupCacheForUser({ workId: input.workId }, context);
     logger.error("works_service.update_work.failed", { userId: context.user.id }, error);
     return {
       success: false,
@@ -246,6 +247,7 @@ export async function archiveWorkForUser(
       data: { work: archivedWork },
     };
   } catch (error: unknown) {
+    invalidateActiveWorkLookupCacheForUser({ workId: input.workId }, context);
     logger.error("works_service.archive_work.failed", { userId: context.user.id }, error);
     return {
       success: false,
