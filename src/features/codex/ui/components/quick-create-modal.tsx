@@ -11,6 +11,7 @@ import {
 } from "react";
 import { Plus, X } from "lucide-react";
 import type { CodexCategory, CodexEntry } from "@/core/types/codex";
+import { dispatchEditorCodexEvent } from "@/core/hooks/editor-codex-events";
 import { Modal } from "@/core/ui/modal";
 import { Button } from "@/core/ui/button";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
@@ -160,9 +161,7 @@ function QuickCreateModalContent({
       entryName,
       description,
       onCreated: async (createdEntry) => {
-        window.dispatchEvent(
-          new CustomEvent("codex-entry-created", { detail: { entry: createdEntry } }),
-        );
+        dispatchEditorCodexEvent("entryCreated", { entry: createdEntry });
         onCreated(createdEntry);
         handleClose();
         if (redirectOnCreated) {

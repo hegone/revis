@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BookPlus, MessageSquare, Search } from "lucide-react";
 import type { CodexEntry } from "@/core/types/codex";
+import { dispatchEditorCodexEvent } from "@/core/hooks/editor-codex-events";
 import { useToast } from "@/core/ui/toast";
 import { QuickCreateModal } from "./quick-create-modal";
 
@@ -138,11 +139,9 @@ export function TextSelectionBar({ workId }: TextSelectionBarProps) {
   const handleModalCreated = useCallback(
     (entry: CodexEntry) => {
       // Ensure codex sidebar is visible before dispatching open event
-      window.dispatchEvent(new CustomEvent("codex-ensure-visible"));
+      dispatchEditorCodexEvent("ensureVisible");
       requestAnimationFrame(() => {
-        window.dispatchEvent(
-          new CustomEvent("codex-open-entry", { detail: { entryId: entry.id } }),
-        );
+        dispatchEditorCodexEvent("openEntry", { entryId: entry.id });
       });
       addToast(`"${entry.name}" 설정이 등록되었습니다.`);
     },
@@ -156,12 +155,10 @@ export function TextSelectionBar({ workId }: TextSelectionBarProps) {
   const handleSearch = useCallback(() => {
     if (!selectedText) return;
     // Ensure codex sidebar is visible before dispatching search events
-    window.dispatchEvent(new CustomEvent("codex-ensure-visible"));
+    dispatchEditorCodexEvent("ensureVisible");
     requestAnimationFrame(() => {
-      window.dispatchEvent(
-        new CustomEvent("codex-search-text", { detail: { text: selectedText } }),
-      );
-      window.dispatchEvent(new CustomEvent("codex-search-focus"));
+      dispatchEditorCodexEvent("searchText", { text: selectedText });
+      dispatchEditorCodexEvent("searchFocus");
     });
     hideBar();
   }, [selectedText, hideBar]);
