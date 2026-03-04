@@ -65,12 +65,23 @@ pnpm db:generate      # Generate Supabase types
 
 When a task touches the areas below, explicitly invoke the corresponding skill(s) **before** implementing changes:
 
+**Anti-slop skills (fire before and during edits):**
+
+- `$source-of-truth-finder` — before creating any new file, constant, type, or helper. Search for an existing owner of the concern first; prefer extending over creating a parallel implementation.
+- `$clone-brake` — when a proposed file/function overlaps structurally with existing code (same state shape, same actions, same constants). Extract shared logic instead of forking and tweaking.
+- `$migration-guard` — before writing any Supabase migration. One logical schema change = one canonical migration file. No retry churn (v2, v3, final-final).
+- `$react-safety-guard` — when writing React components with state. No setState during render, no render-phase side effects, no comments rationalizing lifecycle violations.
+- `$boundary-guard` — when features need to communicate across boundaries. Use shared hooks/stores/typed controllers, not stringly-typed window.CustomEvent names.
+- `$pre-commit-slop-gate` — before committing, creating a PR, or claiming work is complete. Checks for near-duplicates, dead files, duplicate constants, migration churn, and more.
+
+**Framework & infrastructure skills:**
+
 - `$next-best-practices` — anything under `app/` or `src/app/`, Route Handlers (`route.ts`), Server Actions, RSC boundaries (`'use client'` / `'use server'`), async `params/searchParams`, and edge entrypoints (`proxy.ts` in Next.js 16).
 - `$vercel-react-best-practices` — React/Next UI changes that can impact waterfalls, bundle size, client data fetching, global event listeners, re-renders, hydration, or perceived performance.
 - `$security-best-practices` — auth/session/cookies, redirects/origin handling, security headers/CSP, user-generated content rendering, uploads, secrets/env vars, and any request-facing endpoint.
 - `$supabase-postgres-best-practices` — use this whenever writing, reviewing, or optimizing Postgres queries, schema design, RLS policies, indexes, or connection/pooling configuration.
 
-If multiple apply, use this default order: `$security-best-practices` → `$next-best-practices` → `$vercel-react-best-practices` → `$supabase-postgres-best-practices`.
+If multiple apply, anti-slop skills fire first, then: `$security-best-practices` → `$next-best-practices` → `$vercel-react-best-practices` → `$supabase-postgres-best-practices`.
 
 ---
 
