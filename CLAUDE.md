@@ -76,6 +76,13 @@ Invoke these skills proactively based on what you are changing (do this **before
 - `boundary-guard` — when features need to communicate across boundaries. Use shared hooks/stores, not stringly-typed CustomEvents.
 - `pre-commit-slop-gate` — before committing, creating a PR, or claiming work is complete. Checks for near-duplicates, dead files, duplicate constants, migration churn, and more.
 
+**Performance guard skills (fire during implementation):**
+
+- `nextjs-performance-guard` — App Router bundle size, client boundaries, rendering duplication, font loading, prefetch waste. Fires when touching `app/`, `'use client'`, layouts, pages, `generateMetadata`, dynamic imports, or fonts.
+- `supabase-request-path-guard` — SSR auth and server round-trip optimization. Fires when creating Supabase server clients, calling `auth.getUser()`, or writing Server Actions / Route Handlers with multiple sequential queries.
+- `postgres-query-index-guard` — query shapes, index coverage, search strategy, N+1, `select("*")`, pagination. Fires when writing or reviewing any Supabase query or SQL migration.
+- `hot-path-write-guard` — autosave, debounced writes, search-as-you-type, concurrency. Fires when the code path can execute more than once per minute during normal use.
+
 **Framework & infrastructure skills:**
 
 - `next-best-practices` — edits under `app/`, `route.ts`, Server Actions, RSC boundaries, async `params/searchParams`, metadata, and edge entrypoints (`proxy.ts` in Next.js 16).
@@ -84,7 +91,7 @@ Invoke these skills proactively based on what you are changing (do this **before
 
 Security rules are covered in the **Security — Non-Negotiable** section below and `docs/SECURITY.md`.
 
-If multiple apply, anti-slop skills fire first, then: `next-best-practices` → `vercel-react-best-practices` → `supabase-postgres-best-practices`.
+If multiple apply, anti-slop skills fire first, then performance guards, then: `next-best-practices` → `vercel-react-best-practices` → `supabase-postgres-best-practices`.
 
 ---
 
