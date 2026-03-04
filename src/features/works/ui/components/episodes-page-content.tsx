@@ -143,8 +143,29 @@ export function EpisodesPageContent({
         lastConfirmedEpisodesRef.current = actionResult.data.episodes;
         setEpisodes(actionResult.data.episodes);
       } else {
-        // Rollback on failure
-        setEpisodes(rollbackSnapshot);
+        // Restore deleted rows while preserving successful concurrent updates.
+        const latestConfirmedEpisodes = lastConfirmedEpisodesRef.current;
+        const latestById = new Map(
+          latestConfirmedEpisodes.map((episode) => [episode.id, episode]),
+        );
+        const rollbackIds = new Set(rollbackSnapshot.map((episode) => episode.id));
+
+        const restoredEpisodes = rollbackSnapshot.map(
+          (episode) => latestById.get(episode.id) ?? episode,
+        );
+        for (const episode of latestConfirmedEpisodes) {
+          if (!rollbackIds.has(episode.id)) {
+            restoredEpisodes.push(episode);
+          }
+        }
+
+        restoredEpisodes.sort(
+          (leftEpisode, rightEpisode) =>
+            leftEpisode.episodeNumber - rightEpisode.episodeNumber ||
+            leftEpisode.id.localeCompare(rightEpisode.id),
+        );
+        lastConfirmedEpisodesRef.current = restoredEpisodes;
+        setEpisodes(restoredEpisodes);
       }
     },
     [work.id],

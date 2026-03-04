@@ -94,6 +94,15 @@ const baseEpisode: Episode = {
   updatedAt: "2026-02-26T18:00:00Z",
 };
 
+const secondEpisode: Episode = {
+  ...baseEpisode,
+  id: "e2",
+  episodeNumber: 2,
+  title: "둘째 회차",
+  createdAt: "2026-02-26T00:10:00Z",
+  updatedAt: "2026-02-26T18:10:00Z",
+};
+
 describe("EpisodesPageContent", () => {
   afterEach(() => {
     vi.clearAllMocks();
@@ -219,6 +228,55 @@ describe("EpisodesPageContent", () => {
     // Episode should reappear after rollback
     await waitFor(() => {
       expect(screen.getByText("첫 회차")).toBeInTheDocument();
+    });
+  });
+
+  it("preserves concurrent confirmed updates while rolling back failed delete", async () => {
+    const user = userEvent.setup();
+    let resolveDelete:
+      | ((value: { success: false; error: { code: string; message: string } }) => void)
+      | undefined;
+
+    vi.mocked(deleteEpisodeAction).mockImplementationOnce(
+      () => new Promise((resolve) => {
+        resolveDelete = resolve as typeof resolveDelete;
+      }),
+    );
+    vi.mocked(updateEpisodeAction).mockResolvedValueOnce({
+      success: true,
+      data: { episode: { ...secondEpisode, title: "바뀐 제목" } },
+    });
+
+    render(
+      <EpisodesPageContent
+        work={mockWork}
+        initialEpisodes={[baseEpisode, secondEpisode]}
+      />,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("첫 회차")).toBeInTheDocument();
+      expect(screen.getByText("둘째 회차")).toBeInTheDocument();
+    });
+
+    await user.click(screen.getAllByLabelText("삭제")[0]);
+    await user.click(screen.getByTestId("delete-confirm"));
+
+    await user.click(screen.getByTestId("rename-button"));
+    const renameInput = screen.getByTestId("rename-input");
+    await user.clear(renameInput);
+    await user.type(renameInput, "바뀐 제목{Enter}");
+
+    if (resolveDelete) {
+      resolveDelete({
+        success: false,
+        error: { code: "DELETE_FAILED", message: "삭제 실패" },
+      });
+    }
+
+    await waitFor(() => {
+      expect(screen.getByText("첫 회차")).toBeInTheDocument();
+      expect(screen.getByText("바뀐 제목")).toBeInTheDocument();
     });
   });
 
