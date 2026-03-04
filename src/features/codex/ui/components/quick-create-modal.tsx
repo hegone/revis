@@ -1,18 +1,30 @@
 "use client";
 
-import { useState, useCallback, useRef, useEffect, useMemo, type Dispatch, type SetStateAction } from "react";
+import {
+  useState,
+  useCallback,
+  useRef,
+  useEffect,
+  useMemo,
+  type Dispatch,
+  type SetStateAction,
+} from "react";
 import { Plus, X } from "lucide-react";
-import type { CodexCategory, CodexEntry, RelationPresetKey } from "@/core/types/codex";
+import type { CodexCategory, CodexEntry } from "@/core/types/codex";
 import { Modal } from "@/core/ui/modal";
 import { Button } from "@/core/ui/button";
-import { logger } from "@/core/utils/logger";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
 import { EntryLinkForm } from "@/features/codex/ui/components/entry-link-form";
 import { RELATION_PRESETS } from "@/features/codex/relations/relation-presets";
-import { quickCreateEntryAction, createEntryLinkAction, listCodexEntriesAction } from "@/features/codex/actions";
+import { quickCreateEntryAction } from "@/features/codex/actions";
 import { useToast } from "@/core/ui/toast";
 import { cn } from "@/core/utils/cn";
 import { useRouter } from "next/navigation";
+import {
+  CODEX_ENTRY_CREATION_CATEGORIES,
+  type CodexEntryCreationAvailableEntry,
+  useCodexEntryCreationFlow,
+} from "@/features/codex/ui/hooks/use-codex-entry-creation-flow";
 
 interface QuickCreateModalProps {
   open: boolean;
@@ -29,46 +41,17 @@ interface QuickCreateModalProps {
   nested?: boolean;
 }
 
-const CATEGORIES: CodexCategory[] = [
-  "character", "place", "item", "skill", "organization", "event",
-  "faction", "race", "rule", "timeline", "quest", "title",
-];
-
-type PendingLink = {
-  presetKey: RelationPresetKey;
-  toEntryId: string;
-  properties: Record<string, unknown>;
-  description?: string;
-  startEpisode?: number;
-  endEpisode?: number;
-};
-
-type AvailableEntry = {
-  id: string;
-  name: string;
-  category: CodexCategory;
-};
-
 interface QuickCreateModalContentProps extends QuickCreateModalProps {
-  availableEntries: AvailableEntry[];
-  setAvailableEntries: Dispatch<SetStateAction<AvailableEntry[]>>;
+  availableEntries: CodexEntryCreationAvailableEntry[];
+  setAvailableEntries: Dispatch<SetStateAction<CodexEntryCreationAvailableEntry[]>>;
 }
 
 export function QuickCreateModal({
   ...props
 }: QuickCreateModalProps) {
-  const { open, nested = false, workId } = props;
-  const [availableEntries, setAvailableEntries] = useState<AvailableEntry[]>([]);
-
-  // Keep entry options cached across open/close so relation form can render immediately on reopen.
-  useEffect(() => {
-    if (!open || nested) return;
-    listCodexEntriesAction({ workId }).then((entriesResult) => {
-      if (entriesResult.success) setAvailableEntries(entriesResult.data.entries);
-    }).catch((error) => {
-      logger.warn("quick_create_modal.load_entries_failed", { workId }, error);
-    });
-  }, [open, nested, workId]);
+  const [availableEntries, setAvailableEntries] = useState<
+    CodexEntryCreationAvailableEntry[]
+  >([]);
 
   return (
     <QuickCreateModalContent
@@ -102,12 +85,6 @@ function QuickCreateModalContent({
   const [userSelectedCategory, setUserSelectedCategory] = useState<CodexCategory | null>(null);
   const [entryName, setEntryName] = useState(initialName ?? "");
   const [description, setDescription] = useState("");
-  const [creating, setCreating] = useState(false);
-
-  // Relations state
-  const [pendingLinks, setPendingLinks] = useState<PendingLink[]>([]);
-  const [showLinkForm, setShowLinkForm] = useState(false);
-  const [preselectedToEntryId, setPreselectedToEntryId] = useState<string | null>(null);
 
   // Nested QuickCreate (for EntryLinkForm "새로 만들기")
   const [nestedCreateOpen, setNestedCreateOpen] = useState(false);
@@ -115,20 +92,48 @@ function QuickCreateModalContent({
   const [nestedCreateAllowedCategories, setNestedCreateAllowedCategories] = useState<CodexCategory[] | undefined>();
 
   const presets = useMemo(() => [...RELATION_PRESETS], []);
-
-  const presetByKey = useMemo(
-    () => new Map(presets.map((p) => [p.key, p] as const)),
-    [presets],
-  );
+  const {
+    creating,
+    showLinkForm,
+    preselectedToEntryId,
+    resolvedPendingLinks,
+    setShowLinkForm,
+    setPreselectedToEntryId,
+    addAvailableEntry,
+    loadAvailableEntries,
+    addPendingLink,
+    removePendingLink,
+    resetPendingLinkDrafts,
+    submitEntryCreation,
+  } = useCodexEntryCreationFlow({
+    workId,
+    presets,
+    addToast,
+    actionContext: "codex_quick_create_modal",
+    createEntryAction: quickCreateEntryAction,
+    availableEntries,
+    setAvailableEntries,
+  });
 
   const selectableCategories = useMemo(() => {
-    const allowed = allowedCategories && allowedCategories.length > 0 ? allowedCategories : CATEGORIES;
+    const allowed =
+      allowedCategories && allowedCategories.length > 0
+        ? allowedCategories
+        : CODEX_ENTRY_CREATION_CATEGORIES;
     const allowedSet = new Set<CodexCategory>(allowed);
     if (initialCategory) allowedSet.add(initialCategory);
-    return CATEGORIES.filter((category) => allowedSet.has(category));
+    return CODEX_ENTRY_CREATION_CATEGORIES.filter((category) =>
+      allowedSet.has(category),
+    );
   }, [allowedCategories, initialCategory]);
 
   const selectedCategory = initialCategory ?? userSelectedCategory;
+
+  // Keep entry options cached across open/close so relation form can render immediately on reopen.
+  useEffect(() => {
+    if (!open || nested) return;
+    void loadAvailableEntries();
+  }, [loadAvailableEntries, nested, open]);
 
   // Focus name input when step 2 appears
   useEffect(() => {
@@ -141,11 +146,8 @@ function QuickCreateModalContent({
     setUserSelectedCategory(null);
     setEntryName(initialName ?? "");
     setDescription("");
-    setCreating(false);
-    setPendingLinks([]);
-    setShowLinkForm(false);
-    setPreselectedToEntryId(null);
-  }, [initialName]);
+    resetPendingLinkDrafts();
+  }, [initialName, resetPendingLinkDrafts]);
 
   const handleClose = useCallback(() => {
     resetState();
@@ -153,94 +155,32 @@ function QuickCreateModalContent({
   }, [resetState, onClose]);
 
   const handleSubmit = useCallback(async () => {
-    if (!selectedCategory || !entryName.trim() || creating) return;
-
-    setCreating(true);
-
-    try {
-      const trimmedDescription = description.trim();
-      const actionResult = await quickCreateEntryAction({
-        workId,
-        category: selectedCategory,
-        name: entryName.trim(),
-        ...(trimmedDescription ? { description: trimmedDescription } : {}),
-      });
-
-      if (actionResult.success) {
-        const createdEntry = actionResult.data.entry;
-
-        // Best-effort link creation for pending relations
-        if (pendingLinks.length > 0) {
-          try {
-            const linkResults = await Promise.all(
-              pendingLinks.map((link) =>
-                createEntryLinkAction({
-                  workId,
-                  fromEntryId: createdEntry.id,
-                  toEntryId: link.toEntryId,
-                  presetKey: link.presetKey,
-                  properties: link.properties,
-                  description: link.description,
-                  startEpisode: link.startEpisode,
-                  endEpisode: link.endEpisode,
-                }),
-              ),
-            );
-            const failedCount = linkResults.filter((r) => !r.success).length;
-            if (failedCount > 0) {
-              addToast(`관계 ${failedCount}개를 추가하지 못했습니다.`, "error");
-            }
-          } catch (error) {
-            logger.warn(
-              "codex_quick_create_modal.pending_links_create_failed",
-              { workId, pendingLinksCount: pendingLinks.length },
-              error,
-            );
-            addToast("관계를 추가하지 못했습니다.", "error");
-          }
-        }
-
+    await submitEntryCreation({
+      selectedCategory,
+      entryName,
+      description,
+      onCreated: async (createdEntry) => {
         window.dispatchEvent(
           new CustomEvent("codex-entry-created", { detail: { entry: createdEntry } }),
         );
         onCreated(createdEntry);
-        addToast("설정이 생성되었습니다.", "success");
         handleClose();
         if (redirectOnCreated) {
           router.push(`/codex/${workId}/${createdEntry.id}`);
         }
-      } else {
-        setCreating(false);
-        const errorCode = actionResult.error.code;
-        if (errorCode === "PLAN_LIMIT_EXCEEDED") {
-          addToast("플랜 한도에 도달했습니다.", "error");
-        } else {
-          addToast(actionResult.error.message, "error");
-        }
-      }
-    } catch (error) {
-      setCreating(false);
-      logger.error(
-        "codex_quick_create_modal.submit_failed",
-        { workId, category: selectedCategory },
-        error,
-      );
-      addToast("설정 생성 중 오류가 발생했습니다.", "error");
-    }
-  }, [selectedCategory, entryName, description, creating, workId, pendingLinks, onCreated, addToast, handleClose, redirectOnCreated, router]);
-
-  const handleAddPendingLink = useCallback(
-    (formData: PendingLink) => {
-      setPendingLinks((prev) => [...prev, formData]);
-      setShowLinkForm(false);
-      setPreselectedToEntryId(null);
-    },
-    [],
-  );
-
-  const handleRemovePendingLink = useCallback((index: number) => {
-    setPendingLinks((prev) => prev.filter((_, i) => i !== index));
-  }, []);
+      },
+    });
+  }, [
+    description,
+    entryName,
+    handleClose,
+    onCreated,
+    redirectOnCreated,
+    router,
+    selectedCategory,
+    submitEntryCreation,
+    workId,
+  ]);
 
   const handleNestedQuickCreate = useCallback((options?: {
     initialCategory?: CodexCategory;
@@ -250,16 +190,6 @@ function QuickCreateModalContent({
     setNestedCreateAllowedCategories(options?.allowedCategories);
     setNestedCreateOpen(true);
   }, []);
-
-  const resolvedPendingLinks = pendingLinks.map((link) => {
-    const preset = presetByKey.get(link.presetKey);
-    const targetEntry = availableEntries.find((e) => e.id === link.toEntryId);
-    return {
-      presetLabel: preset?.label ?? link.presetKey,
-      targetName: targetEntry?.name ?? "알 수 없음",
-      targetCategory: targetEntry?.category,
-    };
-  });
 
   return (
     <Modal open={open} onClose={handleClose} maxWidth="xl" ariaLabel="새 설정 등록" editorCentered={editorCentered}>
@@ -364,7 +294,7 @@ function QuickCreateModalContent({
                       <span className="font-medium text-ink">{link.targetName}</span>
                       <button
                         type="button"
-                        onClick={() => handleRemovePendingLink(idx)}
+                        onClick={() => removePendingLink(idx)}
                         className="ml-auto rounded p-1 text-ink-muted hover:text-ink"
                         aria-label="관계 제거"
                       >
@@ -384,7 +314,7 @@ function QuickCreateModalContent({
                   presets={presets}
                   availableEntries={availableEntries}
                   preselectedToEntryId={preselectedToEntryId}
-                  onSubmit={(formData) => handleAddPendingLink(formData)}
+                  onSubmit={addPendingLink}
                   onCancel={() => setShowLinkForm(false)}
                   onQuickCreate={handleNestedQuickCreate}
                 />
@@ -418,7 +348,7 @@ function QuickCreateModalContent({
           editorCentered={editorCentered}
           nested
           onCreated={(newEntry) => {
-            setAvailableEntries((prev) => [newEntry, ...prev]);
+            addAvailableEntry(newEntry);
             setPreselectedToEntryId(newEntry.id);
           }}
         />
