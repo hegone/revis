@@ -19,14 +19,16 @@ type WorkFormSubmitInput = {
   platform: string;
 };
 
-interface WorkFormModalProps {
-  mode: WorkFormMode;
+interface WorkFormModalBaseProps {
   open: boolean;
   onClose: () => void;
   onSubmit: (input: WorkFormSubmitInput) => Promise<ActionResult<{ work: Work }>>;
   onSuccess: (work: Work) => void;
-  work?: Work;
 }
+
+type WorkFormModalProps =
+  | (WorkFormModalBaseProps & { mode: "create"; work?: never })
+  | (WorkFormModalBaseProps & { mode: "edit"; work: Work });
 
 const WORK_FORM_MODAL_COPY: Record<
   WorkFormMode,
@@ -53,24 +55,18 @@ const WORK_FORM_MODAL_COPY: Record<
   },
 };
 
-export function WorkFormModal({
-  mode,
-  open,
-  onClose,
-  onSubmit,
-  onSuccess,
-  work,
-}: WorkFormModalProps) {
+export function WorkFormModal(props: WorkFormModalProps) {
+  const { mode, open, onClose, onSubmit, onSuccess } = props;
   const copy = WORK_FORM_MODAL_COPY[mode];
   const initialValues = useMemo(() => {
-    if (mode === "edit" && work) {
+    if (mode === "edit") {
       return {
-        title: work.title,
-        genres: work.genre
-          ? work.genre.split(",").map((g) => g.trim()).filter((g) => g.length > 0)
+        title: props.work.title,
+        genres: props.work.genre
+          ? props.work.genre.split(",").map((g) => g.trim()).filter((g) => g.length > 0)
           : [],
-        platforms: work.platform
-          ? work.platform.split(",").map((p) => p.trim()).filter((p) => p.length > 0)
+        platforms: props.work.platform
+          ? props.work.platform.split(",").map((p) => p.trim()).filter((p) => p.length > 0)
           : [],
       };
     }
@@ -80,7 +76,7 @@ export function WorkFormModal({
       genres: [] as string[],
       platforms: [] as string[],
     };
-  }, [mode, work]);
+  }, [mode, props.work]);
 
   const [title, setTitle] = useState(initialValues.title);
   const [genres, setGenres] = useState<string[]>(initialValues.genres);
@@ -102,6 +98,7 @@ export function WorkFormModal({
   }, [open, initialValues]);
 
   const canSubmit = title.trim().length > 0 && genres.length > 0 && !submitting;
+  const editWorkId = mode === "edit" ? props.work.id : undefined;
 
   const handleSubmit = useCallback(async () => {
     if (!canSubmit) return;
@@ -124,13 +121,13 @@ export function WorkFormModal({
         setErrorMessage(actionResult.error.message);
       }
     } catch (error: unknown) {
-      const logContext = mode === "edit" && work ? { workId: work.id } : undefined;
+      const logContext = editWorkId ? { workId: editWorkId } : undefined;
       logger.error(`works_ui.${mode}_work_modal.submit_failed`, logContext, error);
       setErrorMessage("요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.");
     } finally {
       setSubmitting(false);
     }
-  }, [canSubmit, mode, onSubmit, onSuccess, platforms, title, genres, work]);
+  }, [canSubmit, editWorkId, mode, onSubmit, onSuccess, platforms, title, genres]);
 
   const handleClose = useCallback(() => {
     if (submitting) return;
