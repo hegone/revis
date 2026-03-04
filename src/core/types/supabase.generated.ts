@@ -759,6 +759,23 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      autosave_episode_for_work: {
+        Args: {
+          p_char_count: number
+          p_char_count_with_spaces: number
+          p_client_version: number
+          p_content_json: Json
+          p_content_text: string
+          p_episode_id: string
+          p_work_id: string
+          p_writing_time_delta_seconds: number
+        }
+        Returns: {
+          result_code: string
+          saved_at: string | null
+          version: number | null
+        }[]
+      }
       get_episode_stats_by_work_ids: {
         Args: { input_work_ids: string[] }
         Returns: {

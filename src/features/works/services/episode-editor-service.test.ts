@@ -1,18 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AuthenticatedUser } from "@/core/auth/auth-session";
+import { RepositoryError } from "@/core/db/repository-error";
 import { autosaveEpisodeForUser } from "@/features/works/services/episode-editor-service";
-import { worksRepository } from "@/features/works/data/works-repository";
 import { episodesRepository } from "@/features/works/data/episodes-repository";
-
-vi.mock("@/features/works/data/works-repository", () => ({
-  worksRepository: {
-    getWorkByIdForUser: vi.fn(),
-  },
-}));
 
 vi.mock("@/features/works/data/episodes-repository", () => ({
   episodesRepository: {
-    getEpisodeByIdForWork: vi.fn(),
     autosaveEpisodeForWork: vi.fn(),
   },
 }));
@@ -28,7 +21,9 @@ describe("episode-editor-service", () => {
   });
 
   it("returns NOT_FOUND when work is not accessible", async () => {
-    vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue(null);
+    vi.mocked(episodesRepository.autosaveEpisodeForWork).mockResolvedValue({
+      outcome: "work_not_found",
+    });
 
     const result = await autosaveEpisodeForUser(
       {
@@ -52,18 +47,9 @@ describe("episode-editor-service", () => {
   });
 
   it("returns NOT_FOUND when episode does not exist", async () => {
-    vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
-      id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
-      userId: authenticatedUser.id,
-      title: "작품",
-      genre: "판타지",
-      platform: "kakaopage",
-      status: "active",
-      settings: {},
-      createdAt: "2026-02-28T00:00:00.000Z",
-      updatedAt: "2026-02-28T00:00:00.000Z",
+    vi.mocked(episodesRepository.autosaveEpisodeForWork).mockResolvedValue({
+      outcome: "episode_not_found",
     });
-    vi.mocked(episodesRepository.getEpisodeByIdForWork).mockResolvedValue(null);
 
     const result = await autosaveEpisodeForUser(
       {
@@ -87,50 +73,10 @@ describe("episode-editor-service", () => {
   });
 
   it("autosaves even when episode is not draft", async () => {
-    vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
-      id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
-      userId: authenticatedUser.id,
-      title: "작품",
-      genre: "판타지",
-      platform: "kakaopage",
-      status: "active",
-      settings: {},
-      createdAt: "2026-02-28T00:00:00.000Z",
-      updatedAt: "2026-02-28T00:00:00.000Z",
-    });
-    vi.mocked(episodesRepository.getEpisodeByIdForWork).mockResolvedValue({
-      id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
-      workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
-      episodeNumber: 1,
-      episodeType: "main",
-      title: "1화",
-      contentJson: null,
-      contentText: null,
-      charCount: 0,
-      charCountWithSpaces: 0,
-      status: "ready",
-      writingTimeSeconds: 10,
-      version: 3,
-      lastSnapshotAt: null,
-      createdAt: "2026-02-28T00:00:00.000Z",
-      updatedAt: "2026-02-28T00:00:00.000Z",
-    });
     vi.mocked(episodesRepository.autosaveEpisodeForWork).mockResolvedValue({
-      id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
-      workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
-      episodeNumber: 1,
-      episodeType: "main",
-      title: "1화",
-      contentJson: { type: "doc" },
-      contentText: "안녕",
-      charCount: 2,
-      charCountWithSpaces: 2,
-      status: "ready",
-      writingTimeSeconds: 15,
+      outcome: "saved",
+      savedAt: "2026-02-28T00:00:10.000Z",
       version: 4,
-      lastSnapshotAt: null,
-      createdAt: "2026-02-28T00:00:00.000Z",
-      updatedAt: "2026-02-28T00:00:10.000Z",
     });
 
     const result = await autosaveEpisodeForUser(
@@ -155,50 +101,10 @@ describe("episode-editor-service", () => {
   });
 
   it("autosaves by updating content, character counts, writing time, and version", async () => {
-    vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
-      id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
-      userId: authenticatedUser.id,
-      title: "작품",
-      genre: "판타지",
-      platform: "kakaopage",
-      status: "active",
-      settings: {},
-      createdAt: "2026-02-28T00:00:00.000Z",
-      updatedAt: "2026-02-28T00:00:00.000Z",
-    });
-    vi.mocked(episodesRepository.getEpisodeByIdForWork).mockResolvedValue({
-      id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
-      workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
-      episodeNumber: 1,
-      episodeType: "main",
-      title: "1화",
-      contentJson: null,
-      contentText: null,
-      charCount: 0,
-      charCountWithSpaces: 0,
-      status: "draft",
-      writingTimeSeconds: 10,
-      version: 3,
-      lastSnapshotAt: null,
-      createdAt: "2026-02-28T00:00:00.000Z",
-      updatedAt: "2026-02-28T00:00:00.000Z",
-    });
     vi.mocked(episodesRepository.autosaveEpisodeForWork).mockResolvedValue({
-      id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
-      workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
-      episodeNumber: 1,
-      episodeType: "main",
-      title: "1화",
-      contentJson: { type: "doc" },
-      contentText: "a b\n",
-      charCount: 2,
-      charCountWithSpaces: 4,
-      status: "draft",
-      writingTimeSeconds: 40,
+      outcome: "saved",
+      savedAt: "2026-02-28T00:00:10.000Z",
       version: 4,
-      lastSnapshotAt: null,
-      createdAt: "2026-02-28T00:00:00.000Z",
-      updatedAt: "2026-02-28T00:00:10.000Z",
     });
 
     const result = await autosaveEpisodeForUser(
@@ -222,9 +128,8 @@ describe("episode-editor-service", () => {
         contentText: "a b\n",
         charCount: 2,
         charCountWithSpaces: 4,
-        writingTimeSeconds: 40,
-        version: 4,
-        expectedCurrentVersion: 3,
+        writingTimeDeltaSeconds: 30,
+        clientVersion: 3,
       },
     );
     expect(result).toEqual({
@@ -237,35 +142,9 @@ describe("episode-editor-service", () => {
   });
 
   it("returns CONCURRENT_UPDATE when autosave conflicts with a newer version", async () => {
-    vi.mocked(worksRepository.getWorkByIdForUser).mockResolvedValue({
-      id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
-      userId: authenticatedUser.id,
-      title: "작품",
-      genre: "판타지",
-      platform: "kakaopage",
-      status: "active",
-      settings: {},
-      createdAt: "2026-02-28T00:00:00.000Z",
-      updatedAt: "2026-02-28T00:00:00.000Z",
+    vi.mocked(episodesRepository.autosaveEpisodeForWork).mockResolvedValue({
+      outcome: "concurrent_update",
     });
-    vi.mocked(episodesRepository.getEpisodeByIdForWork).mockResolvedValue({
-      id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
-      workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
-      episodeNumber: 1,
-      episodeType: "main",
-      title: "1화",
-      contentJson: null,
-      contentText: null,
-      charCount: 0,
-      charCountWithSpaces: 0,
-      status: "draft",
-      writingTimeSeconds: 10,
-      version: 3,
-      lastSnapshotAt: null,
-      createdAt: "2026-02-28T00:00:00.000Z",
-      updatedAt: "2026-02-28T00:00:00.000Z",
-    });
-    vi.mocked(episodesRepository.autosaveEpisodeForWork).mockResolvedValue(null);
 
     const result = await autosaveEpisodeForUser(
       {
@@ -284,6 +163,32 @@ describe("episode-editor-service", () => {
       error: {
         code: "CONCURRENT_UPDATE",
         message: "회차가 다른 요청에서 먼저 저장되었습니다. 새로고침 후 다시 시도해주세요.",
+      },
+    });
+  });
+
+  it("maps WORK_ARCHIVED repository errors to NOT_FOUND", async () => {
+    vi.mocked(episodesRepository.autosaveEpisodeForWork).mockRejectedValue(
+      new RepositoryError("WORK_ARCHIVED", "보관된 작품에는 회차를 변경할 수 없습니다."),
+    );
+
+    const result = await autosaveEpisodeForUser(
+      {
+        workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+        episodeId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+        contentJson: { type: "doc" },
+        contentText: "안녕",
+        writingTimeDeltaSeconds: 5,
+        clientVersion: 3,
+      },
+      { supabaseClient: {} as never, user: authenticatedUser },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "작품을 찾을 수 없습니다.",
       },
     });
   });
