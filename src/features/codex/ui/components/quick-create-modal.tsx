@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef, useEffect, useMemo } from "react";
+import { useState, useCallback, useRef, useEffect, useMemo, type Dispatch, type SetStateAction } from "react";
 import { Plus, X } from "lucide-react";
 import type { CodexCategory, CodexEntry, RelationPresetKey } from "@/core/types/codex";
 import { Modal } from "@/core/ui/modal";
@@ -43,12 +43,38 @@ type PendingLink = {
   endEpisode?: number;
 };
 
+type AvailableEntry = {
+  id: string;
+  name: string;
+  category: CodexCategory;
+};
+
+interface QuickCreateModalContentProps extends QuickCreateModalProps {
+  availableEntries: AvailableEntry[];
+  setAvailableEntries: Dispatch<SetStateAction<AvailableEntry[]>>;
+}
+
 export function QuickCreateModal({
   ...props
 }: QuickCreateModalProps) {
+  const { open, nested = false, workId } = props;
+  const [availableEntries, setAvailableEntries] = useState<AvailableEntry[]>([]);
+
+  // Keep entry options cached across open/close so relation form can render immediately on reopen.
+  useEffect(() => {
+    if (!open || nested) return;
+    listCodexEntriesAction({ workId }).then((entriesResult) => {
+      if (entriesResult.success) setAvailableEntries(entriesResult.data.entries);
+    }).catch((error) => {
+      logger.warn("quick_create_modal.load_entries_failed", { workId }, error);
+    });
+  }, [open, nested, workId]);
+
   return (
     <QuickCreateModalContent
       key={props.open ? "open" : "closed"}
+      availableEntries={availableEntries}
+      setAvailableEntries={setAvailableEntries}
       {...props}
     />
   );
@@ -65,7 +91,9 @@ function QuickCreateModalContent({
   onCreated,
   editorCentered = false,
   nested = false,
-}: QuickCreateModalProps) {
+  availableEntries,
+  setAvailableEntries,
+}: QuickCreateModalContentProps) {
   const router = useRouter();
   const { addToast } = useToast();
   const nameInputRef = useRef<HTMLInputElement>(null);
@@ -77,7 +105,6 @@ function QuickCreateModalContent({
   const [creating, setCreating] = useState(false);
 
   // Relations state
-  const [availableEntries, setAvailableEntries] = useState<Array<{ id: string; name: string; category: CodexCategory }>>([]);
   const [pendingLinks, setPendingLinks] = useState<PendingLink[]>([]);
   const [showLinkForm, setShowLinkForm] = useState(false);
   const [preselectedToEntryId, setPreselectedToEntryId] = useState<string | null>(null);
@@ -86,16 +113,6 @@ function QuickCreateModalContent({
   const [nestedCreateOpen, setNestedCreateOpen] = useState(false);
   const [nestedCreateCategory, setNestedCreateCategory] = useState<CodexCategory | undefined>();
   const [nestedCreateAllowedCategories, setNestedCreateAllowedCategories] = useState<CodexCategory[] | undefined>();
-
-  // Fetch entries for relations when modal opens (skip in nested mode)
-  useEffect(() => {
-    if (!open || nested) return;
-    listCodexEntriesAction({ workId }).then((entriesResult) => {
-      if (entriesResult.success) setAvailableEntries(entriesResult.data.entries);
-    }).catch((error) => {
-      logger.warn("quick_create_modal.load_entries_failed", { workId }, error);
-    });
-  }, [open, nested, workId]);
 
   const presets = useMemo(() => [...RELATION_PRESETS], []);
 
