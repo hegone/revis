@@ -1,51 +1,22 @@
 "use client";
 
-import { useState, useCallback, useRef, useEffect, useMemo } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Plus, X } from "lucide-react";
-import type {
-  CodexCategory,
-  RelationPreset,
-  RelationPresetKey,
-} from "@/core/types/codex";
+import type { CodexCategory, RelationPreset } from "@/core/types/codex";
 import type { CodexTemplate } from "@/features/codex/ui/codex-constants";
 import { CATEGORY_TEMPLATES } from "@/features/codex/ui/codex-constants";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
 import { EntryLinkForm } from "@/features/codex/ui/components/entry-link-form";
 import { QuickCreateModal } from "@/features/codex/ui/components/quick-create-modal";
-import {
-  createCodexEntryAction,
-  createEntryLinkAction,
-  listCodexEntriesAction,
-} from "@/features/codex/actions";
+import { createCodexEntryAction } from "@/features/codex/actions";
 import { Button } from "@/core/ui/button";
 import { useToast } from "@/core/ui/toast";
 import { cn } from "@/core/utils/cn";
-import { logger } from "@/core/utils/logger";
-
-const CATEGORIES: CodexCategory[] = [
-  "character",
-  "place",
-  "item",
-  "skill",
-  "organization",
-  "event",
-  "faction",
-  "race",
-  "rule",
-  "timeline",
-  "quest",
-  "title",
-];
-
-type PendingLink = {
-  presetKey: RelationPresetKey;
-  toEntryId: string;
-  properties: Record<string, unknown>;
-  description?: string;
-  startEpisode?: number;
-  endEpisode?: number;
-};
+import {
+  CODEX_ENTRY_CREATION_CATEGORIES,
+  useCodexEntryCreationFlow,
+} from "@/features/codex/ui/hooks/use-codex-entry-creation-flow";
 
 interface NewCodexEntryPageClientProps {
   workId: string;
@@ -61,30 +32,35 @@ export function NewCodexEntryPageClient({ workId, presets }: NewCodexEntryPageCl
   const [entryName, setEntryName] = useState("");
   const [selectedTemplate, setSelectedTemplate] = useState<CodexTemplate | null>(null);
   const [showTemplates, setShowTemplates] = useState(false);
-  const [creating, setCreating] = useState(false);
-
-  const [allEntries, setAllEntries] = useState<Array<{ id: string; name: string; category: CodexCategory }>>([]);
-  const [pendingLinks, setPendingLinks] = useState<PendingLink[]>([]);
-  const [showLinkForm, setShowLinkForm] = useState(false);
 
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [quickCreateCategory, setQuickCreateCategory] = useState<CodexCategory | null>(null);
   const [quickCreateAllowedCategories, setQuickCreateAllowedCategories] = useState<CodexCategory[] | null>(null);
-  const [preselectedToEntryId, setPreselectedToEntryId] = useState<string | null>(null);
+  const {
+    creating,
+    showLinkForm,
+    preselectedToEntryId,
+    availableEntries,
+    resolvedPendingLinks,
+    setShowLinkForm,
+    setPreselectedToEntryId,
+    addAvailableEntry,
+    loadAvailableEntries,
+    addPendingLink,
+    removePendingLink,
+    resetPendingLinkDrafts,
+    submitEntryCreation,
+  } = useCodexEntryCreationFlow({
+    workId,
+    presets,
+    addToast,
+    actionContext: "codex_new_entry_page",
+    createEntryAction: createCodexEntryAction,
+  });
 
   useEffect(() => {
-    async function fetchEntries() {
-      try {
-        const entriesResult = await listCodexEntriesAction({ workId });
-        if (entriesResult.success) {
-          setAllEntries(entriesResult.data.entries);
-        }
-      } catch (error) {
-        logger.warn("codex_new_entry_page.entries_preload_failed", { workId }, error);
-      }
-    }
-    void fetchEntries();
-  }, [workId]);
+    void loadAvailableEntries();
+  }, [loadAvailableEntries]);
 
   useEffect(() => {
     if (selectedCategory && nameInputRef.current) {
@@ -92,24 +68,17 @@ export function NewCodexEntryPageClient({ workId, presets }: NewCodexEntryPageCl
     }
   }, [selectedCategory]);
 
-  const presetByKey = useMemo(
-    () => new Map(presets.map((p) => [p.key, p] as const)),
-    [presets],
-  );
-
   const handleBack = useCallback(() => {
     if (selectedCategory) {
       setSelectedCategory(null);
       setEntryName("");
       setSelectedTemplate(null);
       setShowTemplates(false);
-      setPendingLinks([]);
-      setShowLinkForm(false);
-      setPreselectedToEntryId(null);
+      resetPendingLinkDrafts();
     } else {
       router.push(`/codex/${workId}`);
     }
-  }, [selectedCategory, router, workId]);
+  }, [resetPendingLinkDrafts, router, selectedCategory, workId]);
 
   const handleQuickCreate = useCallback((options?: {
     initialCategory?: CodexCategory;
@@ -121,107 +90,35 @@ export function NewCodexEntryPageClient({ workId, presets }: NewCodexEntryPageCl
   }, []);
 
   const handleSubmit = useCallback(async () => {
-    if (!selectedCategory || !entryName.trim() || creating) return;
+    await submitEntryCreation({
+      selectedCategory,
+      entryName,
+      mapCreateInput: (baseInput) => {
+        const attributes: Record<string, unknown> = {};
 
-    setCreating(true);
-    try {
-      const attributes: Record<string, unknown> = {};
-
-      if (selectedTemplate?.defaults.grade) {
-        attributes.grade = selectedTemplate.defaults.grade;
-      }
-      if (selectedTemplate?.defaults.attributes) {
-        Object.assign(attributes, selectedTemplate.defaults.attributes);
-      }
-
-      const actionResult = await createCodexEntryAction({
-        workId,
-        category: selectedCategory,
-        name: entryName.trim(),
-        status: selectedTemplate?.defaults.status ?? "draft",
-        attributes: Object.keys(attributes).length > 0 ? attributes : undefined,
-      });
-
-      if (!actionResult.success) {
-        setCreating(false);
-        const errorCode = actionResult.error.code;
-        if (errorCode === "PLAN_LIMIT_EXCEEDED") {
-          addToast("플랜 한도에 도달했습니다.", "error");
-        } else {
-          addToast(actionResult.error.message, "error");
+        if (selectedTemplate?.defaults.grade) {
+          attributes.grade = selectedTemplate.defaults.grade;
         }
-        return;
-      }
-
-      const newEntryId = actionResult.data.entry.id;
-
-      if (pendingLinks.length > 0) {
-        try {
-          const linkResults = await Promise.all(
-            pendingLinks.map((link) =>
-              createEntryLinkAction({
-                workId,
-                fromEntryId: newEntryId,
-                toEntryId: link.toEntryId,
-                presetKey: link.presetKey,
-                properties: link.properties,
-                description: link.description,
-                startEpisode: link.startEpisode,
-                endEpisode: link.endEpisode,
-              }),
-            ),
-          );
-          const failedCount = linkResults.filter((r) => !r.success).length;
-          if (failedCount > 0) {
-            addToast(`관계 ${failedCount}개를 추가하지 못했습니다.`, "error");
-          }
-        } catch (error) {
-          logger.warn(
-            "codex_new_entry_page.pending_links_create_failed",
-            { workId, pendingLinksCount: pendingLinks.length },
-            error,
-          );
-          addToast("관계를 추가하지 못했습니다.", "error");
+        if (selectedTemplate?.defaults.attributes) {
+          Object.assign(attributes, selectedTemplate.defaults.attributes);
         }
-      }
 
-      addToast("설정이 생성되었습니다.", "success");
-      router.push(`/codex/${workId}/${newEntryId}`);
-    } catch (error) {
-      logger.error(
-        "codex_new_entry_page.submit_failed",
-        { workId, category: selectedCategory },
-        error,
-      );
-      setCreating(false);
-      addToast("설정 생성 중 오류가 발생했습니다.", "error");
-    }
-  }, [selectedCategory, entryName, creating, selectedTemplate, workId, pendingLinks, router, addToast]);
-
-  const handleAddPendingLink = useCallback(
-    (formData: PendingLink) => {
-      setPendingLinks((prev) => [...prev, formData]);
-      setShowLinkForm(false);
-      setPreselectedToEntryId(null);
-    },
-    [],
-  );
-
-  const handleRemovePendingLink = useCallback((index: number) => {
-    setPendingLinks((prev) => prev.filter((_, i) => i !== index));
-  }, []);
+        return {
+          workId: baseInput.workId,
+          category: baseInput.category,
+          name: baseInput.name,
+          description: baseInput.description,
+          status: selectedTemplate?.defaults.status ?? "draft",
+          attributes: Object.keys(attributes).length > 0 ? attributes : undefined,
+        };
+      },
+      onCreated: async (newEntry) => {
+        router.push(`/codex/${workId}/${newEntry.id}`);
+      },
+    });
+  }, [entryName, router, selectedCategory, selectedTemplate, submitEntryCreation, workId]);
 
   const templates = selectedCategory ? (CATEGORY_TEMPLATES[selectedCategory] ?? []) : [];
-
-  const resolvedPendingLinks = pendingLinks.map((link) => {
-    const preset = presetByKey.get(link.presetKey);
-    const targetEntry = allEntries.find((e) => e.id === link.toEntryId);
-    return {
-      presetLabel: preset?.label ?? link.presetKey,
-      targetName: targetEntry?.name ?? "알 수 없음",
-      targetCategory: targetEntry?.category,
-    };
-  });
 
   return (
     <main className="flex flex-1 flex-col overflow-y-auto">
@@ -256,7 +153,7 @@ export function NewCodexEntryPageClient({ workId, presets }: NewCodexEntryPageCl
           <div>
             <p className="mb-4 text-sm text-ink-muted">카테고리를 선택해주세요.</p>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {CATEGORIES.map((cat) => (
+              {CODEX_ENTRY_CREATION_CATEGORIES.map((cat) => (
                 <button
                   key={cat}
                   type="button"
@@ -362,7 +259,7 @@ export function NewCodexEntryPageClient({ workId, presets }: NewCodexEntryPageCl
                       <span className="font-medium text-ink">{link.targetName}</span>
                       <button
                         type="button"
-                        onClick={() => handleRemovePendingLink(idx)}
+                        onClick={() => removePendingLink(idx)}
                         className="ml-auto rounded p-1 text-ink-muted hover:text-ink"
                         aria-label="관계 제거"
                       >
@@ -379,9 +276,9 @@ export function NewCodexEntryPageClient({ workId, presets }: NewCodexEntryPageCl
                   mode="create"
                   currentEntryCategory={selectedCategory}
                   presets={presets}
-                  availableEntries={allEntries}
+                  availableEntries={availableEntries}
                   preselectedToEntryId={preselectedToEntryId}
-                  onSubmit={(formData) => handleAddPendingLink(formData)}
+                  onSubmit={addPendingLink}
                   onCancel={() => setShowLinkForm(false)}
                   onQuickCreate={handleQuickCreate}
                 />
@@ -413,7 +310,7 @@ export function NewCodexEntryPageClient({ workId, presets }: NewCodexEntryPageCl
         initialCategory={quickCreateCategory ?? undefined}
         allowedCategories={quickCreateAllowedCategories ?? undefined}
         onCreated={(newEntry) => {
-          setAllEntries((prev) => [newEntry, ...prev]);
+          addAvailableEntry(newEntry);
           setPreselectedToEntryId(newEntry.id);
         }}
       />

@@ -13,7 +13,11 @@ vi.mock("@/features/codex/actions", () => ({
     .fn()
     .mockResolvedValue({ success: true }),
   createCodexEntryAction: vi.fn(),
+  quickCreateEntryAction: vi.fn(),
   createEntryLinkAction: vi.fn(),
+  listCodexEntriesAction: vi
+    .fn()
+    .mockResolvedValue({ success: true, data: { entries: [] } }),
   updateEntryLinkAction: vi.fn(),
   deleteEntryLinkAction: vi.fn(),
   resolveLinkSuggestionAction: vi.fn(),
