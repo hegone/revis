@@ -2,17 +2,21 @@ import { defineConfig } from "@playwright/test";
 import {
   authenticatedStorageStatePath,
   hasAuthenticatedE2EEnvironment,
-} from "./e2e/auth-e2e";
+} from "./auth-e2e";
 
-const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000";
-const { hostname, port } = new URL(baseURL);
-const resolvedPort = port || "3000";
-const localServerCommand = `pnpm exec next dev --hostname ${hostname} --port ${resolvedPort}`;
-const ciServerCommand = `pnpm build && pnpm exec next start --hostname ${hostname} --port ${resolvedPort}`;
+const configuredBaseURL = new URL(
+  process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:3000",
+);
+const resolvedPort = configuredBaseURL.port || "3000";
+configuredBaseURL.port = resolvedPort;
+const baseURL = configuredBaseURL.toString().replace(/\/$/, "");
+const { hostname } = configuredBaseURL;
+const localServerCommand = `pnpm --dir .. exec next dev --hostname ${hostname} --port ${resolvedPort}`;
+const ciServerCommand = `pnpm --dir .. build && pnpm --dir .. exec next start --hostname ${hostname} --port ${resolvedPort}`;
 const hasAuthenticatedE2E = hasAuthenticatedE2EEnvironment();
 
 export default defineConfig({
-  testDir: "./e2e",
+  testDir: ".",
   testMatch: ["**/*.spec.ts", "**/*.setup.ts"],
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,

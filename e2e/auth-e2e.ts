@@ -1,8 +1,15 @@
 import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
-export const authenticatedStorageStatePath = "e2e/.auth/user.json";
+export const authenticatedStorageStatePath = resolve(
+  process.cwd(),
+  ".auth/user.json",
+);
 
-const authenticatedE2EEnvFilePaths = [".env.local", ".env"] as const;
+const authenticatedE2EEnvFilePaths = [
+  resolve(process.cwd(), "../.env.local"),
+  resolve(process.cwd(), "../.env"),
+] as const;
 
 function parseEnvironmentFileValue(rawValue: string): string {
   const trimmedValue = rawValue.trim();

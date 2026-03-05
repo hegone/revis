@@ -1,11 +1,13 @@
 # Playwright
 
-Playwright Test is the canonical browser regression path inside this repository. The committed suite lives under `e2e/` and runs against the local Next.js app defined in `playwright.config.ts`.
+Playwright Test is the canonical browser regression path inside this repository. The committed suite lives under `e2e/` and runs against the local Next.js app defined in `e2e/playwright.config.ts`.
 
 ## Setup
 
+- Install the local Playwright package once after cloning or when `e2e/package.json` changes:
+  - `pnpm --dir e2e install`
 - Install the Chromium browser once per machine or after Playwright upgrades:
-  - `pnpm exec playwright install chromium`
+  - `pnpm --dir e2e exec playwright install chromium`
 - Base app boot still depends on the local runtime env this app already needs:
   - `NEXT_PUBLIC_SUPABASE_URL`
   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
@@ -19,19 +21,22 @@ Playwright Test is the canonical browser regression path inside this repository.
 - Full suite:
   - `pnpm test:e2e`
 - Unauthenticated only:
-  - `pnpm exec playwright test --project=chromium`
+  - `pnpm --dir e2e exec playwright test --project=chromium`
 - Authenticated only:
-  - `pnpm exec playwright test --project=chromium-authenticated`
+  - `pnpm --dir e2e exec playwright test --project=chromium-authenticated`
   - This automatically runs `e2e/setup/auth.setup.ts` first through the `setup-authenticated` project dependency.
 - Headed run:
   - `pnpm test:e2e:headed`
 - UI mode:
-  - `pnpm exec playwright test --ui`
+  - `pnpm --dir e2e exec playwright test --ui`
 
 ## Files
 
 - Public smoke:
   - `e2e/public-home.smoke.spec.ts`
+- Playwright package and config:
+  - `e2e/package.json`
+  - `e2e/playwright.config.ts`
 - Unauthenticated auth-boundary coverage:
   - `e2e/auth-boundary.smoke.spec.ts`
 - Authenticated setup and storage state:
@@ -42,15 +47,16 @@ Playwright Test is the canonical browser regression path inside this repository.
 
 ## Reports And Traces
 
-- Open the HTML report after a run:
-  - `pnpm exec playwright show-report`
+- Generate and open an HTML report when you need one:
+  - `pnpm --dir e2e exec playwright test --reporter=html`
+  - `pnpm --dir e2e exec playwright show-report`
 - Failure artifacts are written to:
-  - `playwright-report/`
-  - `test-results/`
+  - `e2e/playwright-report/`
+  - `e2e/test-results/`
 - The default config keeps traces on first retry. To inspect one:
-  - `pnpm exec playwright show-trace test-results/<test-dir>/trace.zip`
+  - `pnpm --dir e2e exec playwright show-trace test-results/<test-dir>/trace.zip`
 - If you want traces without waiting for a retry:
-  - `pnpm exec playwright test --project=chromium --trace on`
+  - `pnpm --dir e2e exec playwright test --project=chromium --trace on`
 
 ## Agent Note
 
