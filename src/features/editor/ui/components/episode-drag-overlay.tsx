@@ -29,7 +29,7 @@ export function EpisodeDragOverlay({ episode }: EpisodeDragOverlayProps) {
         className="min-w-[35px] shrink-0 font-mono text-[13px] font-semibold"
         style={{ color: "var(--coral)" }}
       >
-        {episode.episodeNumber}
+        {formatEpisodeLabel(episode.episodeNumber)}
       </span>
 
       {/* Title */}

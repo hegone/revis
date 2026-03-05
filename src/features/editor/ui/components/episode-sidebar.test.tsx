@@ -231,11 +231,11 @@ describe("EpisodeSidebar", () => {
 
     const sidebar = screen.getByTestId("episode-sidebar");
     const items = Array.from(sidebar.querySelectorAll("[data-active]"));
-    const numbers = items.map((el) =>
-      Number(el.querySelector(".font-mono")?.textContent),
+    const labels = items.map((el) =>
+      el.querySelector(".font-mono")?.textContent,
     );
     // Should be descending: 3, 2, 1
-    expect(numbers).toEqual([3, 2, 1]);
+    expect(labels).toEqual(["3화", "2화", "1화"]);
   });
 
   it("sorts episodes by number ascending when selected", async () => {
@@ -253,10 +253,10 @@ describe("EpisodeSidebar", () => {
 
     const sidebar = screen.getByTestId("episode-sidebar");
     const items = Array.from(sidebar.querySelectorAll("[data-active]"));
-    const numbers = items.map((el) =>
-      Number(el.querySelector(".font-mono")?.textContent),
+    const labels = items.map((el) =>
+      el.querySelector(".font-mono")?.textContent,
     );
-    expect(numbers).toEqual([1, 2, 3]);
+    expect(labels).toEqual(["1화", "2화", "3화"]);
   });
 
   it("sorts episodes by title when selected", async () => {
@@ -296,11 +296,11 @@ describe("EpisodeSidebar", () => {
 
     const sidebar = screen.getByTestId("episode-sidebar");
     const items = Array.from(sidebar.querySelectorAll("[data-active]"));
-    const numbers = items.map((el) =>
-      Number(el.querySelector(".font-mono")?.textContent),
+    const labels = items.map((el) =>
+      el.querySelector(".font-mono")?.textContent,
     );
     // draft(ep-1) → reviewing(ep-2) → ready(ep-3)
-    expect(numbers).toEqual([1, 2, 3]);
+    expect(labels).toEqual(["1화", "2화", "3화"]);
   });
 
   it("renders add new button when onCreateEpisode is provided", () => {

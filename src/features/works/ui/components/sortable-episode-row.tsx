@@ -105,7 +105,7 @@ export function SortableEpisodeRow({
 
       {/* Episode number */}
       <span
-        className={`w-12 text-center font-mono text-sm font-semibold ${isDeleteTarget ? "text-ink-muted line-through decoration-error/40" : "text-ink"}`}
+        className={`w-16 text-center font-mono text-sm font-semibold ${isDeleteTarget ? "text-ink-muted line-through decoration-error/40" : "text-ink"}`}
       >
         {formatEpisodeLabel(episode.episodeNumber)}
       </span>

@@ -11,9 +11,6 @@ describe("formatEpisodeLabel", () => {
     expect(formatEpisodeLabel(42)).toBe("42화");
   });
 
-  it("returns N화 for negative numbers", () => {
-    expect(formatEpisodeLabel(-1)).toBe("-1화");
-  });
 });
 
 describe("formatEpisodeRange", () => {

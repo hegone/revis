@@ -120,14 +120,14 @@ export function SortableEpisodeItem({
 
       {/* Episode number */}
       <span
-        className={`min-w-[35px] shrink-0 font-mono text-[13px] font-semibold ${isDeleteTarget ? "line-through decoration-error/40" : ""}`}
+        className={`min-w-[45px] shrink-0 font-mono text-[13px] font-semibold ${isDeleteTarget ? "line-through decoration-error/40" : ""}`}
         style={{
           color: isActive && !isDeleteTarget
             ? "var(--coral)"
             : "var(--ink-muted)",
         }}
       >
-        {episode.episodeNumber}
+        {formatEpisodeLabel(episode.episodeNumber)}
       </span>
 
       {/* Title — inline rename or clickable */}
