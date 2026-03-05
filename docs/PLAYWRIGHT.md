@@ -6,6 +6,7 @@ Playwright Test is the canonical browser regression path inside this repository.
 
 - Install the local Playwright package once after cloning or when `e2e/package.json` changes:
   - `pnpm --dir e2e install`
+  - The root `pnpm test:e2e` and `pnpm test:e2e:headed` scripts run this bootstrap step automatically before invoking Playwright.
 - Install the Chromium browser once per machine or after Playwright upgrades:
   - `pnpm --dir e2e exec playwright install chromium`
 - Base app boot still depends on the local runtime env this app already needs:

@@ -25,7 +25,7 @@ test("logs in with the dedicated E2E user and persists auth state", async ({
 
   try {
     await expect(page).toHaveURL(/\/dashboard$/, { timeout: 15_000 });
-  } catch {
+  } catch (originalError) {
     const loginErrorAlert = page.getByRole("alert");
     const loginError =
       (await loginErrorAlert.count()) > 0
@@ -36,6 +36,7 @@ test("logs in with the dedicated E2E user and persists auth state", async ({
       loginError
         ? `Authenticated E2E login failed: ${loginError}`
         : "Authenticated E2E login did not reach /dashboard. Check E2E_USER_EMAIL, E2E_USER_PASSWORD, and the current Supabase environment variables.",
+      { cause: originalError },
     );
   }
 
