@@ -70,6 +70,16 @@ describe("sortEpisodesByKey", () => {
     expect(sorted.map((ep) => ep.id)).toEqual(["a", "b"]);
   });
 
+  it("uses 프롤로그 as fallback title for episode 0", () => {
+    const withPrologue = [
+      makeEpisode({ id: "a", episodeNumber: 0, title: null }),
+      makeEpisode({ id: "b", episodeNumber: 1, title: null }),
+    ];
+    const sorted = sortEpisodesByKey(withPrologue, "title-asc");
+    // "1화" sorts before "프롤로그" in Korean locale
+    expect(sorted.map((ep) => ep.id)).toEqual(["b", "a"]);
+  });
+
   it("sorts by status order", () => {
     const sorted = sortEpisodesByKey(episodes, "status");
     expect(sorted.map((ep) => ep.status)).toEqual([

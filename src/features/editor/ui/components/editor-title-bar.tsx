@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import { formatEpisodeLabel } from "@/core/utils/episode-format";
 import {
   PanelLeftClose,
   PanelLeftOpen,
@@ -143,7 +144,7 @@ export function EditorTitleBar({
 
       {/* Episode number */}
       <span className="font-mono text-sm font-semibold text-coral">
-        {episodeNumber}화
+        {formatEpisodeLabel(episodeNumber)}
       </span>
 
       {/* Editable title */}
@@ -165,7 +166,7 @@ export function EditorTitleBar({
           }}
           className="border-b border-dashed border-border pb-[2px] text-base font-semibold"
         >
-          {episodeTitle || `${episodeNumber}화`}
+          {episodeTitle || formatEpisodeLabel(episodeNumber)}
         </button>
       )}
 

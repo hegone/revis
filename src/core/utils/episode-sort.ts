@@ -1,4 +1,5 @@
 import type { EpisodeSummary } from "@/core/types/episode";
+import { formatEpisodeLabel } from "@/core/utils/episode-format";
 
 export type EpisodeSortKey =
   | "number-asc"
@@ -35,8 +36,8 @@ export function sortEpisodesByKey(
       return copy.sort((a, b) => b.episodeNumber - a.episodeNumber);
     case "title-asc":
       return copy.sort((a, b) => {
-        const aTitle = a.title ?? `${a.episodeNumber}화`;
-        const bTitle = b.title ?? `${b.episodeNumber}화`;
+        const aTitle = a.title ?? formatEpisodeLabel(a.episodeNumber);
+        const bTitle = b.title ?? formatEpisodeLabel(b.episodeNumber);
         return aTitle.localeCompare(bTitle, "ko");
       });
     case "status":

@@ -5,6 +5,7 @@ import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, Pencil, Trash2 } from "lucide-react";
 import type { EpisodeSummary } from "@/core/types/episode";
+import { formatEpisodeLabel } from "@/core/utils/episode-format";
 import { Badge } from "@/core/ui/badge";
 import { EPISODE_STATUS_DISPLAY } from "@/features/works/ui/constants";
 
@@ -104,9 +105,9 @@ export function SortableEpisodeRow({
 
       {/* Episode number */}
       <span
-        className={`w-12 text-center font-mono text-sm font-semibold ${isDeleteTarget ? "text-ink-muted line-through decoration-error/40" : "text-ink"}`}
+        className={`w-16 text-center font-mono text-sm font-semibold ${isDeleteTarget ? "text-ink-muted line-through decoration-error/40" : "text-ink"}`}
       >
-        {episode.episodeNumber}화
+        {formatEpisodeLabel(episode.episodeNumber)}
       </span>
 
       {/* Title — inline rename or clickable */}
@@ -140,9 +141,9 @@ export function SortableEpisodeRow({
                 : "text-ink-light hover:text-coral"
             }`}
             onClick={() => onEpisodeClick(episode.id)}
-            aria-label={episode.title ?? `${episode.episodeNumber}화`}
+            aria-label={episode.title ?? formatEpisodeLabel(episode.episodeNumber)}
           >
-            {episode.title ?? `${episode.episodeNumber}화`}
+            {episode.title ?? formatEpisodeLabel(episode.episodeNumber)}
           </button>
         )}
       </span>

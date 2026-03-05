@@ -7,6 +7,7 @@ import type { JSONContent } from "@tiptap/react";
 import type { Episode, EpisodeStatus, EpisodeSummary } from "@/core/types/episode";
 import type { Work } from "@/core/types/work";
 import type { VersionMetadata } from "@/features/editor/types";
+import { formatEpisodeLabel } from "@/core/utils/episode-format";
 import { computeEditorCharCounts } from "@/core/utils/text-metrics";
 import { useToast } from "@/core/ui/toast";
 import { logger } from "@/core/utils/logger";
@@ -584,7 +585,7 @@ export function EditorPageContent({
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `${episode.episodeNumber}화_${episodeTitle ?? "untitled"}.txt`;
+    anchor.download = `${formatEpisodeLabel(episode.episodeNumber)}_${episodeTitle ?? "untitled"}.txt`;
     anchor.click();
     URL.revokeObjectURL(url);
     addToast("텍스트 파일을 다운로드했습니다.");
