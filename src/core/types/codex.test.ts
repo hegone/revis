@@ -37,6 +37,18 @@ describe("codex schemas", () => {
     expect(parsed.success).toBe(true);
   });
 
+  it("accepts prologue episode range in createCodexEntryInputSchema", () => {
+    const parsed = createCodexEntryInputSchema.safeParse({
+      workId: WORK_ID,
+      category: "character",
+      name: "프롤로그 등장인물",
+      firstEpisode: 0,
+      lastEpisode: 0,
+    });
+
+    expect(parsed.success).toBe(true);
+  });
+
   it("rejects missing required fields for createCodexEntryInputSchema", () => {
     const parsed = createCodexEntryInputSchema.safeParse({
       workId: WORK_ID,
@@ -109,6 +121,17 @@ describe("codex schemas", () => {
       entryId: ENTRY_ID,
       description: "새 설명",
       firstEpisode: 1,
+    });
+
+    expect(parsed.success).toBe(true);
+  });
+
+  it("accepts episode 0 in updateCodexEntryInputSchema", () => {
+    const parsed = updateCodexEntryInputSchema.safeParse({
+      workId: WORK_ID,
+      entryId: ENTRY_ID,
+      firstEpisode: 0,
+      lastEpisode: 3,
     });
 
     expect(parsed.success).toBe(true);
@@ -265,6 +288,18 @@ describe("modified codex entry link schemas", () => {
     expect(parsed.success).toBe(true);
   });
 
+  it("accepts createEntryLinkInput with prologue start episode", () => {
+    const parsed = createEntryLinkInputSchema.safeParse({
+      workId: WORK_ID,
+      fromEntryId: ENTRY_ID,
+      toEntryId: RELATION_ID,
+      presetKey: "belongs_to",
+      startEpisode: 0,
+      endEpisode: 2,
+    });
+    expect(parsed.success).toBe(true);
+  });
+
   it("rejects createEntryLinkInput with same from/to entries", () => {
     const parsed = createEntryLinkInputSchema.safeParse({
       workId: WORK_ID,
@@ -284,6 +319,16 @@ describe("modified codex entry link schemas", () => {
     });
     expect(parsed.success).toBe(true);
   });
+
+  it("accepts updateEntryLinkInput with episode 0", () => {
+    const parsed = updateEntryLinkInputSchema.safeParse({
+      workId: WORK_ID,
+      linkId: RELATION_ID,
+      startEpisode: 0,
+      endEpisode: 5,
+    });
+    expect(parsed.success).toBe(true);
+  });
 });
 
 describe("modified link suggestion payload", () => {
@@ -292,6 +337,16 @@ describe("modified link suggestion payload", () => {
       toEntryId: RELATION_ID,
       presetKey: "belongs_to",
       properties: { role: "두목" },
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("accepts payload with episode 0 range", () => {
+    const parsed = linkSuggestionPayloadSchema.safeParse({
+      toEntryId: RELATION_ID,
+      presetKey: "belongs_to",
+      startEpisode: 0,
+      endEpisode: 12,
     });
     expect(parsed.success).toBe(true);
   });
@@ -311,6 +366,17 @@ describe("modified link suggestion payload", () => {
     expect(parsed.data.presetKey).toBe("belongs_to");
     expect(parsed.data.properties).toEqual({ role: "두목" });
     expect(parsed.data.description).toBe("테스트 노트");
+  });
+
+  it("accepts legacy payload with episode 0 range", () => {
+    const parsed = linkSuggestionPayloadSchema.safeParse({
+      toEntryId: RELATION_ID,
+      presetSlug: "belongs_to",
+      startEpisode: 0,
+      endEpisode: 3,
+    });
+
+    expect(parsed.success).toBe(true);
   });
 
   it("maps legacy slugs to current presetKey", () => {
