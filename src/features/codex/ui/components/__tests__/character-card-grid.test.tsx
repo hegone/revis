@@ -139,4 +139,29 @@ describe("CharacterCardGrid", () => {
 
     expect(screen.queryByTestId("dnd-context")).not.toBeInTheDocument();
   });
+
+  it("keeps episode range visible in list rows when firstEpisode is 0", () => {
+    const characters: CodexEntry[] = [
+      {
+        ...BASE_ENTRY,
+        id: "00000000-0000-0000-0000-000000000001",
+        name: "프롤로그 인물",
+        firstEpisode: 0,
+        lastEpisode: 2,
+        updatedAt: "2026-03-01T00:00:00Z",
+      },
+    ];
+
+    render(
+      <CharacterCardGrid
+        characters={characters}
+        workId="work-1"
+        linkCountMap={new Map()}
+        epRange={{ from: null, to: null }}
+        viewMode="list"
+      />,
+    );
+
+    expect(screen.getByText("0 – 2화")).toBeInTheDocument();
+  });
 });

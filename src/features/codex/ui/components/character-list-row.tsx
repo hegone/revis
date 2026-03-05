@@ -96,7 +96,7 @@ export function CharacterListRow({
 
       {/* Episode info */}
       <div className="shrink-0 text-right text-sm text-ink-muted">
-        {(entry.firstEpisode || entry.lastEpisode) && (
+        {(entry.firstEpisode !== null || entry.lastEpisode !== null) && (
           <div className="font-mono">
             {entry.firstEpisode ?? "?"} – {entry.lastEpisode ?? "?"}화
           </div>

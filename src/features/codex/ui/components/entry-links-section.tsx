@@ -39,9 +39,9 @@ interface EntryLinksSectionProps {
 }
 
 function formatEpisodeRange(start: number | null, end: number | null): string | null {
-  if (!start && !end) return null;
-  if (start && end) return `${start}--${end}화`;
-  if (start) return `${start}화~`;
+  if (start === null && end === null) return null;
+  if (start !== null && end !== null) return `${start}--${end}화`;
+  if (start !== null) return `${start}화~`;
   return `~${end}화`;
 }
 

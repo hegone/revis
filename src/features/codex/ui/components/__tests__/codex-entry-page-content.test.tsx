@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CodexEntryPageContent } from "../codex-entry-page-content";
 import { ToastProvider } from "@/core/ui/toast";
-import type { CodexEntry } from "@/core/types/codex";
+import type { CodexEntry, CodexEntryLinkWithDetails, RelationPreset } from "@/core/types/codex";
 
 vi.mock("@/features/codex/actions", () => ({
   updateCodexEntryFieldAction: vi
@@ -45,6 +45,52 @@ const MOCK_ENTRY: CodexEntry = {
   createdAt: "2026-01-01T00:00:00Z",
   updatedAt: "2026-01-01T00:00:00Z",
 };
+
+const MOCK_PRESETS: RelationPreset[] = [
+  {
+    key: "related",
+    label: "관련",
+    reverseLabel: "관련",
+    fromCategories: ["character", "place", "item", "skill", "organization", "event", "faction", "race", "rule", "timeline", "quest", "title"],
+    toCategories: ["character", "place", "item", "skill", "organization", "event", "faction", "race", "rule", "timeline", "quest", "title"],
+    propertyFields: [],
+  },
+];
+
+const MOCK_LINKED_ENTRY: CodexEntry = {
+  ...MOCK_ENTRY,
+  id: "entry-2",
+  name: "검의 학교",
+  category: "place",
+};
+
+const MOCK_ENTRY_LINKS: CodexEntryLinkWithDetails[] = [
+  {
+    id: "link-1",
+    workId: "work-1",
+    presetKey: "related",
+    fromEntryId: "entry-1",
+    toEntryId: "entry-2",
+    properties: {},
+    description: null,
+    startEpisode: 0,
+    endEpisode: 3,
+    source: "author",
+    suggestionId: null,
+    createdAt: "2026-01-01T00:00:00Z",
+    updatedAt: "2026-01-01T00:00:00Z",
+    fromEntry: {
+      id: "entry-1",
+      name: "강해린",
+      category: "character",
+    },
+    toEntry: {
+      id: "entry-2",
+      name: "검의 학교",
+      category: "place",
+    },
+  },
+];
 
 describe("CodexEntryPageContent", () => {
   it("renders entry name as editable heading", () => {
@@ -129,5 +175,23 @@ describe("CodexEntryPageContent", () => {
       </ToastProvider>,
     );
     expect(screen.getAllByText("등장인물").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("keeps episode 0 range visible in sidebar and link rows", () => {
+    render(
+      <ToastProvider>
+      <CodexEntryPageContent
+        entry={{ ...MOCK_ENTRY, firstEpisode: 0, lastEpisode: 3 }}
+        changelog={[]}
+        entryLinks={MOCK_ENTRY_LINKS}
+        allEntries={[MOCK_ENTRY, MOCK_LINKED_ENTRY]}
+        workId="work-1"
+        presets={MOCK_PRESETS}
+      />
+      </ToastProvider>,
+    );
+
+    expect(screen.getByText("0 – 3화")).toBeInTheDocument();
+    expect(screen.getByText("0--3화")).toBeInTheDocument();
   });
 });

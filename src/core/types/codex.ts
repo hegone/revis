@@ -52,7 +52,7 @@ const MAX_CODEX_SPEECH_SAMPLES = 50;
 const MAX_CODEX_SPEECH_SAMPLE_LENGTH = 500;
 
 export const keyMomentSchema = z.object({
-  ep: z.number().int(),
+  ep: episodeRangeSchema,
   label: z.string().trim().max(200),
 });
 

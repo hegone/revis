@@ -83,7 +83,7 @@ export function WorldEntryRow({ entry, workId, dimmed, hasAiChanges }: WorldEntr
       {/* Episode info */}
       <div className="shrink-0 text-right text-sm text-ink-muted">
         <div className="text-xs">{getCategoryLabel(entry.category)}</div>
-        {(entry.firstEpisode || entry.lastEpisode) && (
+        {(entry.firstEpisode !== null || entry.lastEpisode !== null) && (
           <div className="font-mono">
             {entry.firstEpisode ?? "?"} – {entry.lastEpisode ?? "?"}화
           </div>

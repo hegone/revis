@@ -91,4 +91,15 @@ describe("CharacterCard", () => {
     const link = container.querySelector("a");
     expect(link).toHaveClass("opacity-40");
   });
+
+  it("renders episode range when firstEpisode is 0", () => {
+    render(
+      <CharacterCard
+        {...defaultProps}
+        entry={{ ...MOCK_CHARACTER, firstEpisode: 0, lastEpisode: 2 }}
+      />,
+    );
+
+    expect(screen.getByText("0 – 2화")).toBeInTheDocument();
+  });
 });

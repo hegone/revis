@@ -88,7 +88,7 @@ export function EntrySidebar({
             </div>
           )}
 
-          {(entry.firstEpisode || entry.lastEpisode) && (
+          {(entry.firstEpisode !== null || entry.lastEpisode !== null) && (
             <div className="flex items-center justify-between">
               <span className="text-xs text-ink-muted">등장 범위</span>
               <span className="font-mono text-sm text-ink">
