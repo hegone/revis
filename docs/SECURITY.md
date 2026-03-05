@@ -107,9 +107,9 @@ Ownership chain: User → Works → (Episodes, Codex, Contradictions, Analysis J
 - XSS mitigated by React's default escaping + CSP headers.
   Never use `dangerouslySetInnerHTML` without sanitization.
 - CSRF mitigated by `SameSite` cookies + Server Actions (automatic token validation).
-- Rate limiting: write-heavy episode APIs (`autosave`, `versions`, `rollback`) are limited
-  to 60 requests/minute per user via app-layer sliding window logic. This is best-effort
-  per server instance on serverless infrastructure.
+- Write API soft throttle: write-heavy episode APIs (`autosave`, `versions`, `rollback`)
+  use a process-local 60 requests/minute sliding window per user. This is best-effort
+  only and not a strict cross-instance abuse defense on serverless infrastructure.
 
 ## Dependency Security
 
@@ -125,7 +125,8 @@ Ownership chain: User → Works → (Episodes, Codex, Contradictions, Analysis J
 - Environment variables strictly separated: staging vs production.
 - Source maps uploaded to Sentry for error deobfuscation (not publicly accessible).
 - CSP (Content Security Policy) headers are generated per-request in `proxy.ts` using
-  nonce-based `script-src` with `'strict-dynamic'` and `x-nonce` propagation.
+  an explicit source allowlist strategy (`script-src 'self' 'unsafe-inline'`) with
+  Vercel observability and Supabase endpoints included as needed.
 
 ## API Security
 

@@ -80,7 +80,7 @@ function readBackupFromStorage(key: string): BackupEntry | null {
  *
  * This hook stores manuscript content in plaintext localStorage for crash
  * recovery. This content is accessible to:
- * - XSS payloads (mitigated by CSP nonce policy in proxy.ts)
+ * - XSS payloads
  * - Browser extensions with storage permissions
  * - Local device access
  *
@@ -91,7 +91,11 @@ function readBackupFromStorage(key: string): BackupEntry | null {
  * Mitigations:
  * - 24-hour TTL on backup entries
  * - Backup cleared on successful server save
- * - CSP nonce policy to reduce executable XSS vectors
+ * - CSP source restrictions in proxy.ts to reduce third-party script execution surface
+ *
+ * CSP limitation:
+ * - Current `script-src` keeps `'unsafe-inline'` for framework compatibility, so
+ *   CSP is defense-in-depth but not a complete inline-script XSS mitigation.
  *
  * Periodically saves editor content to localStorage for crash recovery.
  *

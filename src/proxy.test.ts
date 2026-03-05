@@ -12,8 +12,12 @@ describe("proxy", () => {
     const cspHeader = response.headers.get("content-security-policy");
     expect(cspHeader).toBeTruthy();
     expect(cspHeader).toContain("default-src 'self'");
-    expect(cspHeader).toContain("script-src 'self' 'unsafe-inline'");
+    expect(cspHeader).toContain("script-src 'self' 'unsafe-inline' https://va.vercel-scripts.com");
+    expect(cspHeader).toContain(
+      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://vitals.vercel-insights.com",
+    );
     expect(cspHeader).not.toContain("'strict-dynamic'");
+    expect(response.headers.get("x-nonce")).toBeNull();
   }
 
   beforeEach(() => {

@@ -1,37 +1,38 @@
 const WRITE_API_RATE_LIMIT_WINDOW_MS = 60_000;
 const WRITE_API_RATE_LIMIT_MAX_REQUESTS = 60;
 
-type WriteApiRateLimitAllowed = {
+type WriteApiSoftThrottleAllowed = {
   allowed: true;
 };
 
-type WriteApiRateLimitDenied = {
+type WriteApiSoftThrottleDenied = {
   allowed: false;
   retryAfterSeconds: number;
 };
 
-type WriteApiRateLimitResult =
-  | WriteApiRateLimitAllowed
-  | WriteApiRateLimitDenied;
+type WriteApiSoftThrottleResult =
+  | WriteApiSoftThrottleAllowed
+  | WriteApiSoftThrottleDenied;
 
-type ConsumeWriteApiRateLimitInput = {
+type ConsumeWriteApiSoftThrottleInput = {
   userId: string;
   routeKey: string;
 };
 
-// In-memory bucket store (effective per serverless instance, not globally shared).
+// In-memory bucket store (effective per process, not globally shared).
 const requestTimestampsByKey = new Map<string, number[]>();
 let cleanupCounter = 0;
 
 /**
- * Applies a per-user sliding-window limit for write-heavy API endpoints.
+ * Applies a per-user process-local soft throttle for write-heavy API endpoints.
  *
- * This limiter is process-local and best-effort on serverless infrastructure.
+ * This control is best-effort and should not be treated as a strict
+ * cross-instance abuse defense on horizontally scaled/serverless deployments.
  */
-export function consumeWriteApiRateLimit({
+export function consumeWriteApiSoftThrottle({
   userId,
   routeKey,
-}: ConsumeWriteApiRateLimitInput): WriteApiRateLimitResult {
+}: ConsumeWriteApiSoftThrottleInput): WriteApiSoftThrottleResult {
   const key = `${userId}:${routeKey}`;
   const now = Date.now();
   const windowStart = now - WRITE_API_RATE_LIMIT_WINDOW_MS;
@@ -73,3 +74,8 @@ export function consumeWriteApiRateLimit({
 
   return { allowed: true };
 }
+
+/**
+ * @deprecated Use `consumeWriteApiSoftThrottle`.
+ */
+export const consumeWriteApiRateLimit = consumeWriteApiSoftThrottle;

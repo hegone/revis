@@ -14,7 +14,7 @@ import {
   createTypedErrorResponse,
   mapServiceErrorToStatus,
 } from "@/core/utils/api-route-helpers";
-import { consumeWriteApiRateLimit } from "@/core/utils/write-api-rate-limit";
+import { consumeWriteApiSoftThrottle } from "@/core/utils/write-api-rate-limit";
 import { autosaveEpisodeForUser } from "@/features/works/services/episode-editor-service";
 import { getEpisodeForWorkForUser } from "@/features/works/services/works-service";
 
@@ -115,7 +115,7 @@ export async function PATCH(
 
   try {
     const serviceContext = await createContext();
-    const rateLimitResult = consumeWriteApiRateLimit({
+    const rateLimitResult = consumeWriteApiSoftThrottle({
       userId: serviceContext.user.id,
       routeKey: "episodes.patch",
     });

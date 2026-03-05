@@ -10,7 +10,7 @@ import {
   createTypedErrorResponse,
   mapServiceErrorToStatus,
 } from "@/core/utils/api-route-helpers";
-import { consumeWriteApiRateLimit } from "@/core/utils/write-api-rate-limit";
+import { consumeWriteApiSoftThrottle } from "@/core/utils/write-api-rate-limit";
 import { rollbackEpisodeToVersionForUser } from "@/features/works/services/episode-version-service";
 
 const rollbackBodySchema = z.object({
@@ -48,7 +48,7 @@ export async function POST(
 
   try {
     const serviceContext = await createContext();
-    const rateLimitResult = consumeWriteApiRateLimit({
+    const rateLimitResult = consumeWriteApiSoftThrottle({
       userId: serviceContext.user.id,
       routeKey: "episode-rollback.post",
     });
