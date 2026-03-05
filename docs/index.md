@@ -6,6 +6,7 @@ This is the entry point for navigating `docs/`.
 
 - `docs/ARCHITECTURE.md` — Module boundaries, layering rules, dependency directions
 - `docs/GOLDEN_PRINCIPLES.md` — Slop detection & quality invariants
+- `docs/PLAYWRIGHT.md` — Repo Playwright setup, auth flow, reports, and debugging
 - `docs/DESIGN.md` — Design system & UI principles (summary)
 - `docs/DESIGN_PRINCIPLE.md` — Comprehensive design tokens, typography, spacing, animation
 - `docs/SECURITY.md` — Data handling, auth, LLM data policy, build safety
