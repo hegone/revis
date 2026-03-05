@@ -1,38 +1,22 @@
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
-import {
-  JetBrains_Mono,
-  Libre_Bodoni,
-  Noto_Sans_KR,
-  Noto_Serif_KR,
-} from "next/font/google";
 import "./globals.css";
 
-const notoSansKr = Noto_Sans_KR({
-  variable: "--font-noto-sans-kr",
-  subsets: ["latin"],
-  weight: ["400", "500", "700"],
-});
+/**
+ * Load shared app fonts at runtime to avoid Turbopack build failures from the
+ * build-time Google font fetch path while keeping the existing CSS variables stable.
+ */
+const rootFontVariables = {
+  "--font-noto-sans-kr": '"Noto Sans KR"',
+  "--font-noto-serif-kr": '"Noto Serif KR"',
+  "--font-libre-bodoni": '"Libre Bodoni"',
+  "--font-jetbrains-mono": '"JetBrains Mono"',
+} as CSSProperties;
 
-const notoSerifKr = Noto_Serif_KR({
-  variable: "--font-noto-serif-kr",
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
-});
-
-const libreBodoni = Libre_Bodoni({
-  variable: "--font-libre-bodoni",
-  subsets: ["latin"],
-  weight: ["400", "700"],
-});
-
-const jetBrainsMono = JetBrains_Mono({
-  variable: "--font-jetbrains-mono",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-});
+const rootFontImportCss = `@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Libre+Bodoni:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&family=Noto+Serif+KR:wght@400;600;700&display=swap");`;
 
 export const metadata: Metadata = {
   title: "Revis",
@@ -46,10 +30,8 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ko" suppressHydrationWarning>
-      <body
-        suppressHydrationWarning
-        className={`${notoSansKr.variable} ${notoSerifKr.variable} ${libreBodoni.variable} ${jetBrainsMono.variable} antialiased`}
-      >
+      <body suppressHydrationWarning className="antialiased" style={rootFontVariables}>
+        <style>{rootFontImportCss}</style>
         <NuqsAdapter>
           {children}
         </NuqsAdapter>
