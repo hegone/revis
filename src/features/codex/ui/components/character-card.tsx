@@ -67,7 +67,7 @@ export function CharacterCard({
     inlineAttrs.push({ label: "스킬", value: `${visible.join(", ")}${suffix}` });
   }
   if (age) inlineAttrs.push({ label: "나이", value: age });
-  const hasEpisodeRange = entry.firstEpisode || entry.lastEpisode;
+  const hasEpisodeRange = entry.firstEpisode !== null || entry.lastEpisode !== null;
 
   return (
     <Link

@@ -46,13 +46,13 @@ export type CodexChangeType = z.infer<typeof codexChangeTypeSchema>;
 const episodeRangeSchema = z
   .number()
   .int("회차 번호는 정수여야 합니다.")
-  .min(1, "회차 번호는 1 이상이어야 합니다.");
+  .nonnegative("회차 번호는 0 이상의 값이어야 합니다.");
 const nullableEpisodeRangeSchema = episodeRangeSchema.nullable();
 const MAX_CODEX_SPEECH_SAMPLES = 50;
 const MAX_CODEX_SPEECH_SAMPLE_LENGTH = 500;
 
 export const keyMomentSchema = z.object({
-  ep: z.number().int(),
+  ep: episodeRangeSchema,
   label: z.string().trim().max(200),
 });
 
@@ -193,8 +193,8 @@ export const codexEntryRecordSchema = z.object({
   attributes: z.record(z.string(), z.unknown()),
   speech_samples: z.array(z.string()),
   status: codexStatusSchema,
-  first_episode: z.number().int().nullable(),
-  last_episode: z.number().int().nullable(),
+  first_episode: nullableEpisodeRangeSchema,
+  last_episode: nullableEpisodeRangeSchema,
   created_at: z.string(),
   updated_at: z.string(),
 });
@@ -326,8 +326,8 @@ export const codexEntryLinkRecordSchema = z.object({
   to_entry_id: z.string().uuid(),
   properties: z.record(z.string(), z.unknown()).default({}),
   description: z.string().nullable(),
-  start_episode: z.number().int().nullable(),
-  end_episode: z.number().int().nullable(),
+  start_episode: nullableEpisodeRangeSchema,
+  end_episode: nullableEpisodeRangeSchema,
   source: entryLinkSourceSchema,
   suggestion_id: z.string().uuid().nullable(),
   created_at: z.string(),
@@ -409,8 +409,8 @@ const linkSuggestionPayloadCurrentSchema = z.object({
   presetKey: relationPresetKeySchema,
   properties: z.record(z.string(), z.unknown()).optional(),
   description: z.string().max(2000).optional(),
-  startEpisode: z.number().int().min(1).optional(),
-  endEpisode: z.number().int().min(1).optional(),
+  startEpisode: episodeRangeSchema.optional(),
+  endEpisode: episodeRangeSchema.optional(),
 });
 
 const linkSuggestionPayloadLegacySchema = z.object({
@@ -418,8 +418,8 @@ const linkSuggestionPayloadLegacySchema = z.object({
   presetSlug: z.string().min(1).max(100),
   meta: z.record(z.string(), z.unknown()).optional(),
   note: z.string().max(2000).optional(),
-  startEpisode: z.number().int().min(1).optional(),
-  endEpisode: z.number().int().min(1).optional(),
+  startEpisode: episodeRangeSchema.optional(),
+  endEpisode: episodeRangeSchema.optional(),
 });
 
 export const linkSuggestionPayloadSchema = z

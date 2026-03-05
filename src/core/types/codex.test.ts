@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   codexCategorySchema,
+  codexEntryRecordSchema,
   codexEntryLinkRecordSchema,
   createCodexEntryInputSchema,
   createEntryLinkInputSchema,
   getCodexChangelogInputSchema,
   getRecentCodexChangesInputSchema,
+  keyMomentSchema,
   linkSuggestionPayloadSchema,
   relationPropertyFieldSchema,
   semanticSearchParamsSchema,
@@ -37,11 +39,34 @@ describe("codex schemas", () => {
     expect(parsed.success).toBe(true);
   });
 
+  it("accepts prologue episode range in createCodexEntryInputSchema", () => {
+    const parsed = createCodexEntryInputSchema.safeParse({
+      workId: WORK_ID,
+      category: "character",
+      name: "프롤로그 등장인물",
+      firstEpisode: 0,
+      lastEpisode: 0,
+    });
+
+    expect(parsed.success).toBe(true);
+  });
+
   it("rejects missing required fields for createCodexEntryInputSchema", () => {
     const parsed = createCodexEntryInputSchema.safeParse({
       workId: WORK_ID,
       category: "character",
       name: "",
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("rejects negative episode range in createCodexEntryInputSchema", () => {
+    const parsed = createCodexEntryInputSchema.safeParse({
+      workId: WORK_ID,
+      category: "character",
+      name: "테스트",
+      firstEpisode: -1,
     });
 
     expect(parsed.success).toBe(false);
@@ -109,6 +134,17 @@ describe("codex schemas", () => {
       entryId: ENTRY_ID,
       description: "새 설명",
       firstEpisode: 1,
+    });
+
+    expect(parsed.success).toBe(true);
+  });
+
+  it("accepts episode 0 in updateCodexEntryInputSchema", () => {
+    const parsed = updateCodexEntryInputSchema.safeParse({
+      workId: WORK_ID,
+      entryId: ENTRY_ID,
+      firstEpisode: 0,
+      lastEpisode: 3,
     });
 
     expect(parsed.success).toBe(true);
@@ -217,9 +253,41 @@ describe("relation property field schema", () => {
     });
     expect(parsed.success).toBe(false);
   });
+
+  it("rejects negative episode in keyMomentSchema", () => {
+    const parsed = keyMomentSchema.safeParse({
+      ep: -1,
+      label: "각성",
+    });
+
+    expect(parsed.success).toBe(false);
+  });
 });
 
 describe("modified codex entry link schemas", () => {
+  it("accepts codex entry record with episode 0 bounds", () => {
+    const parsed = codexEntryRecordSchema.safeParse({
+      id: ENTRY_ID,
+      work_id: WORK_ID,
+      category: "character",
+      name: "프롤로그 인물",
+      description: null,
+      attributes: {},
+      speech_samples: [],
+      status: "confirmed",
+      first_episode: 0,
+      last_episode: 0,
+      created_at: "2026-03-02T00:00:00Z",
+      updated_at: "2026-03-02T00:00:00Z",
+    });
+
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+
+    expect(parsed.data.first_episode).toBe(0);
+    expect(parsed.data.last_episode).toBe(0);
+  });
+
   it("accepts entry link record with preset_key + properties", () => {
     const parsed = codexEntryLinkRecordSchema.safeParse({
       id: ENTRY_ID,
@@ -237,6 +305,30 @@ describe("modified codex entry link schemas", () => {
       updated_at: "2026-03-02T00:00:00Z",
     });
     expect(parsed.success).toBe(true);
+  });
+
+  it("accepts entry link record with episode 0 range", () => {
+    const parsed = codexEntryLinkRecordSchema.safeParse({
+      id: ENTRY_ID,
+      work_id: WORK_ID,
+      preset_key: "belongs_to",
+      from_entry_id: ENTRY_ID,
+      to_entry_id: RELATION_ID,
+      properties: {},
+      description: null,
+      start_episode: 0,
+      end_episode: 3,
+      source: "author",
+      suggestion_id: null,
+      created_at: "2026-03-02T00:00:00Z",
+      updated_at: "2026-03-02T00:00:00Z",
+    });
+
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+
+    expect(parsed.data.start_episode).toBe(0);
+    expect(parsed.data.end_episode).toBe(3);
   });
 
   it("rejects entry link record missing preset_key", () => {
@@ -265,6 +357,18 @@ describe("modified codex entry link schemas", () => {
     expect(parsed.success).toBe(true);
   });
 
+  it("accepts createEntryLinkInput with prologue start episode", () => {
+    const parsed = createEntryLinkInputSchema.safeParse({
+      workId: WORK_ID,
+      fromEntryId: ENTRY_ID,
+      toEntryId: RELATION_ID,
+      presetKey: "belongs_to",
+      startEpisode: 0,
+      endEpisode: 2,
+    });
+    expect(parsed.success).toBe(true);
+  });
+
   it("rejects createEntryLinkInput with same from/to entries", () => {
     const parsed = createEntryLinkInputSchema.safeParse({
       workId: WORK_ID,
@@ -284,6 +388,16 @@ describe("modified codex entry link schemas", () => {
     });
     expect(parsed.success).toBe(true);
   });
+
+  it("accepts updateEntryLinkInput with episode 0", () => {
+    const parsed = updateEntryLinkInputSchema.safeParse({
+      workId: WORK_ID,
+      linkId: RELATION_ID,
+      startEpisode: 0,
+      endEpisode: 5,
+    });
+    expect(parsed.success).toBe(true);
+  });
 });
 
 describe("modified link suggestion payload", () => {
@@ -292,6 +406,16 @@ describe("modified link suggestion payload", () => {
       toEntryId: RELATION_ID,
       presetKey: "belongs_to",
       properties: { role: "두목" },
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it("accepts payload with episode 0 range", () => {
+    const parsed = linkSuggestionPayloadSchema.safeParse({
+      toEntryId: RELATION_ID,
+      presetKey: "belongs_to",
+      startEpisode: 0,
+      endEpisode: 12,
     });
     expect(parsed.success).toBe(true);
   });
@@ -311,6 +435,17 @@ describe("modified link suggestion payload", () => {
     expect(parsed.data.presetKey).toBe("belongs_to");
     expect(parsed.data.properties).toEqual({ role: "두목" });
     expect(parsed.data.description).toBe("테스트 노트");
+  });
+
+  it("accepts legacy payload with episode 0 range", () => {
+    const parsed = linkSuggestionPayloadSchema.safeParse({
+      toEntryId: RELATION_ID,
+      presetSlug: "belongs_to",
+      startEpisode: 0,
+      endEpisode: 3,
+    });
+
+    expect(parsed.success).toBe(true);
   });
 
   it("maps legacy slugs to current presetKey", () => {

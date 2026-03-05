@@ -73,4 +73,15 @@ describe("WorldEntryRow", () => {
     render(<WorldEntryRow {...defaultProps} entry={draftEntry} />);
     expect(screen.getByText("초안")).toBeInTheDocument();
   });
+
+  it("renders episode range when firstEpisode is 0", () => {
+    render(
+      <WorldEntryRow
+        {...defaultProps}
+        entry={{ ...MOCK_PLACE, firstEpisode: 0, lastEpisode: 4 }}
+      />,
+    );
+
+    expect(screen.getByText("0 – 4화")).toBeInTheDocument();
+  });
 });
