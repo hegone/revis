@@ -5,7 +5,7 @@ import type { CodexEntry } from "@/core/types/codex";
 import { GradeBadge } from "@/features/codex/ui/components/grade-badge";
 import { CodexStatusBadge } from "@/features/codex/ui/components/codex-status-badge";
 import { CategoryIcon } from "@/features/codex/ui/components/category-icon";
-import { isInEpRange } from "@/features/codex/ui/codex-utils";
+import { isInEpRange, formatEpisodeRange } from "@/features/codex/ui/codex-utils";
 import { cn } from "@/core/utils/cn";
 
 interface CharacterCardProps {
@@ -142,7 +142,7 @@ export function CharacterCard({
       <div className="flex flex-wrap items-center gap-2.5 border-t border-border-light px-5 py-3 text-sm text-ink-muted">
         {hasEpisodeRange && (
           <span className="font-mono text-sm font-medium text-ink-light">
-            {entry.firstEpisode ?? "?"} – {entry.lastEpisode ?? "?"}화
+            {formatEpisodeRange(entry.firstEpisode, entry.lastEpisode)}
           </span>
         )}
         {traits && traits.length > 0 && (

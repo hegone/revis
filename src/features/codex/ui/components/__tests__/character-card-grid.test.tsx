@@ -162,6 +162,6 @@ describe("CharacterCardGrid", () => {
       />,
     );
 
-    expect(screen.getByText("0 – 2화")).toBeInTheDocument();
+    expect(screen.getByText("프롤로그 – 2화")).toBeInTheDocument();
   });
 });

@@ -15,6 +15,7 @@ import { logger } from "@/core/utils/logger";
 import { useToast } from "@/core/ui/toast";
 import { CategoryIcon } from "@/features/codex/ui/components/category-icon";
 import { CollapsibleSection } from "@/features/codex/ui/components/collapsible-section";
+import { formatEpisodeRange } from "@/features/codex/ui/codex-utils";
 import {
   createEntryLinkAction,
   updateEntryLinkAction,
@@ -36,13 +37,6 @@ interface EntryLinksSectionProps {
   onEntryClick: (entryId: string) => void;
   onQuickCreate: (options?: { initialCategory?: CodexCategory; allowedCategories?: CodexCategory[] }) => void;
   preselectedToEntryId?: string | null;
-}
-
-function formatEpisodeRange(start: number | null, end: number | null): string | null {
-  if (start === null && end === null) return null;
-  if (start !== null && end !== null) return `${start}--${end}화`;
-  if (start !== null) return `${start}화~`;
-  return `~${end}화`;
 }
 
 /** Renders inline property values, e.g. "직책: 두목" */
@@ -245,7 +239,7 @@ export function EntryLinksSection({
 
   const renderLinkRow = (link: CodexEntryLinkWithDetails) => {
     const { label, otherEntry } = resolveDirection(link);
-    const episodeRange = formatEpisodeRange(link.startEpisode, link.endEpisode);
+    const episodeRange = formatEpisodeRange(link.startEpisode, link.endEpisode, { compact: true });
     const preset = presetByKey.get(link.presetKey);
     const metaChips = preset ? renderPropertyValues(link.properties, preset) : [];
 

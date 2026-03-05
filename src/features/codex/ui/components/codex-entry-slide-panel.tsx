@@ -8,7 +8,7 @@ import { GradeBadge } from "./grade-badge";
 import { CollapsibleSection } from "./collapsible-section";
 import { CATEGORY_FIELDS } from "../codex-constants";
 import { getRelationPreset } from "@/features/codex/relations/relation-presets";
-import { stringifyRelationProperty, formatFieldValue } from "@/features/codex/ui/codex-utils";
+import { stringifyRelationProperty, formatFieldValue, formatEpisodeRange } from "@/features/codex/ui/codex-utils";
 
 type EntryStub = { name: string; category: CodexCategory };
 
@@ -170,7 +170,7 @@ export function CodexEntrySlidePanel({
         >
           {(entry.firstEpisode !== null || entry.lastEpisode !== null) && (
             <span className="font-mono text-[11px] text-ink-muted">
-              {entry.firstEpisode ?? "?"}–{entry.lastEpisode ?? "?"}화
+              {formatEpisodeRange(entry.firstEpisode, entry.lastEpisode, { compact: true })}
             </span>
           )}
           <span className="ml-auto text-[11px] text-ink-muted">

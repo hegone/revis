@@ -25,6 +25,7 @@ import { cn } from "@/core/utils/cn";
 import { GradeBadge } from "@/features/codex/ui/components/grade-badge";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
 import { GRADE_OPTIONS } from "@/features/codex/ui/codex-constants";
+import { formatEpisodeRange } from "@/features/codex/ui/codex-utils";
 import {
   updateCodexEntryAction,
   deleteCodexEntryAction,
@@ -496,12 +497,7 @@ function SortableTableRow({
   const skills = getTraits(entry);
   const statusLabel = STATUS_LABELS[entry.status] ?? entry.status;
   const categoryLabel = getCategoryLabel(entry.category);
-  const episodeRange =
-    entry.firstEpisode != null
-      ? entry.lastEpisode != null
-        ? `${entry.firstEpisode} – ${entry.lastEpisode}`
-        : `${entry.firstEpisode} –`
-      : "—";
+  const episodeRange = formatEpisodeRange(entry.firstEpisode, entry.lastEpisode) ?? "—";
 
   const rowStyle: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
