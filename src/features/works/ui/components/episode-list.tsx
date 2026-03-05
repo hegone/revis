@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { formatEpisodeLabel } from "@/core/utils/episode-format";
 import {
   DndContext,
   DragOverlay,
@@ -342,7 +343,7 @@ export function EpisodeList({
                 </h3>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-ink-muted">
                   <span className="font-semibold text-ink-light">
-                    {deleteTargetEpisode.episodeNumber}화{" "}
+                    {formatEpisodeLabel(deleteTargetEpisode.episodeNumber)}{" "}
                     {deleteTargetEpisode.title ?? ""}
                   </span>
                   이(가) 영구적으로 삭제됩니다.

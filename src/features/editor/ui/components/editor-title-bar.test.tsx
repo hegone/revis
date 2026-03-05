@@ -94,6 +94,12 @@ describe("EditorTitleBar", () => {
     expect(screen.getByText("그림자가 삼킨 달")).toBeInTheDocument();
   });
 
+  it("renders episode 0 as 프롤로그", () => {
+    render(<EditorTitleBar {...createDefaultProps()} episodeNumber={0} />);
+
+    expect(screen.getByText("프롤로그")).toBeInTheDocument();
+  });
+
   it("shows all statuses in status dropdown", async () => {
     render(<EditorTitleBar {...createDefaultProps()} />);
 

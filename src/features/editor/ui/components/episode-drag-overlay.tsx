@@ -1,6 +1,7 @@
 "use client";
 
 import type { EpisodeSummary } from "@/core/types/episode";
+import { formatEpisodeLabel } from "@/core/utils/episode-format";
 import { EDITOR_STATUS_DISPLAY } from "@/features/editor/types";
 
 interface EpisodeDragOverlayProps {
@@ -33,7 +34,7 @@ export function EpisodeDragOverlay({ episode }: EpisodeDragOverlayProps) {
 
       {/* Title */}
       <span className="overflow-hidden text-ellipsis whitespace-nowrap font-medium">
-        {episode.title ?? `${episode.episodeNumber}화`}
+        {episode.title ?? formatEpisodeLabel(episode.episodeNumber)}
       </span>
 
       {/* Status dot */}

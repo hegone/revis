@@ -5,6 +5,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useRouter } from "next/navigation";
 import { GripVertical, Pencil, Trash2, AlertTriangle } from "lucide-react";
 import type { EpisodeSummary } from "@/core/types/episode";
+import { formatEpisodeLabel } from "@/core/utils/episode-format";
 import { EDITOR_STATUS_DISPLAY } from "@/features/editor/types";
 
 interface SortableEpisodeItemProps {
@@ -153,7 +154,7 @@ export function SortableEpisodeItem({
               : router.push(`/editor/${workId}/${episode.id}`)
           }
         >
-          {episode.title ?? `${episode.episodeNumber}화`}
+          {episode.title ?? formatEpisodeLabel(episode.episodeNumber)}
         </button>
       )}
 
