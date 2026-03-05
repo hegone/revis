@@ -7,6 +7,7 @@ import type {
   CodexSearchResult,
   CodexStatus,
 } from "@/core/types/codex";
+import { getRequestScopedWaitUntil } from "@/core/utils/next-request-wait-until";
 import { logger } from "@/core/utils/logger";
 import { getRelationPreset } from "@/features/codex/relations/relation-presets";
 
@@ -487,20 +488,10 @@ export function triggerEmbeddingRefreshForEntryInBackground(
     );
   });
 
-  // In Next.js serverless runtimes, bind best-effort background work to request lifecycle when possible.
-  const requestContextSymbol = Symbol.for("@next/request-context");
-  const requestContext = Reflect.get(globalThis, requestContextSymbol) as
-    | {
-        get?: () =>
-          | {
-              waitUntil?: (promise: Promise<unknown>) => void;
-            }
-          | undefined;
-      }
-    | undefined;
-  const waitUntil = requestContext?.get?.()?.waitUntil;
+  // Bind to request lifecycle when Next.js exposes request-scoped waitUntil.
+  const waitUntil = getRequestScopedWaitUntil();
 
-  if (typeof waitUntil === "function") {
+  if (waitUntil) {
     waitUntil(refreshPromise);
     return;
   }
