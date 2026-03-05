@@ -7,6 +7,7 @@ import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/c
 import { GradeBadge } from "@/features/codex/ui/components/grade-badge";
 import { CodexStatusBadge } from "@/features/codex/ui/components/codex-status-badge";
 import { CATEGORY_FIELDS } from "@/features/codex/ui/codex-constants";
+import { formatEpisodeRange } from "@/features/codex/ui/codex-utils";
 import { cn } from "@/core/utils/cn";
 
 interface WorldEntryRowProps {
@@ -85,7 +86,7 @@ export function WorldEntryRow({ entry, workId, dimmed, hasAiChanges }: WorldEntr
         <div className="text-xs">{getCategoryLabel(entry.category)}</div>
         {(entry.firstEpisode !== null || entry.lastEpisode !== null) && (
           <div className="font-mono">
-            {entry.firstEpisode ?? "?"} – {entry.lastEpisode ?? "?"}화
+            {formatEpisodeRange(entry.firstEpisode, entry.lastEpisode)}
           </div>
         )}
       </div>

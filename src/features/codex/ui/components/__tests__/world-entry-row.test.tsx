@@ -82,6 +82,6 @@ describe("WorldEntryRow", () => {
       />,
     );
 
-    expect(screen.getByText("0 – 4화")).toBeInTheDocument();
+    expect(screen.getByText("프롤로그 – 4화")).toBeInTheDocument();
   });
 });

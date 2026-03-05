@@ -5,7 +5,7 @@ import type { CodexEntry } from "@/core/types/codex";
 import { GradeBadge } from "@/features/codex/ui/components/grade-badge";
 import { CodexStatusBadge } from "@/features/codex/ui/components/codex-status-badge";
 import { CategoryIcon } from "@/features/codex/ui/components/category-icon";
-import { isInEpRange } from "@/features/codex/ui/codex-utils";
+import { isInEpRange, formatEpisodeRange } from "@/features/codex/ui/codex-utils";
 import { cn } from "@/core/utils/cn";
 
 interface CharacterListRowProps {
@@ -98,7 +98,7 @@ export function CharacterListRow({
       <div className="shrink-0 text-right text-sm text-ink-muted">
         {(entry.firstEpisode !== null || entry.lastEpisode !== null) && (
           <div className="font-mono">
-            {entry.firstEpisode ?? "?"} – {entry.lastEpisode ?? "?"}화
+            {formatEpisodeRange(entry.firstEpisode, entry.lastEpisode)}
           </div>
         )}
       </div>

@@ -191,7 +191,7 @@ describe("CodexEntryPageContent", () => {
       </ToastProvider>,
     );
 
-    expect(screen.getByText("0 – 3화")).toBeInTheDocument();
-    expect(screen.getByText("0--3화")).toBeInTheDocument();
+    expect(screen.getByText("프롤로그 – 3화")).toBeInTheDocument();
+    expect(screen.getByText("프롤로그–3화")).toBeInTheDocument();
   });
 });

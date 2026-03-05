@@ -5,6 +5,7 @@ import type { CodexEntry, CodexEntryLinkWithDetails, RelationPreset } from "@/co
 import { GradeBadge } from "@/features/codex/ui/components/grade-badge";
 import { CodexStatusBadge } from "@/features/codex/ui/components/codex-status-badge";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
+import { formatEpisodeRange } from "@/features/codex/ui/codex-utils";
 import { Plus } from "lucide-react";
 import { cn } from "@/core/utils/cn";
 
@@ -92,7 +93,7 @@ export function EntrySidebar({
             <div className="flex items-center justify-between">
               <span className="text-xs text-ink-muted">등장 범위</span>
               <span className="font-mono text-sm text-ink">
-                {entry.firstEpisode ?? "?"} – {entry.lastEpisode ?? "?"}화
+                {formatEpisodeRange(entry.firstEpisode, entry.lastEpisode) ?? "—"}
               </span>
             </div>
           )}
