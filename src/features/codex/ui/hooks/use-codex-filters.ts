@@ -21,6 +21,7 @@ interface EpRange {
 }
 
 const SERVER_SEARCH_MIN_LENGTH = 2;
+const STATUS_AGNOSTIC_SERVER_SEARCH_LIMIT = 50;
 
 const STATUS_VALUES = ["all", "confirmed", "draft"] as const;
 const WORLD_FILTER_VALUES = [
@@ -213,6 +214,7 @@ export function useCodexFilters(
         semanticResult = await semanticSearchCodexAction({
           workId,
           query: trimmed,
+          limit: STATUS_AGNOSTIC_SERVER_SEARCH_LIMIT,
         });
       } catch (error) {
         logger.warn("codex_filters.semantic_search_failed", { workId }, error);

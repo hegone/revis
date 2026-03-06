@@ -47,6 +47,10 @@ function makeLink(overrides: Partial<CodexEntryLink>): CodexEntryLink {
 }
 
 describe("useCodexFilters", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   const entries: CodexEntry[] = [
     makeEntry({ id: "char-1", name: "강하늘", category: "character", status: "confirmed", firstEpisode: 1, lastEpisode: 50 }),
     makeEntry({ id: "char-2", name: "이서연", category: "character", status: "draft", firstEpisode: 10, lastEpisode: 80 }),
@@ -292,7 +296,7 @@ describe("useCodexFilters", () => {
       expect(semanticMock).toHaveBeenCalledWith({
         workId: "work-1",
         query: "홍길동",
-        status: undefined,
+        limit: 50,
       });
     });
     expect(result.current.search).toBe("홍길동");
@@ -322,6 +326,38 @@ describe("useCodexFilters", () => {
 
     expect(keywordMock).toHaveBeenCalled();
     expect(result.current.filteredCharacters.map((e) => e.id)).toEqual(["char-1"]);
+  });
+
+  it("requests expanded server limits so client-side status tab switching keeps enough search results", async () => {
+    const semanticMock = vi.mocked(semanticSearchCodexAction);
+    const keywordMock = vi.mocked(searchCodexEntriesAction);
+
+    semanticMock.mockResolvedValue({
+      success: true,
+      data: { entries: [] },
+    } satisfies Awaited<ReturnType<typeof semanticSearchCodexAction>>);
+    keywordMock.mockResolvedValue({
+      success: true,
+      data: { entries: [entries[0]] },
+    } satisfies Awaited<ReturnType<typeof searchCodexEntriesAction>>);
+
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"), {
+      wrapper: withNuqsTestingAdapter(),
+    });
+
+    await act(async () => {
+      await result.current.submitSearch("성검");
+    });
+
+    expect(semanticMock).toHaveBeenCalledWith({
+      workId: "work-1",
+      query: "성검",
+      limit: 50,
+    });
+    expect(keywordMock).toHaveBeenCalledWith({
+      workId: "work-1",
+      query: "성검",
+    });
   });
 
   it("keeps server results when status filter value is unchanged", async () => {

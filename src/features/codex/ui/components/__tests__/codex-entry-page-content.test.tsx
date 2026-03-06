@@ -1,9 +1,10 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CodexEntryPageContent } from "../codex-entry-page-content";
 import { ToastProvider } from "@/core/ui/toast";
 import type { CodexEntry, CodexEntryLinkWithDetails, RelationPreset } from "@/core/types/codex";
+import { updateCodexEntryFieldAction } from "@/features/codex/actions";
 
 vi.mock("@/features/codex/actions", () => ({
   updateCodexEntryFieldAction: vi
@@ -93,6 +94,10 @@ const MOCK_ENTRY_LINKS: CodexEntryLinkWithDetails[] = [
 ];
 
 describe("CodexEntryPageContent", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("renders entry name as editable heading", () => {
     render(
       <ToastProvider>
@@ -197,5 +202,40 @@ describe("CodexEntryPageContent", () => {
 
     // Link row compact format
     expect(screen.getByText("프롤로그–3화")).toBeInTheDocument();
+  });
+
+  it("sanitizes non-numeric episode input before autosave", async () => {
+    vi.useFakeTimers();
+    const updateFieldMock = vi.mocked(updateCodexEntryFieldAction);
+
+    render(
+      <ToastProvider>
+        <CodexEntryPageContent
+          entry={MOCK_ENTRY}
+          changelog={[]}
+          entryLinks={[]}
+          allEntries={[MOCK_ENTRY]}
+          workId="work-1"
+          presets={[]}
+        />
+      </ToastProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText("시작 회차"), { target: { value: "abc" } });
+
+    await act(async () => {
+      vi.advanceTimersByTime(1_000);
+      await Promise.resolve();
+    });
+
+    const lastCall = updateFieldMock.mock.calls.at(-1)?.[0];
+    expect(lastCall).toEqual(
+      expect.objectContaining({
+        fields: expect.objectContaining({
+          firstEpisode: null,
+        }),
+      }),
+    );
+    expect(Number.isNaN(lastCall?.fields.firstEpisode)).toBe(false);
   });
 });

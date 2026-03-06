@@ -95,7 +95,7 @@ function QuickCreateModalContent({
     preselectedToEntryId,
     resolvedPendingLinks,
     setShowLinkForm,
-    addAvailableEntry,
+    createInlineEntry,
     loadAvailableEntries,
     addPendingLink,
     removePendingLink,
@@ -107,6 +107,7 @@ function QuickCreateModalContent({
     addToast,
     actionContext: "codex_quick_create_modal",
     createEntryAction: quickCreateEntryAction,
+    inlineCreateAction: quickCreateEntryAction,
     availableEntries,
     setAvailableEntries,
   });
@@ -180,21 +181,6 @@ function QuickCreateModalContent({
     submitEntryCreation,
     workId,
   ]);
-
-  const handleInlineCreate = useCallback(async (input: { name: string; category: CodexCategory }) => {
-    const result = await quickCreateEntryAction({
-      workId,
-      name: input.name,
-      category: input.category,
-    });
-    if (!result.success) {
-      addToast("항목 생성에 실패했습니다.", "error");
-      return null;
-    }
-    const created = { id: result.data.entry.id, name: result.data.entry.name, category: result.data.entry.category };
-    addAvailableEntry(created);
-    return created;
-  }, [addAvailableEntry, addToast, workId]);
 
   return (
     <Modal open={open} onClose={handleClose} maxWidth="xl" ariaLabel="새 설정 등록" editorCentered={editorCentered}>
@@ -335,7 +321,7 @@ function QuickCreateModalContent({
                   preselectedToEntryId={preselectedToEntryId}
                   onSubmit={addPendingLink}
                   onCancel={() => setShowLinkForm(false)}
-                  inlineCreate={handleInlineCreate}
+                  inlineCreate={createInlineEntry}
                 />
               )}
             </div>

@@ -196,4 +196,31 @@ describe("useCodexEntryCreationFlow", () => {
       },
     ]);
   });
+
+  it("returns null and shows a toast when inline target creation throws", async () => {
+    const addToast = vi.fn();
+    const inlineCreateAction = vi.fn().mockRejectedValue(new Error("network"));
+
+    const { result } = renderHook(() =>
+      useCodexEntryCreationFlow({
+        workId: "work-1",
+        presets: PRESETS,
+        addToast,
+        actionContext: "codex_new_entry_page",
+        createEntryAction: vi.fn(),
+        inlineCreateAction,
+      }),
+    );
+
+    let created: Awaited<ReturnType<typeof result.current.createInlineEntry>> | undefined;
+    await act(async () => {
+      created = await result.current.createInlineEntry({
+        name: "새 항목",
+        category: "place",
+      });
+    });
+
+    expect(created).toBeNull();
+    expect(addToast).toHaveBeenCalledWith("항목 생성에 실패했습니다.", "error");
+  });
 });

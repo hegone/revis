@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback } from "react";
 import Link from "next/link";
 import { ArrowLeft, MoreHorizontal, Trash2, Loader2, Check, AlertTriangle } from "lucide-react";
 import type { CodexEntry } from "@/core/types/codex";
@@ -86,6 +87,10 @@ export function EntryHero({
   onDeleteClick,
 }: EntryHeroProps) {
   const grade = (entry.attributes.grade as string) ?? "?";
+  const parseEpisodeInput = useCallback((value: string): number | null => {
+    const digitsOnly = value.replace(/\D/g, "");
+    return digitsOnly ? Number(digitsOnly) : null;
+  }, []);
 
   return (
     <div className="mb-12">
@@ -202,9 +207,8 @@ export function EntryHero({
             pattern="[0-9]*"
             value={entry.firstEpisode ?? ""}
             onChange={(e) => {
-              const val = e.target.value;
               onEpisodeRangeChange(
-                val ? Number(val) : null,
+                parseEpisodeInput(e.target.value),
                 entry.lastEpisode ?? null,
               );
             }}
@@ -219,10 +223,9 @@ export function EntryHero({
             pattern="[0-9]*"
             value={entry.lastEpisode ?? ""}
             onChange={(e) => {
-              const val = e.target.value;
               onEpisodeRangeChange(
                 entry.firstEpisode ?? null,
-                val ? Number(val) : null,
+                parseEpisodeInput(e.target.value),
               );
             }}
             placeholder="?"

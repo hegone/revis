@@ -44,7 +44,7 @@ export function NewCodexEntryPageClient({ workId, workName, presets }: NewCodexE
     availableEntries,
     resolvedPendingLinks,
     setShowLinkForm,
-    addAvailableEntry,
+    createInlineEntry,
     loadAvailableEntries,
     addPendingLink,
     removePendingLink,
@@ -56,6 +56,7 @@ export function NewCodexEntryPageClient({ workId, workName, presets }: NewCodexE
     addToast,
     actionContext: "codex_new_entry_page",
     createEntryAction: createCodexEntryAction,
+    inlineCreateAction: quickCreateEntryAction,
   });
 
   useEffect(() => {
@@ -80,21 +81,6 @@ export function NewCodexEntryPageClient({ workId, workName, presets }: NewCodexE
       router.push(`/codex/${workId}`);
     }
   }, [resetPendingLinkDrafts, router, selectedCategory, workId]);
-
-  const handleInlineCreate = useCallback(async (input: { name: string; category: CodexCategory }) => {
-    const result = await quickCreateEntryAction({
-      workId,
-      name: input.name,
-      category: input.category,
-    });
-    if (!result.success) {
-      addToast("항목 생성에 실패했습니다.", "error");
-      return null;
-    }
-    const created = { id: result.data.entry.id, name: result.data.entry.name, category: result.data.entry.category };
-    addAvailableEntry(created);
-    return created;
-  }, [addAvailableEntry, addToast, workId]);
 
   const updateAttribute = useCallback((key: string, value: unknown) => {
     setAttributes((prev) => ({ ...prev, [key]: value }));
@@ -377,7 +363,7 @@ export function NewCodexEntryPageClient({ workId, workName, presets }: NewCodexE
                   preselectedToEntryId={preselectedToEntryId}
                   onSubmit={addPendingLink}
                   onCancel={() => setShowLinkForm(false)}
-                  inlineCreate={handleInlineCreate}
+                  inlineCreate={createInlineEntry}
                 />
               )}
             </div>

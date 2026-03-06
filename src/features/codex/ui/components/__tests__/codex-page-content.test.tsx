@@ -715,6 +715,7 @@ describe("CodexPageContent", () => {
       expect(vi.mocked(semanticSearchCodexAction)).toHaveBeenCalledWith({
         workId: "work-1",
         query: "성검",
+        limit: 50,
       });
     });
 

@@ -44,10 +44,12 @@ vi.mock("@/features/codex/ui/components/quick-create-modal", () => ({
 const mockListCodexEntriesAction = vi.fn();
 const mockCreateCodexEntryAction = vi.fn();
 const mockCreateEntryLinkAction = vi.fn();
+const mockQuickCreateEntryAction = vi.fn();
 vi.mock("@/features/codex/actions", () => ({
   listCodexEntriesAction: (...args: unknown[]) => mockListCodexEntriesAction(...args),
   createCodexEntryAction: (...args: unknown[]) => mockCreateCodexEntryAction(...args),
   createEntryLinkAction: (...args: unknown[]) => mockCreateEntryLinkAction(...args),
+  quickCreateEntryAction: (...args: unknown[]) => mockQuickCreateEntryAction(...args),
 }));
 
 import NewCodexEntryPage from "../../../../../../app/(auth)/codex/[workId]/new/page";
