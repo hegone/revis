@@ -94,6 +94,7 @@ export function buildProofreadSystemPrompt(): string {
     "반드시 JSON만 출력하세요.",
     "교정 대상은 맞춤법, 띄어쓰기, 동음이의어, 중복 표현입니다.",
     "문단별 좌표는 paragraphIndex, startOffset, endOffset으로 반환하세요.",
+    "입력 문단에 segmentStartOffset이 표시되면, startOffset과 endOffset은 세그먼트 내부가 아니라 원래 문단 전체 기준 절대 오프셋으로 반환하세요.",
     "각 correction.original은 반드시 해당 paragraph의 startOffset:endOffset 부분 문자열과 정확히 일치해야 합니다.",
     "웹소설 문체 예외는 자동 수정하지 말고 skipped에 기록하세요.",
     "예외 규칙:",
@@ -109,10 +110,13 @@ export function buildProofreadSystemPrompt(): string {
 export function buildProofreadUserPrompt(input: {
   workId: string;
   episodeId: string;
-  paragraphs: Array<{ paragraphIndex: number; text: string }>;
+  paragraphs: Array<{ paragraphIndex: number; startOffset: number; text: string }>;
 }): string {
   const paragraphPayload = input.paragraphs
-    .map((paragraph) => `[${paragraph.paragraphIndex}] ${paragraph.text}`)
+    .map(
+      (paragraph) =>
+        `[${paragraph.paragraphIndex} | segmentStartOffset=${paragraph.startOffset}] ${paragraph.text}`,
+    )
     .join("\n");
 
   return [

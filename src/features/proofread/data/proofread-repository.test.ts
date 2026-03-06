@@ -52,13 +52,12 @@ describe("proofreadRepository", () => {
     expect(job.inputParams).toEqual({ paragraphCount: 2 });
   });
 
-  it("counts active proofread jobs using pending and running statuses", async () => {
+  it("counts active analysis jobs using pending and running statuses without a proofread-only filter", async () => {
     const inStatus = vi.fn().mockResolvedValue({
       count: 2,
       error: null,
     });
-    const eqType = vi.fn().mockReturnValue({ in: inStatus });
-    const eqUser = vi.fn().mockReturnValue({ eq: eqType });
+    const eqUser = vi.fn().mockReturnValue({ in: inStatus });
     const select = vi.fn().mockReturnValue({ eq: eqUser });
     const from = vi.fn().mockReturnValue({ select });
 
@@ -72,6 +71,7 @@ describe("proofreadRepository", () => {
     );
 
     expect(inStatus).toHaveBeenCalledWith("status", ["pending", "running"]);
+    expect(eqUser).toHaveBeenCalledTimes(1);
     expect(count).toBe(2);
   });
 

@@ -254,7 +254,7 @@ describe("proofread service", () => {
     );
   });
 
-  it("marks the job failed when llm returns a correction whose offsets do not match the source paragraph", async () => {
+  it("returns an error when llm returns a correction whose offsets do not match the source paragraph", async () => {
     vi.mocked(proofreadRepository.getEpisodeForProofread).mockResolvedValue({
       id: "f205315a-334c-4634-a502-840d164f463f",
       workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
@@ -324,11 +324,10 @@ describe("proofread service", () => {
     );
 
     expect(result).toEqual({
-      success: true,
-      data: {
-        jobId: "a566223d-db79-4d72-a447-963acb6d8f81",
-        warnings: [],
-        chunkCount: 1,
+      success: false,
+      error: {
+        code: "ANALYSIS_RESULT_INVALID",
+        message: "교정 결과의 원문과 좌표가 실제 문단 텍스트와 일치하지 않습니다.",
       },
     });
     expect(proofreadRepository.updateJobStatus).toHaveBeenLastCalledWith(
@@ -343,7 +342,7 @@ describe("proofread service", () => {
     );
   });
 
-  it("marks the job failed when llm returns an out-of-range paragraph index", async () => {
+  it("returns an error when llm returns an out-of-range paragraph index", async () => {
     vi.mocked(proofreadRepository.getEpisodeForProofread).mockResolvedValue({
       id: "f205315a-334c-4634-a502-840d164f463f",
       workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
@@ -404,11 +403,10 @@ describe("proofread service", () => {
     );
 
     expect(result).toEqual({
-      success: true,
-      data: {
-        jobId: "a566223d-db79-4d72-a447-963acb6d8f81",
-        warnings: [],
-        chunkCount: 1,
+      success: false,
+      error: {
+        code: "ANALYSIS_RESULT_INVALID",
+        message: "건너뜀 결과에 존재하지 않는 문단 좌표가 포함되어 있습니다.",
       },
     });
 
@@ -424,7 +422,95 @@ describe("proofread service", () => {
     );
   });
 
-  it("marks the job failed and still returns the job id when llm fails", async () => {
+  it("returns an error when llm returns offsets beyond the paragraph length", async () => {
+    vi.mocked(proofreadRepository.getEpisodeForProofread).mockResolvedValue({
+      id: "f205315a-334c-4634-a502-840d164f463f",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      contentText: "그 는 왔다",
+      contentJson: { type: "doc" },
+      version: 1,
+    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue({
+      id: "a566223d-db79-4d72-a447-963acb6d8f81",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      userId: user.id,
+      episodeId: "f205315a-334c-4634-a502-840d164f463f",
+      type: "proofread",
+      status: "pending",
+      inputParams: null,
+      inputHash: "hash",
+      result: null,
+      model: null,
+      tokenUsage: null,
+      error: null,
+      retryCount: 0,
+      maxRetries: 2,
+      createdAt: "2026-03-06T00:00:00.000Z",
+      startedAt: null,
+      finishedAt: null,
+      estimatedCostKrw: null,
+    });
+    vi.mocked(llmClient.completeLlm).mockResolvedValue({
+      content: JSON.stringify({
+        corrections: [
+          {
+            id: "corr-1",
+            type: "spacing",
+            severity: "error",
+            location: {
+              paragraphIndex: 0,
+              startOffset: 20,
+              endOffset: 20,
+            },
+            original: "",
+            suggestion: "그는",
+            reason: "잘못된 좌표",
+            canAutoFix: false,
+          },
+        ],
+        skipped: [],
+        stats: {
+          totalErrors: 1,
+          totalSuggestions: 0,
+          totalSkipped: 0,
+        },
+      }),
+      tokenUsage: {
+        promptTokens: 100,
+        completionTokens: 20,
+      },
+      model: "gpt-5-nano",
+      durationMs: 10,
+    });
+
+    const result = await requestProofreadForEpisode(
+      {
+        workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+        episodeId: "f205315a-334c-4634-a502-840d164f463f",
+      },
+      { supabaseClient, user, usersRepository, proofreadRepository, llmClient },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "ANALYSIS_RESULT_INVALID",
+        message: "교정 결과의 좌표가 문단 범위를 벗어났습니다.",
+      },
+    });
+    expect(proofreadRepository.updateJobStatus).toHaveBeenLastCalledWith(
+      supabaseClient,
+      "a566223d-db79-4d72-a447-963acb6d8f81",
+      expect.objectContaining({
+        status: "failed",
+        error: expect.objectContaining({
+          code: "ANALYSIS_RESULT_INVALID",
+        }),
+      }),
+    );
+  });
+
+  it("returns an error when llm fails after exhausting retries", async () => {
     vi.mocked(proofreadRepository.getEpisodeForProofread).mockResolvedValue({
       id: "f205315a-334c-4634-a502-840d164f463f",
       workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
@@ -465,11 +551,10 @@ describe("proofread service", () => {
     );
 
     expect(result).toEqual({
-      success: true,
-      data: {
-        jobId: "a566223d-db79-4d72-a447-963acb6d8f81",
-        warnings: [],
-        chunkCount: 1,
+      success: false,
+      error: {
+        code: "LLM_RATE_LIMIT",
+        message: "Rate limit exceeded",
       },
     });
     expect(proofreadRepository.updateJobStatus).toHaveBeenLastCalledWith(
@@ -480,6 +565,83 @@ describe("proofread service", () => {
         error: expect.objectContaining({
           code: "LLM_RATE_LIMIT",
         }),
+      }),
+    );
+  });
+
+  it("retries transport failures before failing the job", async () => {
+    vi.mocked(proofreadRepository.getEpisodeForProofread).mockResolvedValue({
+      id: "f205315a-334c-4634-a502-840d164f463f",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      contentText: "그 는 왔다",
+      contentJson: { type: "doc" },
+      version: 1,
+    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue({
+      id: "a566223d-db79-4d72-a447-963acb6d8f81",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      userId: user.id,
+      episodeId: "f205315a-334c-4634-a502-840d164f463f",
+      type: "proofread",
+      status: "pending",
+      inputParams: null,
+      inputHash: "hash",
+      result: null,
+      model: null,
+      tokenUsage: null,
+      error: null,
+      retryCount: 0,
+      maxRetries: 2,
+      createdAt: "2026-03-06T00:00:00.000Z",
+      startedAt: null,
+      finishedAt: null,
+      estimatedCostKrw: null,
+    });
+    vi.mocked(llmClient.completeLlm)
+      .mockRejectedValueOnce(
+        new LlmClientError("LLM_REQUEST_FAILED", "transport failed"),
+      )
+      .mockResolvedValueOnce({
+        content: JSON.stringify({
+          corrections: [],
+          skipped: [],
+          stats: {
+            totalErrors: 0,
+            totalSuggestions: 0,
+            totalSkipped: 0,
+          },
+        }),
+        tokenUsage: {
+          promptTokens: 100,
+          completionTokens: 20,
+        },
+        model: "gpt-5-nano",
+        durationMs: 10,
+      });
+
+    const result = await requestProofreadForEpisode(
+      {
+        workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+        episodeId: "f205315a-334c-4634-a502-840d164f463f",
+      },
+      { supabaseClient, user, usersRepository, proofreadRepository, llmClient },
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: {
+        jobId: "a566223d-db79-4d72-a447-963acb6d8f81",
+        warnings: [],
+        chunkCount: 1,
+      },
+    });
+    expect(llmClient.completeLlm).toHaveBeenCalledTimes(2);
+    expect(proofreadRepository.updateJobStatus).toHaveBeenNthCalledWith(
+      3,
+      supabaseClient,
+      "a566223d-db79-4d72-a447-963acb6d8f81",
+      expect.objectContaining({
+        status: "completed",
       }),
     );
   });
@@ -619,6 +781,225 @@ describe("proofread service", () => {
             totalSkipped: 1,
           },
         },
+      }),
+    );
+  });
+
+  it("splits a single oversized paragraph into multiple llm chunks", async () => {
+    const oversizedParagraph = "가".repeat(26_000);
+
+    vi.mocked(proofreadRepository.getEpisodeForProofread).mockResolvedValue({
+      id: "f205315a-334c-4634-a502-840d164f463f",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      contentText: oversizedParagraph,
+      contentJson: { type: "doc" },
+      version: 1,
+    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue({
+      id: "a566223d-db79-4d72-a447-963acb6d8f81",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      userId: user.id,
+      episodeId: "f205315a-334c-4634-a502-840d164f463f",
+      type: "proofread",
+      status: "pending",
+      inputParams: null,
+      inputHash: "hash",
+      result: null,
+      model: null,
+      tokenUsage: null,
+      error: null,
+      retryCount: 0,
+      maxRetries: 2,
+      createdAt: "2026-03-06T00:00:00.000Z",
+      startedAt: null,
+      finishedAt: null,
+      estimatedCostKrw: null,
+    });
+    vi.mocked(llmClient.completeLlm)
+      .mockResolvedValueOnce({
+        content: JSON.stringify({
+          corrections: [],
+          skipped: [],
+          stats: {
+            totalErrors: 0,
+            totalSuggestions: 0,
+            totalSkipped: 0,
+          },
+        }),
+        tokenUsage: {
+          promptTokens: 100,
+          completionTokens: 20,
+        },
+        model: "gpt-5-nano",
+        durationMs: 10,
+      })
+      .mockResolvedValueOnce({
+        content: JSON.stringify({
+          corrections: [],
+          skipped: [],
+          stats: {
+            totalErrors: 0,
+            totalSuggestions: 0,
+            totalSkipped: 0,
+          },
+        }),
+        tokenUsage: {
+          promptTokens: 80,
+          completionTokens: 10,
+        },
+        model: "gpt-5-nano",
+        durationMs: 10,
+      });
+
+    const result = await requestProofreadForEpisode(
+      {
+        workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+        episodeId: "f205315a-334c-4634-a502-840d164f463f",
+      },
+      { supabaseClient, user, usersRepository, proofreadRepository, llmClient },
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: {
+        jobId: "a566223d-db79-4d72-a447-963acb6d8f81",
+        warnings: [],
+        chunkCount: 2,
+      },
+    });
+    expect(llmClient.completeLlm).toHaveBeenCalledTimes(2);
+  });
+
+  it("renames duplicate correction ids when merging chunk results", async () => {
+    const largeFirstParagraph = "가".repeat(20_000);
+    const largeSecondParagraph = "나".repeat(15_005);
+
+    vi.mocked(proofreadRepository.getEpisodeForProofread).mockResolvedValue({
+      id: "f205315a-334c-4634-a502-840d164f463f",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      contentText: `${largeFirstParagraph}\n${largeSecondParagraph}`,
+      contentJson: { type: "doc" },
+      version: 1,
+    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue({
+      id: "a566223d-db79-4d72-a447-963acb6d8f81",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      userId: user.id,
+      episodeId: "f205315a-334c-4634-a502-840d164f463f",
+      type: "proofread",
+      status: "pending",
+      inputParams: null,
+      inputHash: "hash",
+      result: null,
+      model: null,
+      tokenUsage: null,
+      error: null,
+      retryCount: 0,
+      maxRetries: 2,
+      createdAt: "2026-03-06T00:00:00.000Z",
+      startedAt: null,
+      finishedAt: null,
+      estimatedCostKrw: null,
+    });
+    vi.mocked(llmClient.completeLlm)
+      .mockResolvedValueOnce({
+        content: JSON.stringify({
+          corrections: [
+            {
+              id: "corr-1",
+              type: "style",
+              severity: "suggestion",
+              location: {
+                paragraphIndex: 0,
+                startOffset: 0,
+                endOffset: 2,
+              },
+              original: largeFirstParagraph.slice(0, 2),
+              suggestion: largeFirstParagraph.slice(0, 2),
+              reason: "첫 청크 제안",
+              canAutoFix: false,
+            },
+          ],
+          skipped: [],
+          stats: {
+            totalErrors: 0,
+            totalSuggestions: 1,
+            totalSkipped: 0,
+          },
+        }),
+        tokenUsage: {
+          promptTokens: 100,
+          completionTokens: 20,
+        },
+        model: "gpt-5-nano",
+        durationMs: 10,
+      })
+      .mockResolvedValueOnce({
+        content: JSON.stringify({
+          corrections: [
+            {
+              id: "corr-1",
+              type: "style",
+              severity: "suggestion",
+              location: {
+                paragraphIndex: 1,
+                startOffset: 0,
+                endOffset: 2,
+              },
+              original: largeSecondParagraph.slice(0, 2),
+              suggestion: largeSecondParagraph.slice(0, 2),
+              reason: "둘째 청크 제안",
+              canAutoFix: false,
+            },
+          ],
+          skipped: [],
+          stats: {
+            totalErrors: 0,
+            totalSuggestions: 1,
+            totalSkipped: 0,
+          },
+        }),
+        tokenUsage: {
+          promptTokens: 80,
+          completionTokens: 10,
+        },
+        model: "gpt-5-nano",
+        durationMs: 10,
+      });
+
+    const result = await requestProofreadForEpisode(
+      {
+        workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+        episodeId: "f205315a-334c-4634-a502-840d164f463f",
+      },
+      { supabaseClient, user, usersRepository, proofreadRepository, llmClient },
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: {
+        jobId: "a566223d-db79-4d72-a447-963acb6d8f81",
+        warnings: [
+          {
+            code: "LARGE_EPISODE_PERFORMANCE_WARNING",
+            message:
+              "본문이 30,000자를 넘어 여러 청크로 나누어 교정합니다. 완료까지 시간이 더 걸릴 수 있습니다.",
+          },
+        ],
+        chunkCount: 2,
+      },
+    });
+    expect(proofreadRepository.updateJobStatus).toHaveBeenLastCalledWith(
+      supabaseClient,
+      "a566223d-db79-4d72-a447-963acb6d8f81",
+      expect.objectContaining({
+        status: "completed",
+        result: expect.objectContaining({
+          corrections: [
+            expect.objectContaining({ id: "chunk-0-corr-1" }),
+            expect.objectContaining({ id: "chunk-1-corr-1" }),
+          ],
+        }),
       }),
     );
   });

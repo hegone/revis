@@ -3,6 +3,10 @@ import type { Correction } from "@/core/types/proofread";
 import { computeEditorCharCounts } from "@/core/utils/text-metrics";
 import { logger } from "@/core/utils/logger";
 import {
+  proofreadRepository as defaultProofreadRepository,
+  type ProofreadRepository,
+} from "@/features/proofread/data/proofread-repository";
+import {
   getProofreadJobForUser,
   type ProofreadJobResult,
   type ProofreadServiceContext,
@@ -302,7 +306,8 @@ async function applyResolvedCorrections(
   params: { workId: string; episodeId: string; corrections: ResolvedCorrection[] },
   context: ProofreadServiceContext,
 ): Promise<ActionResult<{ version: number; appliedCount: number }>> {
-  const repository = context.proofreadRepository!;
+  const repository: ProofreadRepository =
+    context.proofreadRepository ?? defaultProofreadRepository;
   try {
     const episode = await repository.getEpisodeForProofread(context.supabaseClient, {
       workId: params.workId,

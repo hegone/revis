@@ -225,7 +225,6 @@ export const proofreadRepository: ProofreadRepository = {
       .from("analysis_jobs")
       .select("id", { count: "exact", head: true })
       .eq("user_id", userId)
-      .eq("type", "proofread")
       .in("status", ["pending", "running"]);
 
     if (error) {

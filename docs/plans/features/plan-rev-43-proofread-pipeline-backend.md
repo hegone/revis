@@ -14,7 +14,7 @@
 
 - LLM 기반 한국어 맞춤법/띄어쓰기/동음이의어 교정
 - 웹소설 문체 예외 규칙 (의성어, 의태어, 말줄임, 의도적 비문, 감탄사 반복 자동 건너뜀)
-- 교정 좌표 체계 (`paragraph_index` + `char_offset` + `length`)
+- 교정 좌표 체계 (`paragraphIndex` + `startOffset` + `endOffset`)
 - 결과 JSON 스키마 강제 (Structured Output)
 - 15초 이내 완료, 의도적 표현 오탐률 < 5%
 
@@ -221,7 +221,7 @@ OpenAI Chat Completion API 래퍼를 구현한다. embedding-client.ts 패턴을
   getProofreadJobAction({ jobId }): Promise<ActionResult<ProofreadJobResult>>
 
   // 개별 교정 수락 (원고에 반영)
-  applyCorrectionAction({ workId, episodeId, correctionId, suggestion }): Promise<ActionResult<void>>
+  applyCorrectionAction({ workId, episodeId, jobId, correctionId, suggestion }): Promise<ActionResult<void>>
 
   // 전체 교정 일괄 수락
   applyAllCorrectionsAction({ workId, episodeId, jobId }): Promise<ActionResult<void>>

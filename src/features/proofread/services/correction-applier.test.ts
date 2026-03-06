@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProofreadResult } from "@/core/types/proofread";
+import { proofreadRepository as defaultProofreadRepository } from "@/features/proofread/data/proofread-repository";
 import {
   __testables__,
   applyAllCorrectionsForUser,
@@ -383,5 +384,67 @@ describe("correction-applier service", () => {
         message: "회차가 다른 요청에서 먼저 저장되었습니다. 새로고침 후 다시 시도해주세요.",
       },
     });
+  });
+
+  it("falls back to the default proofread repository when the optional context repository is omitted", async () => {
+    const getEpisodeSpy = vi
+      .spyOn(defaultProofreadRepository, "getEpisodeForProofread")
+      .mockResolvedValue({
+        id: "f205315a-334c-4634-a502-840d164f463f",
+        workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+        contentText: "그 는 왔다\n안 녕 해",
+        contentJson: {
+          type: "doc",
+          content: [
+            { type: "paragraph", content: [{ type: "text", text: "그 는 왔다" }] },
+            { type: "paragraph", content: [{ type: "text", text: "안 녕 해" }] },
+          ],
+        },
+        version: 4,
+      });
+    const updateEpisodeSpy = vi
+      .spyOn(defaultProofreadRepository, "updateEpisodeContentForProofread")
+      .mockResolvedValue({
+        id: "f205315a-334c-4634-a502-840d164f463f",
+        workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+        contentText: "그는 왔다\n안 녕 해",
+        contentJson: {
+          type: "doc",
+          content: [
+            { type: "paragraph", content: [{ type: "text", text: "그는 왔다" }] },
+            { type: "paragraph", content: [{ type: "text", text: "안 녕 해" }] },
+          ],
+        },
+        version: 5,
+      });
+
+    const result = await applyCorrectionForUser(
+      {
+        workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+        episodeId: "f205315a-334c-4634-a502-840d164f463f",
+        jobId: "a566223d-db79-4d72-a447-963acb6d8f81",
+        correctionId: "corr-1",
+      },
+      {
+        supabaseClient: {} as never,
+        user: {
+          id: "173ee39e-f4d7-4ee0-9bd9-c20cc85d6b59",
+          email: "test@example.com",
+        },
+      } as never,
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: {
+        version: 5,
+        appliedCount: 1,
+      },
+    });
+    expect(getEpisodeSpy).toHaveBeenCalledOnce();
+    expect(updateEpisodeSpy).toHaveBeenCalledOnce();
+
+    getEpisodeSpy.mockRestore();
+    updateEpisodeSpy.mockRestore();
   });
 });

@@ -25,7 +25,12 @@ import {
 
 const MAX_CONCURRENT_PROOFREAD_JOBS = 2;
 const DEFAULT_PROOFREAD_MODEL = "gpt-5-nano";
-const TRANSIENT_LLM_ERROR_CODES = new Set(["LLM_TIMEOUT", "LLM_RATE_LIMIT", "LLM_API_ERROR"]);
+const TRANSIENT_LLM_ERROR_CODES = new Set([
+  "LLM_TIMEOUT",
+  "LLM_RATE_LIMIT",
+  "LLM_API_ERROR",
+  "LLM_REQUEST_FAILED",
+]);
 
 type UsersRepository = typeof defaultUsersRepository;
 type LlmClient = {
@@ -48,6 +53,7 @@ export interface ProofreadJobResult extends AnalysisJob {
 type IndexedParagraph = {
   paragraphIndex: number;
   text: string;
+  startOffset: number;
 };
 
 type ProofreadChunk = {
@@ -83,15 +89,38 @@ function indexParagraphs(contentText: string): IndexedParagraph[] {
   return splitParagraphs(contentText).map((text, paragraphIndex) => ({
     paragraphIndex,
     text,
+    startOffset: 0,
   }));
 }
 
+function splitOversizedParagraph(paragraph: IndexedParagraph): IndexedParagraph[] {
+  if (paragraph.text.length <= MAX_PROOFREAD_CHUNK_TEXT_LENGTH) {
+    return [paragraph];
+  }
+
+  const segments: IndexedParagraph[] = [];
+  for (
+    let startOffset = 0;
+    startOffset < paragraph.text.length;
+    startOffset += MAX_PROOFREAD_CHUNK_TEXT_LENGTH
+  ) {
+    segments.push({
+      paragraphIndex: paragraph.paragraphIndex,
+      startOffset,
+      text: paragraph.text.slice(startOffset, startOffset + MAX_PROOFREAD_CHUNK_TEXT_LENGTH),
+    });
+  }
+
+  return segments;
+}
+
 function buildProofreadChunks(paragraphs: IndexedParagraph[]): ProofreadChunk[] {
+  const chunkableParagraphs = paragraphs.flatMap(splitOversizedParagraph);
   const chunks: ProofreadChunk[] = [];
   let currentParagraphs: IndexedParagraph[] = [];
   let currentCharLength = 0;
 
-  for (const paragraph of paragraphs) {
+  for (const paragraph of chunkableParagraphs) {
     const addedLength = paragraph.text.length + (currentParagraphs.length === 0 ? 0 : 1);
     if (
       currentParagraphs.length > 0 &&
@@ -147,6 +176,17 @@ function mergeProofreadResults(results: ProofreadResult[]): ProofreadResult {
   };
 }
 
+function addChunkIdPrefix(result: ProofreadResult, chunkIndex: number): ProofreadResult {
+  return {
+    corrections: result.corrections.map((correction) => ({
+      ...correction,
+      id: `chunk-${chunkIndex}-${correction.id}`,
+    })),
+    skipped: result.skipped,
+    stats: result.stats,
+  };
+}
+
 function aggregateTokenUsage(
   usageItems: Array<{
     promptTokens: number;
@@ -192,6 +232,13 @@ function validateProofreadResult(
       return "교정 결과에 존재하지 않는 문단 좌표가 포함되어 있습니다.";
     }
 
+    if (
+      correction.location.startOffset > paragraph.length ||
+      correction.location.endOffset > paragraph.length
+    ) {
+      return "교정 결과의 좌표가 문단 범위를 벗어났습니다.";
+    }
+
     const matchedOriginal = paragraph.slice(
       correction.location.startOffset,
       correction.location.endOffset,
@@ -208,6 +255,21 @@ function validateProofreadResult(
   }
 
   return null;
+}
+
+function toActionError(error: {
+  code: string;
+  message: string;
+  details?: Record<string, unknown>;
+}): ActionResult<never> {
+  return {
+    success: false,
+    error: {
+      code: error.code,
+      message: error.message,
+      ...(error.details ? { details: error.details } : {}),
+    },
+  };
 }
 
 function buildInputHash(contentText: string): string {
@@ -260,7 +322,10 @@ async function executeProofreadPipeline(
     chunks: ProofreadChunk[];
   },
   context: ProofreadServiceContext,
-): Promise<void> {
+): Promise<
+  | { success: true }
+  | { success: false; error: { code: string; message: string; details?: Record<string, unknown> } }
+> {
   const repository = getProofreadRepository(context);
   const llmClient = getLlmClient(context);
   const paragraphTexts = episode.paragraphs.map((paragraph) => paragraph.text);
@@ -280,7 +345,7 @@ async function executeProofreadPipeline(
         cachedTokens?: number;
       }> = [];
 
-      for (const chunk of episode.chunks) {
+      for (const [chunkIndex, chunk] of episode.chunks.entries()) {
         const llmResult = await llmClient.completeLlm({
           model: DEFAULT_PROOFREAD_MODEL,
           systemPrompt: buildProofreadSystemPrompt(),
@@ -309,7 +374,7 @@ async function executeProofreadPipeline(
           throw new LlmClientError("ANALYSIS_RESULT_INVALID", validationErrorMessage);
         }
 
-        chunkResults.push(parsedResult);
+        chunkResults.push(addChunkIdPrefix(parsedResult, chunkIndex));
         tokenUsageItems.push(llmResult.tokenUsage);
       }
 
@@ -322,7 +387,7 @@ async function executeProofreadPipeline(
         model: DEFAULT_PROOFREAD_MODEL,
         retryCount: attempt,
       });
-      return;
+      return { success: true };
     } catch (error: unknown) {
       const llmError =
         error instanceof LlmClientError
@@ -346,9 +411,24 @@ async function executeProofreadPipeline(
         model: DEFAULT_PROOFREAD_MODEL,
         retryCount: attempt,
       });
-      return;
+      return {
+        success: false,
+        error: {
+          code: llmError.code,
+          message: llmError.message,
+          ...(llmError.details ? { details: llmError.details } : {}),
+        },
+      };
     }
   }
+
+  return {
+    success: false,
+    error: {
+      code: "ANALYSIS_FAILED",
+      message: "교정 분석에 실패했습니다.",
+    },
+  };
 }
 
 export async function requestProofreadForEpisode(
@@ -458,7 +538,7 @@ export async function requestProofreadForEpisode(
       inputHash: buildInputHash(episode.contentText),
     });
 
-    await executeProofreadPipeline(
+    const pipelineResult = await executeProofreadPipeline(
       job,
       {
         workId: input.workId,
@@ -468,6 +548,10 @@ export async function requestProofreadForEpisode(
       },
       context,
     );
+
+    if (!pipelineResult.success) {
+      return toActionError(pipelineResult.error);
+    }
 
     return {
       success: true,
