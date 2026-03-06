@@ -61,6 +61,18 @@ pnpm db:generate      # Generate Supabase types
 
 ---
 
+## Anti-Bloat Rules
+
+- **Only validate at system boundaries** (API routes, Server Actions, form submissions). Do NOT add redundant Zod parsing or null checks inside service/data layers for values already validated upstream.
+- **No try/catch around code that cannot throw.** Supabase queries can fail; pure transforms cannot. Know the difference.
+- **No null/undefined guards on non-nullable types.** Trust the type system. If the type says it exists, don't check again.
+- **No exhaustive error messages for impossible states.** A `default: throw` in a switch is fine; a 5-line error message for a case that can never happen is not.
+- **No comments on obvious code.** `// Get the user` above `getUser()` is noise. Only comment non-obvious *why*.
+- **Prefer editing existing files over creating new ones.** Search for the right file first. New files need justification.
+- **Always run `pnpm typecheck && pnpm lint && pnpm test` after changes.** Do not claim work is done without running validation.
+
+---
+
 ## Skill Invocation (Required)
 
 When a task touches the areas below, explicitly invoke the corresponding skill(s) **before** implementing changes:
@@ -94,27 +106,25 @@ If multiple apply, anti-slop skills fire first, then performance guards, then: `
 
 ## Context7 MCP (Required for Next.js 16 + Node.js 22)
 
-When making framework/runtime claims (Next.js 16 App Router behavior, Route Handlers, Server Actions, caching, streaming, Node.js 22 APIs/flags/runtime semantics), use **Context7 MCP** to pull the authoritative documentation for the exact versions in this repo.
-
-- Prefer version-appropriate official docs (e.g., Next.js 16.x, Node.js 22.x) over general web search or memory.
-- If documentation and existing repo patterns conflict, follow the repo and record the discrepancy in the plan/decision log.
+For Next.js 16 / Node.js 22 specific behavior, use **Context7 MCP** for authoritative docs. If docs and repo patterns conflict, follow the repo.
 
 ---
 
 ## Directory Structure
 
 ```
+app/                            # Next.js App Router (root level, NOT under src/)
+├── (auth)/                     # Auth-required routes
+│   ├── works/
+│   ├── dashboard/
+│   └── settings/
+├── (auth-editor)/              # Editor route group (separate layout)
+│   └── editor/
+├── (marketing)/                # Public pages
+├── api/                        # REST API Routes
+├── auth/                       # Auth callback handler
+└── layout.tsx
 src/
-├── app/                        # Next.js App Router
-│   ├── (auth)/                 # Auth-required routes
-│   │   ├── works/
-│   │   ├── editor/
-│   │   ├── codex/
-│   │   ├── dashboard/
-│   │   └── settings/
-│   ├── (marketing)/            # Public pages
-│   ├── api/                    # REST API Routes
-│   └── layout.tsx
 ├── features/                   # Domain-driven feature modules
 │   ├── editor/
 │   ├── codex/
@@ -138,7 +148,7 @@ docs/
 ├── ARCHITECTURE.md             # ★ Layer rules & boundaries (canonical)
 ├── GOLDEN_PRINCIPLES.md        # ★ Quality invariants & slop detection
 ├── DESIGN.md                   # Visual design system
-├── DESIGN_PRINCIPLE.md         # Comprehensive design tokens
+├── design/                     # Full color/typography/spacing tokens
 ├── SECURITY.md                 # Data handling & build safety
 ├── RELIABILITY.md              # Performance budgets & resilience
 ├── PRODUCT_SENSE.md            # Product values & decision framework
@@ -253,7 +263,7 @@ These are extracted from `docs/GOLDEN_PRINCIPLES.md`. Read the full document.
 type Plan = "free" | "pro" | "master";
 type WorkStatus = "active" | "completed" | "hiatus" | "archived";
 type EpisodeStatus = "draft" | "reviewing" | "proofread" | "ready" | "published";
-type CodexCategory = "character" | "place" | "item" | "skill" | "organization" | "event" | "custom";
+type CodexCategory = "character" | "place" | "item" | "skill" | "organization" | "event" | "faction" | "race" | "rule" | "timeline" | "quest" | "title";
 type Severity = "high" | "medium" | "low";
 type JobStatus = "pending" | "running" | "completed" | "failed" | "cancelled";
 type AnalysisType = "extract_settings" | "full_contradiction_scan" | "proofread" | "inline_check";
@@ -263,94 +273,48 @@ type AnalysisType = "extract_settings" | "full_contradiction_scan" | "proofread"
 
 ## Database Patterns
 
-### RLS is Mandatory
+All tables have RLS. Ownership: `User → Works → (Episodes, CodexEntries, Contradictions, Foreshadowing, AnalysisJobs)`.
 
-Every table has Row Level Security. The ownership chain:
+Episodes store content twice: `content_json` (JSONB for editor) and `content_text` (TEXT for AI/search). Both updated together on every save.
 
-```
-User → Works → (Episodes, CodexEntries, Contradictions, Foreshadowing, AnalysisJobs)
-```
-
-### Dual Content Storage
-
-Episodes store content twice:
-
-- `content_json` (JSONB) — ProseMirror JSON for editor rendering
-- `content_text` (TEXT) — Plain text for AI analysis and search
-
-### Autosave Pattern
-
-- Client debounces 30 seconds after last keystroke
-- PATCH endpoint updates draft only (no version snapshot)
-- Client keeps localStorage backup every 60 seconds for crash recovery
+Autosave: 30s debounce, PATCH only (no version snapshot), localStorage backup every 60s.
 
 ---
 
 ## AI Pipeline Pattern
 
-All AI operations follow the async job pattern:
-
-```
-POST /api/works/:workId/analysis → creates job (status: pending)
-Worker picks up → status: running → calls LLM → status: completed|failed
-Client polls GET /api/works/:workId/analysis/:jobId
-```
-
-- Max 2 concurrent jobs per user
-- 120-second timeout per job
-- 2 retries with exponential backoff
-- Token usage tracked per job for cost monitoring
-- Daily per-user token limit + monthly plan limit + ₩50K/day global cap
+All AI ops are async jobs: `POST` creates (pending) → worker runs → client polls `GET`.
+Max 2 concurrent/user, 120s timeout, 2 retries. Token usage tracked per job.
+See `docs/revis-backend-plan.md` for full spec.
 
 ---
 
 ## Design System
 
-**Theme:** "작가의 서재" (Author's Study) — Ink & Coral
-
-- Primary text: `--ink` (#1E293B)
-- Single accent: `--coral` (#F0625E) — used max 3 places per screen
-- Background: `--bg` (#FAFAF7) warm off-white
-- Surface: `--surface` (#FFFFFF)
-- Korean body text: Noto Sans KR
-- Korean headings: Noto Serif KR
-- English display: Libre Bodoni
-- Code/mono: JetBrains Mono
-- Base grid: 8px
-
-See `docs/DESIGN.md` and `docs/DESIGN_PRINCIPLE.md` for full token reference.
+**Theme:** "작가의 서재" — Ink & Coral. Primary: `--ink` (#1E293B). Accent: `--coral` (#F0625E, max 3/screen). Bg: `--bg` (#FAFAF7). Never hardcode hex — use CSS variables.
+See `docs/DESIGN.md` and `docs/design/` for full tokens.
 
 ---
 
 ## Security Essentials
 
-- **Manuscripts are highly sensitive** — authors' livelihood depends on them
-- Only the specific episode text is sent to LLM — never bulk send
-- OpenAI API: no training use (default policy)
-- Auth: Supabase Auth with JWT in httpOnly cookies
-- Authorization: App middleware + PostgreSQL RLS (two-level)
-- Input validation: Zod schemas at ALL boundaries
-- Dependencies: exact versions, `pnpm audit` in CI
-- CSP headers configured in `next.config.js`
+- Manuscripts are highly sensitive — NEVER logged, NEVER bulk-sent to LLM
+- Auth: Supabase Auth + JWT in httpOnly cookies. Authorization: middleware + RLS (two-level)
+- Input: Zod at all boundaries. Deps: exact versions, `pnpm audit` in CI
+- See `docs/SECURITY.md` for full policy
 
 ---
 
 ## Linear Integration
 
-- Issue IDs: `REV-XX`
-- Plan files: `docs/plans/features/plan-rev-XX-<name>.md`
-- Each plan step maps to an independently completable PR
-- Update plan file before code if approach changes
-- Log decisions in the plan's Decision Log table
+Issue IDs: `REV-XX`. Plans: `docs/plans/features/plan-rev-XX-<name>.md`.
+Each plan step = one PR. Update plan before code if approach changes.
 
 ---
 
 ## Locale
 
-- **Base locale:** Korean (ko)
-- All user-facing strings are Korean first
-- English support planned for Phase 2 (next-intl)
-- Prepare for i18n: keep string literals extractable
+Korean first. All user-facing strings in Korean. English Phase 2 (next-intl). Keep strings extractable.
 
 ---
 
@@ -376,11 +340,11 @@ See `docs/DESIGN.md` and `docs/DESIGN_PRINCIPLE.md` for full token reference.
 | `docs/ARCHITECTURE.md`       | Module boundaries & layer rules (canonical) |
 | `docs/GOLDEN_PRINCIPLES.md`  | Quality invariants & slop detection         |
 | `docs/DESIGN.md`             | Visual design system                        |
-| `docs/DESIGN_PRINCIPLE.md`   | Comprehensive design tokens                 |
+| `docs/design/`               | Full color/typography/spacing token reference|
 | `docs/SECURITY.md`           | Data handling & build safety                |
 | `docs/RELIABILITY.md`        | Performance budgets & resilience            |
 | `docs/PRODUCT_SENSE.md`      | Product values & decision framework         |
 | `docs/QUALITY_SCORE.md`      | Per-domain quality grades                   |
 | `docs/PLANS.md`              | Execution plan format                       |
-| `docs/product-plan.md`       | Full product specification                  |
+| `docs/product_plan.md`       | Full product specification                  |
 | `docs/revis-backend-plan.md` | Backend architecture & API spec             |
