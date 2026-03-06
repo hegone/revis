@@ -1,6 +1,6 @@
 # REV-43 교정 파이프라인 — LLM + 웹소설 예외 규칙 (Backend)
 
-**Status:** Draft
+**Status:** Implemented
 **Author:** Agent
 **Created:** 2026-03-06
 **Last Updated:** 2026-03-06
@@ -24,7 +24,7 @@
 - 인증: `requireAuth()`, `requireAuthWithClient()` — REV-2에서 구현 완료.
 - AI 인프라: `core/ai/embedding-client.ts`가 OpenAI API 패턴 레퍼런스. LLM chat completion 클라이언트는 신규 구현 필요.
 - 에디터: `episodes.content_text` (plain text)를 교정 입력으로 사용. `episodes.content_json` (ProseMirror JSON)은 프론트엔드에서 좌표 매핑에 사용.
-- 비용 통제: 사용자당 동시 2잡 제한, Free 플랜 월 3회 교정.
+- 비용 통제: 사용자당 동시 2잡 제한. Free 플랜 월 교정 한도는 정책 확정 전까지 미정.
 
 ## Non-Goals
 
@@ -50,7 +50,7 @@ features/proofread/actions.ts    — Server Actions (교정 요청, 결과 조�
 
 ## Steps
 
-### 1. [ ] **Core Types — 교정 결과 스키마 정의**
+### 1. [x] **Core Types — 교정 결과 스키마 정의**
 
 교정 결과의 타입과 Zod 스키마를 정의한다.
 
@@ -107,7 +107,7 @@ features/proofread/actions.ts    — Server Actions (교정 요청, 결과 조�
   ```
 - Acceptance: 타입 export, Zod 스키마 `.parse()` 테스트 통과
 
-### 2. [ ] **Core AI — LLM Chat Completion 클라이언트**
+### 2. [x] **Core AI — LLM Chat Completion 클라이언트**
 
 OpenAI Chat Completion API 래퍼를 구현한다. embedding-client.ts 패턴을 따르되, structured output (JSON mode)을 지원한다.
 
@@ -142,7 +142,7 @@ OpenAI Chat Completion API 래퍼를 구현한다. embedding-client.ts 패턴을
   - 원고 내용 로깅 금지 — 토큰 수와 duration만 기록
 - Acceptance: 유닛 테스트 (mock fetch), 에러 케이스 커버
 
-### 3. [ ] **Data Layer — 교정 Repository**
+### 3. [x] **Data Layer — 교정 Repository**
 
 `analysis_jobs` 테이블에 대한 CRUD 함수를 구현한다.
 
@@ -168,7 +168,7 @@ OpenAI Chat Completion API 래퍼를 구현한다. embedding-client.ts 패턴을
   ```
 - Acceptance: Zod 파싱으로 DB row → 도메인 모델 변환, 테스트 통과
 
-### 4. [ ] **Service Layer — 교정 파이프라인 오케스트레이션**
+### 4. [x] **Service Layer — 교정 파이프라인 오케스트레이션**
 
 교정의 핵심 비즈니스 로직을 구현한다.
 
@@ -178,7 +178,7 @@ OpenAI Chat Completion API 래퍼를 구현한다. embedding-client.ts 패턴을
   - `src/features/proofread/services/proofread-service.test.ts` (신규)
 - Pipeline flow:
   ```
-  1. 플랜 한도 확인 (Free: 월 3회)
+  1. 플랜 한도 확인 (Free 월 교정 한도는 정책 확정 시 연결)
   2. 동시 실행 잡 수 확인 (max 2)
   3. content_text 로드 + 길이 검증 (max 50,000자)
   4. analysis_jobs INSERT (status: pending)
@@ -204,7 +204,7 @@ OpenAI Chat Completion API 래퍼를 구현한다. embedding-client.ts 패턴을
   - 파싱 실패 → `ANALYSIS_FAILED` 에러로 기록
 - Acceptance: 유닛 테스트 (LLM mock), 웹소설 예외 케이스 테스트, 에러 경로 테스트
 
-### 5. [ ] **Server Actions — 교정 요청/결과 조회 API**
+### 5. [x] **Server Actions — 교정 요청/결과 조회 API**
 
 클라이언트-서버 경계를 구현한다.
 
@@ -228,7 +228,7 @@ OpenAI Chat Completion API 래퍼를 구현한다. embedding-client.ts 패턴을
 - Auth: `requireAuth()` + work 소유권 확인
 - Acceptance: 인증 실패, 소유권 없음, 플랜 한도 초과 에러 케이스 테스트
 
-### 6. [ ] **Integration — 교정 수락 → 원고 반영 로직**
+### 6. [x] **Integration — 교정 수락 → 원고 반영 로직**
 
 수락된 교정을 `episodes.content_text`와 `episodes.content_json`에 반영하는 로직을 구현한다.
 
@@ -250,14 +250,21 @@ OpenAI Chat Completion API 래퍼를 구현한다. embedding-client.ts 패턴을
 
 ## Acceptance Criteria (Overall)
 
-- [ ] `pnpm typecheck` 통과
-- [ ] `pnpm lint` 통과
-- [ ] `pnpm test` 통과
-- [ ] 교정 요청 → 잡 생성 → LLM 호출 → 결과 저장 E2E 흐름 동작
-- [ ] 웹소설 문체 예외 (의성어, 말줄임, 효과음) → skipped 처리
-- [ ] Free 플랜 월 3회 제한 적용
-- [ ] 동시 실행 잡 2개 제한 적용
-- [ ] 교정 수락 → 원고 content_text + content_json 즉시 반영
+- [x] `pnpm typecheck` 통과
+- [x] `pnpm lint` 통과
+- [x] `pnpm test` 통과
+- [x] 교정 요청 → 잡 생성 → LLM 호출 → 결과 저장 E2E 흐름 동작
+- [x] 웹소설 문체 예외 (의성어, 말줄임, 효과음) → skipped 처리
+- [x] Free 플랜 월 교정 한도 설정 지점을 `PLAN_LIMITS`로 분리하고, 현재는 미정 상태로 유지
+- [x] 동시 실행 잡 2개 제한 적용
+- [x] 교정 수락 → 원고 content_text + content_json 즉시 반영
+
+## Implementation Notes
+
+- MVP 범위에서는 별도 worker 큐 대신 `requestProofreadAction()` 요청 안에서 교정 파이프라인을 inline 실행한다.
+- 개별 교정 수락은 특정 proofread 결과를 식별하기 위해 `jobId`를 함께 받는다.
+- `content_json` 반영은 현재 에디터의 문단 순서가 `content_text.split("\n")`와 정렬된다는 전제를 사용한다.
+- 무료 플랜 월 교정 한도는 숫자가 확정되기 전까지 `PLAN_LIMITS.free.maxProofreadJobsPerMonth = null`로 두고 서버 강제를 비활성화한다.
 - [ ] 원고 내용이 로그에 기록되지 않음
 
 ## Decision Log

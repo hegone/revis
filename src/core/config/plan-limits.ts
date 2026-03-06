@@ -3,6 +3,7 @@ import type { UserPlan } from "@/core/types/work";
 interface PlanLimits {
   maxWorks: number;
   maxCodexEntries: number;
+  maxProofreadJobsPerMonth: number | null;
   label: string;
 }
 
@@ -14,16 +15,19 @@ export const PLAN_LIMITS: Record<UserPlan, PlanLimits> = {
   free: {
     maxWorks: 1,
     maxCodexEntries: 50,
+    maxProofreadJobsPerMonth: null,
     label: "무료",
   },
   pro: {
     maxWorks: 3,
     maxCodexEntries: Infinity,
+    maxProofreadJobsPerMonth: Infinity,
     label: "Pro",
   },
   master: {
     maxWorks: Infinity,
     maxCodexEntries: Infinity,
+    maxProofreadJobsPerMonth: Infinity,
     label: "Master",
   },
 };
