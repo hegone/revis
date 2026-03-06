@@ -1,14 +1,14 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-export const authenticatedStorageStatePath = resolve(
-  process.cwd(),
-  ".auth/user.json",
-);
+const e2eDirectory = __dirname;
+const projectRootDirectory = resolve(e2eDirectory, "..");
+
+export const authenticatedStorageStatePath = resolve(e2eDirectory, ".auth/user.json");
 
 const authenticatedE2EEnvFilePaths = [
-  resolve(process.cwd(), "../.env.local"),
-  resolve(process.cwd(), "../.env"),
+  resolve(projectRootDirectory, ".env.local"),
+  resolve(projectRootDirectory, ".env"),
 ] as const;
 
 function parseEnvironmentFileValue(rawValue: string): string {
