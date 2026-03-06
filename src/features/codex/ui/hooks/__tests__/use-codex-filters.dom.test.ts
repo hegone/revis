@@ -328,7 +328,7 @@ describe("useCodexFilters", () => {
     expect(result.current.filteredCharacters.map((e) => e.id)).toEqual(["char-1"]);
   });
 
-  it("requests expanded server limits so client-side status tab switching keeps enough search results", async () => {
+  it("passes the active status filter through server search calls", async () => {
     const semanticMock = vi.mocked(semanticSearchCodexAction);
     const keywordMock = vi.mocked(searchCodexEntriesAction);
 
@@ -345,6 +345,10 @@ describe("useCodexFilters", () => {
       wrapper: withNuqsTestingAdapter(),
     });
 
+    act(() => {
+      result.current.setStatusFilter("draft");
+    });
+
     await act(async () => {
       await result.current.submitSearch("성검");
     });
@@ -353,10 +357,12 @@ describe("useCodexFilters", () => {
       workId: "work-1",
       query: "성검",
       limit: 50,
+      status: "draft",
     });
     expect(keywordMock).toHaveBeenCalledWith({
       workId: "work-1",
       query: "성검",
+      status: "draft",
     });
   });
 
@@ -391,21 +397,29 @@ describe("useCodexFilters", () => {
     expect(result.current.filteredWorldEntries.map((entry) => entry.id)).toEqual(["item-1"]);
   });
 
-  it("applies status filter client-side on server results without re-fetching", async () => {
+  it("re-fetches status-scoped server results when the status tab changes after a submitted search", async () => {
     const semanticMock = vi.mocked(semanticSearchCodexAction);
     type SemanticResponse = Awaited<ReturnType<typeof semanticSearchCodexAction>>;
+    const confirmedEntries: CodexSearchResult[] = [
+      { ...entries[0], relevanceScore: 1, matchSource: "semantic" },
+    ];
+    const draftEntries: CodexSearchResult[] = [
+      { ...entries[1], relevanceScore: 1, matchSource: "semantic" },
+    ];
 
-    let resolveSemantic = (_value: SemanticResponse | PromiseLike<SemanticResponse>): void => {
-      void _value;
-      throw new Error("Expected semantic resolver to be set.");
-    };
-
-    semanticMock.mockImplementationOnce(
-      () =>
-        new Promise<SemanticResponse>((resolve) => {
-          resolveSemantic = resolve;
-        }),
-    );
+    semanticMock
+      .mockResolvedValueOnce({
+        success: true,
+        data: { entries: confirmedEntries },
+      } satisfies SemanticResponse)
+      .mockResolvedValueOnce({
+        success: true,
+        data: { entries: confirmedEntries },
+      } satisfies SemanticResponse)
+      .mockResolvedValueOnce({
+        success: true,
+        data: { entries: draftEntries },
+      } satisfies SemanticResponse);
 
     const { result } = renderHook(() => useCodexFilters(entries, "work-1"), {
       wrapper: withNuqsTestingAdapter(),
@@ -413,33 +427,40 @@ describe("useCodexFilters", () => {
 
     act(() => result.current.setSearch("무관"));
 
-    let submitPromise: Promise<void> | undefined;
-    act(() => {
-      submitPromise = result.current.submitSearch("무관");
+    await act(async () => {
+      await result.current.submitSearch("무관");
     });
-    expect(result.current.searching).toBe(true);
-
-    // entries[0] is confirmed char, entries[1] is draft char
-    const semanticEntries: CodexSearchResult[] = [
-      { ...entries[0], relevanceScore: 1, matchSource: "semantic" },
-      { ...entries[1], relevanceScore: 0.8, matchSource: "semantic" },
-    ];
+    expect(result.current.filteredCharacters.map((entry) => entry.id)).toEqual(["char-1"]);
 
     await act(async () => {
-      resolveSemantic({ success: true, data: { entries: semanticEntries } });
-      await submitPromise!;
-    });
-    expect(result.current.filteredCharacters).toHaveLength(2);
-
-    // Switch to "confirmed" — no new server call, instant client-side filter
-    const callCountBefore = semanticMock.mock.calls.length;
-    act(() => {
       result.current.setStatusFilter("confirmed");
+      await Promise.resolve();
     });
-    expect(semanticMock.mock.calls.length).toBe(callCountBefore);
-    expect(result.current.searching).toBe(false);
+
+    expect(semanticMock).toHaveBeenNthCalledWith(1, {
+      workId: "work-1",
+      query: "무관",
+      limit: 50,
+      status: undefined,
+    });
     expect(result.current.filteredCharacters).toHaveLength(1);
     expect(result.current.filteredCharacters[0].id).toBe("char-1");
+
+    await act(async () => {
+      result.current.setStatusFilter("draft");
+      await Promise.resolve();
+    });
+
+    await waitFor(() => {
+      expect(semanticMock).toHaveBeenNthCalledWith(3, {
+        workId: "work-1",
+        query: "무관",
+        limit: 50,
+        status: "draft",
+      });
+    });
+    expect(result.current.filteredCharacters).toHaveLength(1);
+    expect(result.current.filteredCharacters[0].id).toBe("char-2");
   });
 
   it("keeps the previous filtered list visible while a new server search is pending", async () => {

@@ -3,8 +3,8 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CodexEntryPageContent } from "../codex-entry-page-content";
 import { ToastProvider } from "@/core/ui/toast";
-import type { CodexEntry, CodexEntryLinkWithDetails, RelationPreset } from "@/core/types/codex";
-import { updateCodexEntryFieldAction } from "@/features/codex/actions";
+import type { CodexEntry, CodexEntryLinkWithDetails, CodexSuggestion, RelationPreset } from "@/core/types/codex";
+import { resolveLinkSuggestionAction, updateCodexEntryFieldAction } from "@/features/codex/actions";
 
 vi.mock("@/features/codex/actions", () => ({
   updateCodexEntryFieldAction: vi
@@ -92,6 +92,25 @@ const MOCK_ENTRY_LINKS: CodexEntryLinkWithDetails[] = [
     },
   },
 ];
+
+const MOCK_PENDING_SUGGESTION: CodexSuggestion = {
+  id: "00000000-0000-4000-8000-000000000003",
+  workId: "work-1",
+  jobId: null,
+  episodeId: null,
+  suggestionType: "new_relation",
+  category: null,
+  targetEntryId: "00000000-0000-4000-8000-000000000001",
+  suggestedData: {
+    presetKey: "related",
+    toEntryId: "00000000-0000-4000-8000-000000000002",
+    properties: {},
+  },
+  reasoning: "둘은 같은 사건과 연결됩니다.",
+  status: "pending",
+  resolvedAt: null,
+  createdAt: "2026-01-01T00:00:00Z",
+};
 
 describe("CodexEntryPageContent", () => {
   afterEach(() => {
@@ -237,5 +256,57 @@ describe("CodexEntryPageContent", () => {
       }),
     );
     expect(Number.isNaN(lastCall?.fields.firstEpisode)).toBe(false);
+  });
+
+  it("hydrates approved suggestion links with entry details before rendering them", async () => {
+    const suggestionSourceEntry: CodexEntry = {
+      ...MOCK_ENTRY,
+      id: "00000000-0000-4000-8000-000000000001",
+    };
+    const suggestionTargetEntry: CodexEntry = {
+      ...MOCK_LINKED_ENTRY,
+      id: "00000000-0000-4000-8000-000000000002",
+    };
+
+    vi.mocked(resolveLinkSuggestionAction).mockResolvedValue({
+      success: true,
+      data: {
+        suggestion: { ...MOCK_PENDING_SUGGESTION, status: "approved", resolvedAt: "2026-01-02T00:00:00Z" },
+        link: {
+          id: "link-suggested-1",
+          workId: "work-1",
+          presetKey: "related",
+          fromEntryId: suggestionSourceEntry.id,
+          toEntryId: suggestionTargetEntry.id,
+          properties: {},
+          description: null,
+          startEpisode: null,
+          endEpisode: null,
+          source: "ai",
+          suggestionId: MOCK_PENDING_SUGGESTION.id,
+          createdAt: "2026-01-02T00:00:00Z",
+          updatedAt: "2026-01-02T00:00:00Z",
+        },
+      },
+    });
+
+    render(
+      <ToastProvider>
+        <CodexEntryPageContent
+          entry={suggestionSourceEntry}
+          changelog={[]}
+          entryLinks={[]}
+          allEntries={[suggestionSourceEntry, suggestionTargetEntry]}
+          workId="work-1"
+          presets={MOCK_PRESETS}
+          pendingSuggestions={[MOCK_PENDING_SUGGESTION]}
+        />
+      </ToastProvider>,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "검의 학교 연결 승인" }));
+
+    expect(await screen.findByRole("button", { name: "관계 편집" })).toBeInTheDocument();
+    expect(screen.getAllByText("검의 학교").length).toBeGreaterThanOrEqual(1);
   });
 });

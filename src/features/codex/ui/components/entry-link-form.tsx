@@ -115,9 +115,10 @@ export function EntryLinkForm({
   const dismissInlineCreate = useCallback(() => {
     setShowInlineCreate(false);
     setInlineCreateName("");
+    setInlineCreateCategory(currentEntryCategory);
     setShowCategoryPicker(false);
     setShowDropdown(true);
-  }, []);
+  }, [currentEntryCategory]);
 
   // Track whether component has mounted to avoid duplicate scroll on initial render
   const mountedRef = useRef(false);

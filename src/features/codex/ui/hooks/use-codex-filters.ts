@@ -78,8 +78,11 @@ function matchesStatus(entry: CodexEntry, filter: StatusFilterValue): boolean {
   return entry.status === filter;
 }
 
-function getServerSearchCacheKey(query: string): string {
-  return query;
+function getServerSearchCacheKey(
+  query: string,
+  statusFilter: StatusFilterValue,
+): string {
+  return `${statusFilter}:${query}`;
 }
 
 export function useCodexFilters(
@@ -180,7 +183,7 @@ export function useCodexFilters(
   );
 
   const submitSearch = useCallback(
-    async (query: string) => {
+    async (query: string, nextStatusFilter: StatusFilterValue = statusFilter) => {
       const trimmed = query.trim();
 
       if (!trimmed) {
@@ -205,9 +208,8 @@ export function useCodexFilters(
       setSearching(true);
       void setSearchUrl(trimmed);
       const currentRequestId = ++requestIdRef.current;
-      const cacheKey = getServerSearchCacheKey(trimmed);
+      const cacheKey = getServerSearchCacheKey(trimmed, nextStatusFilter);
 
-      // Always fetch all statuses — client-side applyStatusFilter handles tab filtering instantly.
       let semanticResult: Awaited<ReturnType<typeof semanticSearchCodexAction>> | undefined;
       let keywordResult: Awaited<ReturnType<typeof searchCodexEntriesAction>> | undefined;
       try {
@@ -215,6 +217,7 @@ export function useCodexFilters(
           workId,
           query: trimmed,
           limit: STATUS_AGNOSTIC_SERVER_SEARCH_LIMIT,
+          status: nextStatusFilter === "all" ? undefined : nextStatusFilter,
         });
       } catch (error) {
         logger.warn("codex_filters.semantic_search_failed", { workId }, error);
@@ -229,6 +232,7 @@ export function useCodexFilters(
           keywordResult = await searchCodexEntriesAction({
             workId,
             query: trimmed,
+            status: nextStatusFilter === "all" ? undefined : nextStatusFilter,
           });
         } catch (error) {
           logger.warn("codex_filters.keyword_search_failed", { workId }, error);
@@ -253,7 +257,7 @@ export function useCodexFilters(
         setSearching(false);
       });
     },
-    [setSearchUrl, workId],
+    [setSearchUrl, statusFilter, workId],
   );
 
   // Rehydrate submitted searches from URL on first load/back-forward so deep links (`?q=...`) show server-backed results.
@@ -268,7 +272,7 @@ export function useCodexFilters(
     processedSearchRef.current = trimmed;
 
     const cachedEntries = serverResultsCacheRef.current.get(
-      getServerSearchCacheKey(trimmed),
+      getServerSearchCacheKey(trimmed, statusFilter),
     );
     if (cachedEntries) {
       requestIdRef.current += 1;
@@ -276,17 +280,32 @@ export function useCodexFilters(
       setServerResults(cachedEntries);
       return;
     }
-    void submitSearch(trimmed);
-  }, [search, searching, submitSearch]);
+    void submitSearch(trimmed, statusFilter);
+  }, [search, searching, statusFilter, submitSearch]);
 
   // Wrappers to clear default values from URL (cleaner URLs)
   const setStatusFilter = useCallback(
     (value: StatusFilterValue) => {
       if (value === statusFilter) return;
-      // Server results are status-agnostic; client-side applyStatusFilter handles tab filtering instantly.
       void setStatusFilterUrl(value === "all" ? null : value);
+      const trimmed = search.trim();
+      if (
+        trimmed.length >= SERVER_SEARCH_MIN_LENGTH &&
+        processedSearchRef.current === trimmed
+      ) {
+        const cachedEntries = serverResultsCacheRef.current.get(
+          getServerSearchCacheKey(trimmed, value),
+        );
+        if (cachedEntries) {
+          requestIdRef.current += 1;
+          setSearching(false);
+          setServerResults(cachedEntries);
+          return;
+        }
+        void submitSearch(trimmed, value);
+      }
     },
-    [setStatusFilterUrl, statusFilter],
+    [search, setStatusFilterUrl, statusFilter, submitSearch],
   );
 
   const setWorldFilter = useCallback(

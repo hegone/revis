@@ -25,6 +25,7 @@ import {
   AlertDialogTitle,
 } from "@/core/ui/alert-dialog";
 import { useCodexAutoSave } from "@/features/codex/ui/hooks/use-codex-auto-save";
+import { logger } from "@/core/utils/logger";
 import { EditableText, EditableTextarea } from "./editable-field";
 import { CollapsibleSection } from "./collapsible-section";
 import { PillInput } from "./pill-input";
@@ -285,10 +286,40 @@ export function CodexEntryPageContent({
     ) => {
       setSuggestions((prev) => prev.filter((s) => s.id !== suggestionId));
       if (newLink) {
-        setLinks((prev) => [newLink as CodexEntryLinkWithDetails, ...prev]);
+        const fromEntry = newLink.fromEntryId === localEntry.id
+          ? localEntry
+          : allEntries.find((entry) => entry.id === newLink.fromEntryId);
+        const toEntry = allEntries.find((entry) => entry.id === newLink.toEntryId);
+
+        if (!fromEntry || !toEntry) {
+          logger.warn("codex_entry_page_content.suggestion_link_missing_details", {
+            workId,
+            suggestionId,
+            fromEntryId: newLink.fromEntryId,
+            toEntryId: newLink.toEntryId,
+          });
+          return;
+        }
+
+        setLinks((prev) => [
+          {
+            ...newLink,
+            fromEntry: {
+              id: fromEntry.id,
+              name: fromEntry.name,
+              category: fromEntry.category,
+            },
+            toEntry: {
+              id: toEntry.id,
+              name: toEntry.name,
+              category: toEntry.category,
+            },
+          },
+          ...prev,
+        ]);
       }
     },
-    [],
+    [allEntries, localEntry, workId],
   );
 
   // ─── Derived Data ───────────────────────────────────────────────
