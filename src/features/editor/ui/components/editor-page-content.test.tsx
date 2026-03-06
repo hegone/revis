@@ -6,6 +6,11 @@ import {
   updateEpisodeStatusAction,
   reorderEpisodesAction,
 } from "@/features/editor/actions";
+import { requestProofreadAction } from "@/features/proofread/actions";
+
+const mockAddToast = vi.fn();
+const triggerSaveOnlyMock = vi.fn();
+let autosaveSaveState: "idle" | "dirty" | "saving" | "saved" | "error" = "idle";
 
 // Mock Tiptap to avoid jsdom contentEditable issues
 vi.mock("@tiptap/react", () => ({
@@ -15,7 +20,7 @@ vi.mock("@tiptap/react", () => ({
 
 vi.mock("@/core/ui/toast", () => ({
   ToastProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
-  useToast: () => ({ addToast: vi.fn() }),
+  useToast: () => ({ addToast: mockAddToast }),
 }));
 
 vi.mock("@/features/works/actions", () => ({
@@ -28,6 +33,10 @@ vi.mock("@/features/editor/actions", () => ({
   reorderEpisodesAction: vi.fn().mockResolvedValue({ success: false }),
   updateEpisodeAction: vi.fn().mockResolvedValue({ success: true }),
   updateEpisodeStatusAction: vi.fn().mockResolvedValue({ success: true }),
+}));
+
+vi.mock("@/features/proofread/actions", () => ({
+  requestProofreadAction: vi.fn(),
 }));
 
 vi.mock("@/features/editor/ui/hooks/use-editor-api", () => ({
@@ -43,11 +52,11 @@ vi.mock("@/features/editor/ui/hooks/use-editor-api", () => ({
 
 vi.mock("@/features/editor/ui/hooks/use-autosave", () => ({
   useAutosave: () => ({
-    saveState: "idle" as const,
+    saveState: autosaveSaveState,
     lastSavedAt: null,
     currentVersion: 1,
     triggerManualSave: vi.fn().mockResolvedValue(true),
-    triggerSaveOnly: vi.fn().mockResolvedValue(true),
+    triggerSaveOnly: triggerSaveOnlyMock,
     retrySave: vi.fn(),
     resetVersion: vi.fn(),
   }),
@@ -129,6 +138,14 @@ const MOCK_EPISODE = {
 };
 
 describe("EditorPageContent", () => {
+  beforeEach(() => {
+    mockAddToast.mockReset();
+    triggerSaveOnlyMock.mockReset();
+    triggerSaveOnlyMock.mockResolvedValue(true);
+    vi.mocked(requestProofreadAction).mockReset();
+    autosaveSaveState = "idle";
+  });
+
   it("renders title bar with episode number and title", () => {
     render(
       <EditorPageContent
@@ -218,6 +235,82 @@ describe("EditorPageContent", () => {
 
     // Toolbar should be hidden in focus mode
     expect(screen.queryByLabelText("볼드")).not.toBeInTheDocument();
+  });
+
+  it("saves the latest content and shows a warning toast before requesting proofread for long episodes", async () => {
+    const user = userEvent.setup();
+    vi.mocked(requestProofreadAction).mockResolvedValue({
+      success: true,
+      data: {
+        jobId: "proofread-job-1",
+        warnings: [
+          {
+            code: "LARGE_EPISODE_PERFORMANCE_WARNING",
+            message:
+              "본문이 30,000자를 넘어 여러 청크로 나누어 교정합니다. 완료까지 시간이 더 걸릴 수 있습니다.",
+          },
+        ],
+        chunkCount: 2,
+      },
+    });
+    autosaveSaveState = "dirty";
+
+    render(
+      <EditorPageContent
+        work={MOCK_WORK}
+        episode={{
+          ...MOCK_EPISODE,
+          charCountWithSpaces: 30_001,
+          contentText: "가".repeat(30_001),
+        }}
+        episodes={[MOCK_EPISODE]}
+      />,
+    );
+
+    await user.click(screen.getByLabelText("교정 요청"));
+
+    await waitFor(() => {
+      expect(triggerSaveOnlyMock).toHaveBeenCalledOnce();
+      expect(requestProofreadAction).toHaveBeenCalledWith({
+        workId: MOCK_WORK.id,
+        episodeId: MOCK_EPISODE.id,
+      });
+    });
+    expect(mockAddToast).toHaveBeenCalledWith(
+      "본문이 30,000자를 넘어 여러 청크로 나누어 교정합니다. 완료까지 시간이 더 걸릴 수 있습니다.",
+      "warning",
+    );
+  });
+
+  it("retries save before requesting proofread when autosave is already in error", async () => {
+    const user = userEvent.setup();
+    vi.mocked(requestProofreadAction).mockResolvedValue({
+      success: true,
+      data: {
+        jobId: "proofread-job-2",
+        warnings: [],
+        chunkCount: 1,
+      },
+    });
+    autosaveSaveState = "error";
+
+    render(
+      <EditorPageContent
+        work={MOCK_WORK}
+        episode={MOCK_EPISODE}
+        episodes={[MOCK_EPISODE]}
+      />,
+    );
+
+    await user.click(screen.getByLabelText("교정 요청"));
+
+    await waitFor(() => {
+      expect(triggerSaveOnlyMock).toHaveBeenCalledOnce();
+      expect(requestProofreadAction).toHaveBeenCalledWith({
+        workId: MOCK_WORK.id,
+        episodeId: MOCK_EPISODE.id,
+      });
+    });
   });
 });
 

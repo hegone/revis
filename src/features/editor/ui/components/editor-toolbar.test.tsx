@@ -38,10 +38,13 @@ function createDefaultProps(overrides: Partial<Parameters<typeof EditorToolbar>[
     fontId: "noto-sans",
     fontSize: 16,
     documentSettings: { ...DEFAULT_DOCUMENT_SETTINGS },
+    proofreadState: "idle" as const,
+    proofreadWarningMessage: null,
     onFontChange: vi.fn(),
     onFontSizeChange: vi.fn(),
     onDocumentSettingsChange: vi.fn(),
     onExportTxt: vi.fn(),
+    onRequestProofread: vi.fn(),
     ...overrides,
   };
 }
@@ -59,6 +62,31 @@ describe("EditorToolbar", () => {
     expect(screen.getByLabelText("오른쪽 정렬")).toBeInTheDocument();
     expect(screen.getByLabelText("가로줄")).toBeInTheDocument();
     expect(screen.getByLabelText("인용")).toBeInTheDocument();
+    expect(screen.getByLabelText("교정 요청")).toBeInTheDocument();
+  });
+
+  it("renders the proofread warning message when provided", () => {
+    render(
+      <EditorToolbar
+        {...createDefaultProps({
+          proofreadWarningMessage:
+            "3만자 이상은 교정 시간이 더 오래 걸릴 수 있어요.",
+        })}
+      />,
+    );
+
+    expect(
+      screen.getByText("3만자 이상은 교정 시간이 더 오래 걸릴 수 있어요."),
+    ).toBeInTheDocument();
+  });
+
+  it("fires onRequestProofread when the proofread button is clicked", async () => {
+    const props = createDefaultProps();
+    render(<EditorToolbar {...props} />);
+
+    await userEvent.click(screen.getByLabelText("교정 요청"));
+
+    expect(props.onRequestProofread).toHaveBeenCalledOnce();
   });
 
   it("shows active state for bold when editor reports bold is active", () => {

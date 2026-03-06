@@ -18,6 +18,7 @@ import {
   updateEpisodeAction,
   updateEpisodeStatusAction,
 } from "@/features/editor/actions";
+import { requestProofreadAction } from "@/features/proofread/actions";
 import { useResizable } from "@/core/hooks/use-resizable";
 import {
   dispatchEditorCodexEvent,
@@ -37,6 +38,7 @@ import {
   setHighlightEntitiesImmediate,
 } from "@/core/ui/editor/entity-highlight-plugin";
 import type { HighlightEntity } from "@/core/ui/editor/entity-highlight-plugin";
+import { PROOFREAD_PERFORMANCE_WARNING_TEXT_LENGTH } from "@/features/proofread/types";
 
 interface EditorPageContentProps {
   work: Work;
@@ -109,6 +111,7 @@ export function EditorPageContent({
   const reorderInFlightRef = useRef(false);
   const lastConfirmedEpisodesRef = useRef(initialEpisodes);
   const [currentStatus, setCurrentStatus] = useState<EpisodeStatus>(episode.status);
+  const [proofreadState, setProofreadState] = useState<"idle" | "requesting">("idle");
 
   // Commit current sidebar state as the rollback target for future failures.
   const commitSidebarSnapshot = useCallback(() => {
@@ -395,6 +398,65 @@ export function EditorPageContent({
   const handleManualSave = useCallback(() => {
     void triggerManualSave();
   }, [triggerManualSave]);
+
+  const proofreadWarningMessage =
+    charCounts.charCountWithSpaces > PROOFREAD_PERFORMANCE_WARNING_TEXT_LENGTH
+      ? "3만자 이상은 교정 시간이 더 오래 걸릴 수 있어요."
+      : null;
+
+  const handleRequestProofread = useCallback(async () => {
+    if (proofreadState === "requesting") {
+      return;
+    }
+
+    setProofreadState("requesting");
+
+    try {
+      if (saveState === "dirty" || saveState === "saving" || saveState === "error") {
+        const didSave = await triggerSaveOnly();
+        if (!didSave) {
+          addToast("저장에 실패해 최신 원고로 교정을 시작하지 못했습니다.", "error");
+          return;
+        }
+      }
+
+      const result = await requestProofreadAction({
+        workId: work.id,
+        episodeId: episode.id,
+      });
+
+      if (!result.success) {
+        addToast(result.error.message, "error");
+        return;
+      }
+
+      for (const warning of result.data.warnings) {
+        addToast(warning.message, "warning");
+      }
+
+      addToast(
+        result.data.chunkCount > 1
+          ? `교정을 완료했습니다. ${result.data.chunkCount}개 청크로 나누어 처리했어요.`
+          : "교정을 완료했습니다.",
+      );
+    } catch (error: unknown) {
+      logger.error(
+        "editor.proofread_request.failed",
+        { workId: work.id, episodeId: episode.id },
+        error,
+      );
+      addToast("교정 요청 중 오류가 발생했습니다. 다시 시도해주세요.", "error");
+    } finally {
+      setProofreadState("idle");
+    }
+  }, [
+    addToast,
+    episode.id,
+    proofreadState,
+    saveState,
+    triggerSaveOnly,
+    work.id,
+  ]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -756,6 +818,8 @@ export function EditorPageContent({
         documentSettings,
         targetChars,
         charCounts,
+        proofreadState,
+        proofreadWarningMessage,
       }}
       actions={{
         onTitleChange: handleTitleChange,
@@ -786,6 +850,7 @@ export function EditorPageContent({
         onDocumentSettingsChange: handleDocumentSettingsChange,
         onExportTxt: handleExportTxt,
         onTargetChange: handleTargetChange,
+        onRequestProofread: handleRequestProofread,
       }}
       textSelectionBar={textSelectionBar}
       codexSidebar={codexSidebar}

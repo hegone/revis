@@ -35,10 +35,13 @@ interface EditorToolbarProps {
   fontId: string;
   fontSize: number;
   documentSettings: EditorDocumentSettings;
+  proofreadState: "idle" | "requesting";
+  proofreadWarningMessage: string | null;
   onFontChange: (fontId: string) => void;
   onFontSizeChange: (size: number) => void;
   onDocumentSettingsChange: (settings: EditorDocumentSettings) => void;
   onExportTxt: () => void;
+  onRequestProofread: () => void;
 }
 
 /** Inline toggle switch for document settings. */
@@ -73,10 +76,13 @@ export function EditorToolbar({
   fontId,
   fontSize,
   documentSettings,
+  proofreadState,
+  proofreadWarningMessage,
   onFontChange,
   onFontSizeChange,
   onDocumentSettingsChange,
   onExportTxt,
+  onRequestProofread,
 }: EditorToolbarProps) {
   const [openDropdown, setOpenDropdown] = useState<DropdownId>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -308,6 +314,28 @@ export function EditorToolbar({
       >
         <TextQuote size={18} />
       </button>
+
+      {/* Divider */}
+      <div className="mx-[5px] h-5 w-px shrink-0 bg-border-light" />
+
+      <button
+        type="button"
+        onClick={onRequestProofread}
+        disabled={proofreadState === "requesting"}
+        aria-label="교정 요청"
+        className={`inline-flex h-8 shrink-0 items-center justify-center rounded-[8px] px-3 text-[13px] font-semibold transition-colors ${
+          proofreadState === "requesting"
+            ? "cursor-wait bg-coral text-white"
+            : "bg-coral-light text-coral hover:bg-coral hover:text-white"
+        }`}
+      >
+        {proofreadState === "requesting" ? "교정 중..." : "교정"}
+      </button>
+      {proofreadWarningMessage ? (
+        <span className="rounded-full bg-warning/10 px-2.5 py-1 text-[12px] font-medium text-warning">
+          {proofreadWarningMessage}
+        </span>
+      ) : null}
 
       {/* Spacer pushes settings/export to the right */}
       <div className="flex-1" />
