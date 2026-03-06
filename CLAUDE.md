@@ -49,7 +49,7 @@ After writing or editing code, check LSP diagnostics and fix errors before proce
 ```bash
 pnpm dev              # Dev server at localhost:3000
 pnpm build            # Production build
-pnpm typecheck        # TypeScript strict check
+pnpm typecheck        # TypeScript strict check (tsgo native)
 pnpm lint             # ESLint
 pnpm lint:fix         # ESLint auto-fix
 pnpm test             # Vitest
