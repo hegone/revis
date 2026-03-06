@@ -759,6 +759,98 @@ describe("proofread service", () => {
     expect(llmClient.completeLlm).toHaveBeenCalledTimes(2);
   });
 
+  it("rejects corrections whose absolute offsets fall outside the current oversized-paragraph segment", async () => {
+    const oversizedParagraph = "가".repeat(26_000);
+
+    vi.mocked(proofreadRepository.getEpisodeForProofread).mockResolvedValue({
+      id: "f205315a-334c-4634-a502-840d164f463f",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      contentText: oversizedParagraph,
+      contentJson: { type: "doc" },
+      version: 1,
+    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue(
+      createPendingProofreadJobResult(),
+    );
+    vi.mocked(llmClient.completeLlm)
+      .mockResolvedValueOnce({
+        content: JSON.stringify({
+          corrections: [],
+          skipped: [],
+          stats: {
+            totalErrors: 0,
+            totalSuggestions: 0,
+            totalSkipped: 0,
+          },
+        }),
+        tokenUsage: {
+          promptTokens: 100,
+          completionTokens: 20,
+        },
+        model: "gpt-5-nano",
+        durationMs: 10,
+      })
+      .mockResolvedValueOnce({
+        content: JSON.stringify({
+          corrections: [
+            {
+              id: "corr-1",
+              type: "style",
+              severity: "suggestion",
+              location: {
+                paragraphIndex: 0,
+                startOffset: 0,
+                endOffset: 1,
+              },
+              original: "가",
+              suggestion: "나",
+              reason: "세그먼트 내부 좌표를 잘못 반환한 케이스",
+              canAutoFix: false,
+            },
+          ],
+          skipped: [],
+          stats: {
+            totalErrors: 0,
+            totalSuggestions: 1,
+            totalSkipped: 0,
+          },
+        }),
+        tokenUsage: {
+          promptTokens: 80,
+          completionTokens: 10,
+        },
+        model: "gpt-5-nano",
+        durationMs: 10,
+      });
+
+    const result = await requestProofreadForEpisode(
+      {
+        workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+        episodeId: "f205315a-334c-4634-a502-840d164f463f",
+      },
+      { supabaseClient, user, usersRepository, proofreadRepository, llmClient },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "ANALYSIS_RESULT_INVALID",
+        message: "교정 결과의 좌표가 현재 세그먼트 범위를 벗어났습니다.",
+      },
+    });
+    expect(proofreadRepository.updateJobStatus).toHaveBeenLastCalledWith(
+      supabaseClient,
+      "a566223d-db79-4d72-a447-963acb6d8f81",
+      expect.objectContaining({
+        status: "failed",
+        error: {
+          code: "ANALYSIS_RESULT_INVALID",
+          message: "교정 결과의 좌표가 현재 세그먼트 범위를 벗어났습니다.",
+        },
+      }),
+    );
+  });
+
   it("renames duplicate correction ids when merging chunk results", async () => {
     const largeFirstParagraph = "가".repeat(20_000);
     const largeSecondParagraph = "나".repeat(15_005);

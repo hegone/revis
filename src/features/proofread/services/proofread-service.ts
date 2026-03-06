@@ -225,11 +225,21 @@ function aggregateTokenUsage(
 function validateProofreadResult(
   result: ProofreadResult,
   paragraphs: string[],
+  chunkParagraphs: IndexedParagraph[],
 ): string | null {
+  const chunkParagraphMap = new Map(
+    chunkParagraphs.map((paragraph) => [paragraph.paragraphIndex, paragraph] as const),
+  );
+
   for (const correction of result.corrections) {
     const paragraph = paragraphs[correction.location.paragraphIndex];
     if (paragraph === undefined) {
       return "교정 결과에 존재하지 않는 문단 좌표가 포함되어 있습니다.";
+    }
+
+    const chunkParagraph = chunkParagraphMap.get(correction.location.paragraphIndex);
+    if (chunkParagraph === undefined) {
+      return "교정 결과에 현재 청크에 없는 문단 좌표가 포함되어 있습니다.";
     }
 
     if (
@@ -237,6 +247,14 @@ function validateProofreadResult(
       correction.location.endOffset > paragraph.length
     ) {
       return "교정 결과의 좌표가 문단 범위를 벗어났습니다.";
+    }
+
+    const segmentEndOffset = chunkParagraph.startOffset + chunkParagraph.text.length;
+    if (
+      correction.location.startOffset < chunkParagraph.startOffset ||
+      correction.location.endOffset > segmentEndOffset
+    ) {
+      return "교정 결과의 좌표가 현재 세그먼트 범위를 벗어났습니다.";
     }
 
     const matchedOriginal = paragraph.slice(
@@ -251,6 +269,10 @@ function validateProofreadResult(
   for (const skippedItem of result.skipped) {
     if (paragraphs[skippedItem.paragraphIndex] === undefined) {
       return "건너뜀 결과에 존재하지 않는 문단 좌표가 포함되어 있습니다.";
+    }
+
+    if (!chunkParagraphMap.has(skippedItem.paragraphIndex)) {
+      return "건너뜀 결과에 현재 청크에 없는 문단 좌표가 포함되어 있습니다.";
     }
   }
 
@@ -369,7 +391,11 @@ async function executeProofreadPipeline(
 
         const parsedContent = JSON.parse(llmResult.content) as unknown;
         const parsedResult = proofreadResultSchema.parse(parsedContent);
-        const validationErrorMessage = validateProofreadResult(parsedResult, paragraphTexts);
+        const validationErrorMessage = validateProofreadResult(
+          parsedResult,
+          paragraphTexts,
+          chunk.paragraphs,
+        );
         if (validationErrorMessage !== null) {
           throw new LlmClientError("ANALYSIS_RESULT_INVALID", validationErrorMessage);
         }
