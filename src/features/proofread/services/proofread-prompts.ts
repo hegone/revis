@@ -109,10 +109,10 @@ export function buildProofreadSystemPrompt(): string {
 export function buildProofreadUserPrompt(input: {
   workId: string;
   episodeId: string;
-  paragraphs: string[];
+  paragraphs: Array<{ paragraphIndex: number; text: string }>;
 }): string {
   const paragraphPayload = input.paragraphs
-    .map((paragraph, index) => `[${index}] ${paragraph}`)
+    .map((paragraph) => `[${paragraph.paragraphIndex}] ${paragraph.text}`)
     .join("\n");
 
   return [

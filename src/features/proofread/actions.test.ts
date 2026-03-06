@@ -97,7 +97,11 @@ describe("proofread actions", () => {
   it("passes request payload through to the service", async () => {
     vi.mocked(requestProofreadForEpisode).mockResolvedValue({
       success: true,
-      data: { jobId: "a566223d-db79-4d72-a447-963acb6d8f81" },
+      data: {
+        jobId: "a566223d-db79-4d72-a447-963acb6d8f81",
+        warnings: [],
+        chunkCount: 1,
+      },
     });
 
     const result = await requestProofreadAction({
@@ -107,7 +111,11 @@ describe("proofread actions", () => {
 
     expect(result).toEqual({
       success: true,
-      data: { jobId: "a566223d-db79-4d72-a447-963acb6d8f81" },
+      data: {
+        jobId: "a566223d-db79-4d72-a447-963acb6d8f81",
+        warnings: [],
+        chunkCount: 1,
+      },
     });
   });
 

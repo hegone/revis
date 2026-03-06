@@ -181,12 +181,14 @@ OpenAI Chat Completion API 래퍼를 구현한다. embedding-client.ts 패턴을
   1. 플랜 한도 확인 (Free 월 교정 한도는 정책 확정 시 연결)
   2. 동시 실행 잡 수 확인 (max 2)
   3. content_text 로드 + 길이 검증 (max 50,000자)
-  4. analysis_jobs INSERT (status: pending)
-  5. 텍스트 → 문단 분리 + 인덱싱
-  6. analysis_jobs UPDATE (status: running)
-  7. LLM 호출 (시스템 프롬프트 + 인덱싱된 텍스트)
-  8. 결과 JSON 파싱 + proofreadResultSchema 검증
-  9. analysis_jobs UPDATE (status: completed, result: {...})
+  4. 30,000자 초과 시 경고 메타데이터 생성
+  5. 텍스트 → 문단 분리 + 인덱싱 + 청크 분할
+  6. analysis_jobs INSERT (status: pending, inputParams에 contentLength/chunkCount/warningCodes 기록)
+  7. analysis_jobs UPDATE (status: running)
+  8. 청크별 LLM 호출 (시스템 프롬프트 + 전역 문단 인덱스가 포함된 텍스트)
+  9. 청크별 결과 JSON 파싱 + proofreadResultSchema 검증 + 원문 좌표 검증
+  10. 청크 결과 병합 + token usage 집계
+  11. analysis_jobs UPDATE (status: completed, result: {...})
   ```
 - 시스템 프롬프트 (`proofread-prompts.ts`):
   - 역할: 한국어 맞춤법 교정 전문가
@@ -213,7 +215,7 @@ OpenAI Chat Completion API 래퍼를 구현한다. embedding-client.ts 패턴을
 - Actions:
   ```typescript
   // 교정 요청 (잡 생성 + 파이프라인 실행)
-  requestProofreadAction({ workId, episodeId }): Promise<ActionResult<{ jobId: string }>>
+  requestProofreadAction({ workId, episodeId }): Promise<ActionResult<{ jobId: string; warnings: ProofreadRequestWarning[]; chunkCount: number }>>
 
   // 교정 결과 조회 (폴링용)
   getProofreadJobAction({ jobId }): Promise<ActionResult<ProofreadJobResult>>
@@ -257,6 +259,9 @@ OpenAI Chat Completion API 래퍼를 구현한다. embedding-client.ts 패턴을
 - [x] 웹소설 문체 예외 (의성어, 말줄임, 효과음) → skipped 처리
 - [x] Free 플랜 월 교정 한도 설정 지점을 `PLAN_LIMITS`로 분리하고, 현재는 미정 상태로 유지
 - [x] 동시 실행 잡 2개 제한 적용
+- [x] 회차 본문 50,000자 상한 적용
+- [x] 30,000자 초과 요청 시 경고 메타데이터 반환
+- [x] 30,000자 초과 회차를 문단 단위 초기 청킹 전략으로 분산 처리
 - [x] 교정 수락 → 원고 content_text + content_json 즉시 반영
 
 ## Implementation Notes
@@ -265,6 +270,8 @@ OpenAI Chat Completion API 래퍼를 구현한다. embedding-client.ts 패턴을
 - 개별 교정 수락은 특정 proofread 결과를 식별하기 위해 `jobId`를 함께 받는다.
 - `content_json` 반영은 현재 에디터의 문단 순서가 `content_text.split("\n")`와 정렬된다는 전제를 사용한다.
 - 무료 플랜 월 교정 한도는 숫자가 확정되기 전까지 `PLAN_LIMITS.free.maxProofreadJobsPerMonth = null`로 두고 서버 강제를 비활성화한다.
+- 30,000자 초과 경고는 현재 `requestProofreadAction()` 응답 메타데이터(`warnings`, `chunkCount`)로 먼저 전달하고, 실제 배너/토스트 노출은 REV-42 프론트엔드에서 소비한다.
+- 50,000자 이내 본문은 문단 기준으로 최대 25,000자 청크로 분할해 여러 LLM 호출로 처리하고, 결과와 token usage는 서버에서 다시 합친다.
 - [ ] 원고 내용이 로그에 기록되지 않음
 
 ## Decision Log
@@ -275,13 +282,14 @@ OpenAI Chat Completion API 래퍼를 구현한다. embedding-client.ts 패턴을
 | 2026-03-06 | 교정 결과를 analysis_jobs.result JSONB에 저장      | 별도 테이블 불필요, 잡당 1회성 결과                           |
 | 2026-03-06 | Structured Output으로 JSON 스키마 강제             | 좌표 정확도 보장, 파싱 실패 최소화                            |
 | 2026-03-06 | content_json 치환은 correction-applier에서 처리    | ProseMirror 노드 구조 파싱이 필요하므로 별도 모듈 분리        |
+| 2026-03-06 | 30,000자 초과 회차는 문단 단위 초기 청킹 전략을 사용 | 50,000자 상한 안에서 토큰 폭주를 줄이고 좌표 체계를 유지     |
 
 ## Risks & Open Questions
 
-- [ ] LLM이 문단 인덱스 + 문자 오프셋을 정확히 산출하는지 검증 필요 → 프롬프트 튜닝 + 테스트 케이스로 대응
-- [ ] 50,000자 회차의 경우 토큰 한도 초과 가능 → 청킹 전략 필요할 수 있음 (Phase 2)
+- [x] LLM이 문단 인덱스 + 문자 오프셋을 정확히 산출하는지 검증 필요 → 서버에서 원문 substring 대조로 실패 처리
+- [x] 50,000자 회차의 경우 토큰 한도 초과 가능 → 25,000자 문단 단위 초기 청킹으로 1차 대응
 - [ ] ProseMirror JSON 내 텍스트 치환 시 마크(bold, italic) 경계 처리 → edge case 테스트 필수
-- [ ] 동시에 여러 교정을 수락할 때 오프셋 drift 문제 → 역순 적용 또는 일괄 계산
+- [x] 동시에 여러 교정을 수락할 때 오프셋 drift 문제 → 역순 적용으로 처리
 
 ## Rollback Plan
 

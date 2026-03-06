@@ -96,6 +96,8 @@ describe("proofread service", () => {
       success: true,
       data: {
         jobId: "a566223d-db79-4d72-a447-963acb6d8f81",
+        warnings: [],
+        chunkCount: 1,
       },
     });
   });
@@ -124,6 +126,34 @@ describe("proofread service", () => {
         message: "본문이 비어 있어 교정을 시작할 수 없습니다.",
       },
     });
+  });
+
+  it("rejects episode content that exceeds the 50,000-character limit", async () => {
+    vi.mocked(proofreadRepository.getEpisodeForProofread).mockResolvedValue({
+      id: "f205315a-334c-4634-a502-840d164f463f",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      contentText: "가".repeat(50_001),
+      contentJson: { type: "doc" },
+      version: 1,
+    });
+
+    const result = await requestProofreadForEpisode(
+      {
+        workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+        episodeId: "f205315a-334c-4634-a502-840d164f463f",
+      },
+      { supabaseClient, user, usersRepository, proofreadRepository, llmClient },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "본문은 50,000자를 초과할 수 없습니다.",
+      },
+    });
+    expect(proofreadRepository.createProofreadJob).not.toHaveBeenCalled();
+    expect(llmClient.completeLlm).not.toHaveBeenCalled();
   });
 
   it("creates a job and marks it completed after a successful llm run", async () => {
@@ -200,6 +230,8 @@ describe("proofread service", () => {
       success: true,
       data: {
         jobId: "a566223d-db79-4d72-a447-963acb6d8f81",
+        warnings: [],
+        chunkCount: 1,
       },
     });
     expect(proofreadRepository.updateJobStatus).toHaveBeenNthCalledWith(
@@ -295,6 +327,8 @@ describe("proofread service", () => {
       success: true,
       data: {
         jobId: "a566223d-db79-4d72-a447-963acb6d8f81",
+        warnings: [],
+        chunkCount: 1,
       },
     });
     expect(proofreadRepository.updateJobStatus).toHaveBeenLastCalledWith(
@@ -361,13 +395,22 @@ describe("proofread service", () => {
       durationMs: 10,
     });
 
-    await requestProofreadForEpisode(
+    const result = await requestProofreadForEpisode(
       {
         workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
         episodeId: "f205315a-334c-4634-a502-840d164f463f",
       },
       { supabaseClient, user, usersRepository, proofreadRepository, llmClient },
     );
+
+    expect(result).toEqual({
+      success: true,
+      data: {
+        jobId: "a566223d-db79-4d72-a447-963acb6d8f81",
+        warnings: [],
+        chunkCount: 1,
+      },
+    });
 
     expect(proofreadRepository.updateJobStatus).toHaveBeenLastCalledWith(
       supabaseClient,
@@ -425,6 +468,8 @@ describe("proofread service", () => {
       success: true,
       data: {
         jobId: "a566223d-db79-4d72-a447-963acb6d8f81",
+        warnings: [],
+        chunkCount: 1,
       },
     });
     expect(proofreadRepository.updateJobStatus).toHaveBeenLastCalledWith(
@@ -435,6 +480,145 @@ describe("proofread service", () => {
         error: expect.objectContaining({
           code: "LLM_RATE_LIMIT",
         }),
+      }),
+    );
+  });
+
+  it("returns a performance warning and splits large episodes into multiple llm chunks", async () => {
+    const largeFirstParagraph = "가".repeat(20_000);
+    const largeSecondParagraph = "나".repeat(15_005);
+
+    vi.mocked(proofreadRepository.getEpisodeForProofread).mockResolvedValue({
+      id: "f205315a-334c-4634-a502-840d164f463f",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      contentText: `${largeFirstParagraph}\n${largeSecondParagraph}`,
+      contentJson: { type: "doc" },
+      version: 1,
+    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue({
+      id: "a566223d-db79-4d72-a447-963acb6d8f81",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      userId: user.id,
+      episodeId: "f205315a-334c-4634-a502-840d164f463f",
+      type: "proofread",
+      status: "pending",
+      inputParams: null,
+      inputHash: "hash",
+      result: null,
+      model: null,
+      tokenUsage: null,
+      error: null,
+      retryCount: 0,
+      maxRetries: 2,
+      createdAt: "2026-03-06T00:00:00.000Z",
+      startedAt: null,
+      finishedAt: null,
+      estimatedCostKrw: null,
+    });
+    vi.mocked(llmClient.completeLlm)
+      .mockResolvedValueOnce({
+        content: JSON.stringify({
+          corrections: [],
+          skipped: [],
+          stats: {
+            totalErrors: 0,
+            totalSuggestions: 0,
+            totalSkipped: 0,
+          },
+        }),
+        tokenUsage: {
+          promptTokens: 100,
+          completionTokens: 20,
+          cachedTokens: 4,
+        },
+        model: "gpt-5-nano",
+        durationMs: 10,
+      })
+      .mockResolvedValueOnce({
+        content: JSON.stringify({
+          corrections: [],
+          skipped: [
+            {
+              text: largeSecondParagraph.slice(0, 5),
+              reason: "intentional_exclamation",
+              paragraphIndex: 1,
+            },
+          ],
+          stats: {
+            totalErrors: 0,
+            totalSuggestions: 0,
+            totalSkipped: 1,
+          },
+        }),
+        tokenUsage: {
+          promptTokens: 90,
+          completionTokens: 15,
+          cachedTokens: 2,
+        },
+        model: "gpt-5-nano",
+        durationMs: 10,
+      });
+
+    const result = await requestProofreadForEpisode(
+      {
+        workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+        episodeId: "f205315a-334c-4634-a502-840d164f463f",
+      },
+      { supabaseClient, user, usersRepository, proofreadRepository, llmClient },
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: {
+        jobId: "a566223d-db79-4d72-a447-963acb6d8f81",
+        warnings: [
+          {
+            code: "LARGE_EPISODE_PERFORMANCE_WARNING",
+            message:
+              "본문이 30,000자를 넘어 여러 청크로 나누어 교정합니다. 완료까지 시간이 더 걸릴 수 있습니다.",
+          },
+        ],
+        chunkCount: 2,
+      },
+    });
+    expect(proofreadRepository.createProofreadJob).toHaveBeenCalledWith(
+      supabaseClient,
+      expect.objectContaining({
+        inputParams: {
+          paragraphCount: 2,
+          contentLength: 35_006,
+          chunkCount: 2,
+          warningCodes: ["LARGE_EPISODE_PERFORMANCE_WARNING"],
+        },
+      }),
+    );
+    expect(llmClient.completeLlm).toHaveBeenCalledTimes(2);
+    expect(proofreadRepository.updateJobStatus).toHaveBeenNthCalledWith(
+      2,
+      supabaseClient,
+      "a566223d-db79-4d72-a447-963acb6d8f81",
+      expect.objectContaining({
+        status: "completed",
+        tokenUsage: {
+          prompt_tokens: 190,
+          completion_tokens: 35,
+          cached_tokens: 6,
+        },
+        result: {
+          corrections: [],
+          skipped: [
+            {
+              text: largeSecondParagraph.slice(0, 5),
+              reason: "intentional_exclamation",
+              paragraphIndex: 1,
+            },
+          ],
+          stats: {
+            totalErrors: 0,
+            totalSuggestions: 0,
+            totalSkipped: 1,
+          },
+        },
       }),
     );
   });

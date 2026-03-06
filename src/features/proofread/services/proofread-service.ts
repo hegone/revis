@@ -7,7 +7,12 @@ import type { ActionResult } from "@/core/types/api-error";
 import type { AnalysisJob } from "@/core/types/analysis-job";
 import { proofreadResultSchema, type ProofreadResult } from "@/core/types/proofread";
 import { logger } from "@/core/utils/logger";
-import { MAX_PROOFREAD_CONTENT_TEXT_LENGTH } from "@/features/proofread/types";
+import {
+  MAX_PROOFREAD_CHUNK_TEXT_LENGTH,
+  MAX_PROOFREAD_CONTENT_TEXT_LENGTH,
+  PROOFREAD_PERFORMANCE_WARNING_TEXT_LENGTH,
+  type ProofreadRequestWarning,
+} from "@/features/proofread/types";
 import {
   proofreadRepository as defaultProofreadRepository,
   type ProofreadRepository,
@@ -40,6 +45,15 @@ export interface ProofreadJobResult extends AnalysisJob {
   result: ProofreadResult | null;
 }
 
+type IndexedParagraph = {
+  paragraphIndex: number;
+  text: string;
+};
+
+type ProofreadChunk = {
+  paragraphs: IndexedParagraph[];
+};
+
 function createUnexpectedError() {
   return {
     code: "UNEXPECTED_ERROR",
@@ -63,6 +77,109 @@ function getMonthRange(referenceDate: Date): { start: string; end: string } {
 
 function splitParagraphs(contentText: string): string[] {
   return contentText.split("\n");
+}
+
+function indexParagraphs(contentText: string): IndexedParagraph[] {
+  return splitParagraphs(contentText).map((text, paragraphIndex) => ({
+    paragraphIndex,
+    text,
+  }));
+}
+
+function buildProofreadChunks(paragraphs: IndexedParagraph[]): ProofreadChunk[] {
+  const chunks: ProofreadChunk[] = [];
+  let currentParagraphs: IndexedParagraph[] = [];
+  let currentCharLength = 0;
+
+  for (const paragraph of paragraphs) {
+    const addedLength = paragraph.text.length + (currentParagraphs.length === 0 ? 0 : 1);
+    if (
+      currentParagraphs.length > 0 &&
+      currentCharLength + addedLength > MAX_PROOFREAD_CHUNK_TEXT_LENGTH
+    ) {
+      chunks.push({ paragraphs: currentParagraphs });
+      currentParagraphs = [];
+      currentCharLength = 0;
+    }
+
+    currentParagraphs.push(paragraph);
+    currentCharLength += paragraph.text.length + (currentParagraphs.length === 1 ? 0 : 1);
+  }
+
+  if (currentParagraphs.length > 0) {
+    chunks.push({ paragraphs: currentParagraphs });
+  }
+
+  return chunks;
+}
+
+function createProofreadWarnings(
+  contentLength: number,
+  chunkCount: number,
+): ProofreadRequestWarning[] {
+  if (contentLength <= PROOFREAD_PERFORMANCE_WARNING_TEXT_LENGTH) {
+    return [];
+  }
+
+  return [
+    {
+      code: "LARGE_EPISODE_PERFORMANCE_WARNING",
+      message:
+        chunkCount > 1
+          ? "본문이 30,000자를 넘어 여러 청크로 나누어 교정합니다. 완료까지 시간이 더 걸릴 수 있습니다."
+          : "본문이 30,000자를 넘어 교정 성능이 저하될 수 있습니다.",
+    },
+  ];
+}
+
+function mergeProofreadResults(results: ProofreadResult[]): ProofreadResult {
+  const corrections = results.flatMap((result) => result.corrections);
+  const skipped = results.flatMap((result) => result.skipped);
+
+  return {
+    corrections,
+    skipped,
+    stats: {
+      totalErrors: corrections.filter((correction) => correction.severity === "error").length,
+      totalSuggestions: corrections.filter((correction) => correction.severity !== "error").length,
+      totalSkipped: skipped.length,
+    },
+  };
+}
+
+function aggregateTokenUsage(
+  usageItems: Array<{
+    promptTokens: number;
+    completionTokens: number;
+    cachedTokens?: number;
+  }>,
+): {
+  prompt_tokens: number;
+  completion_tokens: number;
+  cached_tokens?: number;
+} {
+  const aggregated = usageItems.reduce<{
+    promptTokens: number;
+    completionTokens: number;
+    cachedTokens: number;
+  }>(
+    (accumulator, usage) => ({
+      promptTokens: accumulator.promptTokens + usage.promptTokens,
+      completionTokens: accumulator.completionTokens + usage.completionTokens,
+      cachedTokens: accumulator.cachedTokens + (usage.cachedTokens ?? 0),
+    }),
+    {
+      promptTokens: 0,
+      completionTokens: 0,
+      cachedTokens: 0,
+    },
+  );
+
+  return {
+    prompt_tokens: aggregated.promptTokens,
+    completion_tokens: aggregated.completionTokens,
+    ...(aggregated.cachedTokens > 0 ? { cached_tokens: aggregated.cachedTokens } : {}),
+  };
 }
 
 function validateProofreadResult(
@@ -136,12 +253,17 @@ function normalizeProofreadJob(job: AnalysisJob): ProofreadJobResult | null {
 
 async function executeProofreadPipeline(
   job: AnalysisJob,
-  episode: { workId: string; id: string; contentText: string },
+  episode: {
+    workId: string;
+    id: string;
+    paragraphs: IndexedParagraph[];
+    chunks: ProofreadChunk[];
+  },
   context: ProofreadServiceContext,
 ): Promise<void> {
   const repository = getProofreadRepository(context);
   const llmClient = getLlmClient(context);
-  const paragraphs = splitParagraphs(episode.contentText);
+  const paragraphTexts = episode.paragraphs.map((paragraph) => paragraph.text);
 
   let attempt = 0;
   while (attempt <= job.maxRetries) {
@@ -151,45 +273,53 @@ async function executeProofreadPipeline(
         retryCount: attempt,
       });
 
-      const llmResult = await llmClient.completeLlm({
-        model: DEFAULT_PROOFREAD_MODEL,
-        systemPrompt: buildProofreadSystemPrompt(),
-        userPrompt: buildProofreadUserPrompt({
-          workId: episode.workId,
-          episodeId: episode.id,
-          paragraphs,
-        }),
-        metadata: {
-          jobId: job.id,
-          analysisType: "proofread",
-        },
-        responseFormat: {
-          type: "json_schema",
-          jsonSchema: PROOFREAD_RESULT_JSON_SCHEMA,
-        },
-        temperature: 0.1,
-        maxTokens: 4_000,
-        timeoutMs: 15_000,
-      });
+      const chunkResults: ProofreadResult[] = [];
+      const tokenUsageItems: Array<{
+        promptTokens: number;
+        completionTokens: number;
+        cachedTokens?: number;
+      }> = [];
 
-      const parsedContent = JSON.parse(llmResult.content) as unknown;
-      const parsedResult = proofreadResultSchema.parse(parsedContent);
-      const validationErrorMessage = validateProofreadResult(parsedResult, paragraphs);
-      if (validationErrorMessage !== null) {
-        throw new LlmClientError("ANALYSIS_RESULT_INVALID", validationErrorMessage);
+      for (const chunk of episode.chunks) {
+        const llmResult = await llmClient.completeLlm({
+          model: DEFAULT_PROOFREAD_MODEL,
+          systemPrompt: buildProofreadSystemPrompt(),
+          userPrompt: buildProofreadUserPrompt({
+            workId: episode.workId,
+            episodeId: episode.id,
+            paragraphs: chunk.paragraphs,
+          }),
+          metadata: {
+            jobId: job.id,
+            analysisType: "proofread",
+          },
+          responseFormat: {
+            type: "json_schema",
+            jsonSchema: PROOFREAD_RESULT_JSON_SCHEMA,
+          },
+          temperature: 0.1,
+          maxTokens: 4_000,
+          timeoutMs: 15_000,
+        });
+
+        const parsedContent = JSON.parse(llmResult.content) as unknown;
+        const parsedResult = proofreadResultSchema.parse(parsedContent);
+        const validationErrorMessage = validateProofreadResult(parsedResult, paragraphTexts);
+        if (validationErrorMessage !== null) {
+          throw new LlmClientError("ANALYSIS_RESULT_INVALID", validationErrorMessage);
+        }
+
+        chunkResults.push(parsedResult);
+        tokenUsageItems.push(llmResult.tokenUsage);
       }
+
+      const mergedResult = mergeProofreadResults(chunkResults);
 
       await repository.updateJobStatus(context.supabaseClient, job.id, {
         status: "completed",
-        result: parsedResult,
-        tokenUsage: {
-          prompt_tokens: llmResult.tokenUsage.promptTokens,
-          completion_tokens: llmResult.tokenUsage.completionTokens,
-          ...(llmResult.tokenUsage.cachedTokens !== undefined
-            ? { cached_tokens: llmResult.tokenUsage.cachedTokens }
-            : {}),
-        },
-        model: llmResult.model,
+        result: mergedResult,
+        tokenUsage: aggregateTokenUsage(tokenUsageItems),
+        model: DEFAULT_PROOFREAD_MODEL,
         retryCount: attempt,
       });
       return;
@@ -224,7 +354,9 @@ async function executeProofreadPipeline(
 export async function requestProofreadForEpisode(
   input: { workId: string; episodeId: string },
   context: ProofreadServiceContext,
-): Promise<ActionResult<{ jobId: string }>> {
+): Promise<
+  ActionResult<{ jobId: string; warnings: ProofreadRequestWarning[]; chunkCount: number }>
+> {
   const usersRepository = getUsersRepository(context);
   const repository = getProofreadRepository(context);
 
@@ -309,25 +441,41 @@ export async function requestProofreadForEpisode(
       };
     }
 
+    const indexedParagraphs = indexParagraphs(episode.contentText);
+    const chunks = buildProofreadChunks(indexedParagraphs);
+    const warnings = createProofreadWarnings(episode.contentText.length, chunks.length);
+
     const job = await repository.createProofreadJob(context.supabaseClient, {
       workId: input.workId,
       userId: context.user.id,
       episodeId: input.episodeId,
       inputParams: {
-        paragraphCount: splitParagraphs(episode.contentText).length,
+        paragraphCount: indexedParagraphs.length,
+        contentLength: episode.contentText.length,
+        chunkCount: chunks.length,
+        warningCodes: warnings.map((warning) => warning.code),
       },
       inputHash: buildInputHash(episode.contentText),
     });
 
     await executeProofreadPipeline(
       job,
-      { workId: input.workId, id: input.episodeId, contentText: episode.contentText },
+      {
+        workId: input.workId,
+        id: input.episodeId,
+        paragraphs: indexedParagraphs,
+        chunks,
+      },
       context,
     );
 
     return {
       success: true,
-      data: { jobId: job.id },
+      data: {
+        jobId: job.id,
+        warnings,
+        chunkCount: chunks.length,
+      },
     };
   } catch (error: unknown) {
     logger.error(
