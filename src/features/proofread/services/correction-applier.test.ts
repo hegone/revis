@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProofreadResult } from "@/core/types/proofread";
 import { proofreadRepository as defaultProofreadRepository } from "@/features/proofread/data/proofread-repository";
@@ -9,6 +10,8 @@ import {
 
 vi.mock("@/features/proofread/services/proofread-service", () => ({
   getProofreadJobForUser: vi.fn(),
+  buildProofreadInputHash: (contentText: string) =>
+    createHash("sha256").update(contentText, "utf8").digest("hex"),
 }));
 
 import { getProofreadJobForUser } from "@/features/proofread/services/proofread-service";
@@ -153,7 +156,7 @@ describe("correction-applier service", () => {
           type: "proofread",
           status: "completed",
           inputParams: null,
-          inputHash: "hash",
+          inputHash: null,
           result: proofreadResult,
           model: "gpt-5-nano",
           tokenUsage: null,
@@ -305,6 +308,86 @@ describe("correction-applier service", () => {
         message: "교정 대상 텍스트가 이미 변경되었습니다. 새로 교정을 실행해주세요.",
       },
     });
+  });
+
+  it("returns STALE_CORRECTION when an insertion correction comes from an older proofread snapshot", async () => {
+    vi.mocked(getProofreadJobForUser).mockResolvedValueOnce({
+      success: true,
+      data: {
+        job: {
+          id: "a566223d-db79-4d72-a447-963acb6d8f81",
+          workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+          userId: "173ee39e-f4d7-4ee0-9bd9-c20cc85d6b59",
+          episodeId: "f205315a-334c-4634-a502-840d164f463f",
+          type: "proofread",
+          status: "completed",
+          inputParams: null,
+          inputHash: createHash("sha256").update("그는 왔다", "utf8").digest("hex"),
+          result: {
+            corrections: [
+              {
+                id: "corr-insert",
+                type: "style",
+                severity: "suggestion",
+                location: {
+                  paragraphIndex: 0,
+                  startOffset: 0,
+                  endOffset: 0,
+                },
+                original: "",
+                suggestion: "정말 ",
+                reason: "강조 표현",
+                canAutoFix: false,
+              },
+            ],
+            skipped: [],
+            stats: {
+              totalErrors: 0,
+              totalSuggestions: 1,
+              totalSkipped: 0,
+            },
+          },
+          model: "gpt-5-nano",
+          tokenUsage: null,
+          error: null,
+          retryCount: 0,
+          maxRetries: 2,
+          createdAt: "2026-03-06T00:00:00.000Z",
+          startedAt: "2026-03-06T00:00:01.000Z",
+          finishedAt: "2026-03-06T00:00:02.000Z",
+          estimatedCostKrw: null,
+        },
+      },
+    });
+    proofreadRepository.getEpisodeForProofread.mockResolvedValue({
+      id: "f205315a-334c-4634-a502-840d164f463f",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      contentText: "이미 수정된 원고",
+      contentJson: {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "이미 수정된 원고" }] }],
+      },
+      version: 4,
+    });
+
+    const result = await applyCorrectionForUser(
+      {
+        workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+        episodeId: "f205315a-334c-4634-a502-840d164f463f",
+        jobId: "a566223d-db79-4d72-a447-963acb6d8f81",
+        correctionId: "corr-insert",
+      },
+      context as never,
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "STALE_CORRECTION",
+        message: "교정 대상 텍스트가 이미 변경되었습니다. 새로 교정을 실행해주세요.",
+      },
+    });
+    expect(proofreadRepository.updateEpisodeContentForProofread).not.toHaveBeenCalled();
   });
 
   it("rejects applying a proofread job that belongs to a different episode", async () => {

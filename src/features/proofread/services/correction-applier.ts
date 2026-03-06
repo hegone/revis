@@ -7,6 +7,7 @@ import {
   type ProofreadRepository,
 } from "@/features/proofread/data/proofread-repository";
 import {
+  buildProofreadInputHash,
   getProofreadJobForUser,
   type ProofreadJobResult,
   type ProofreadServiceContext,
@@ -303,7 +304,12 @@ function validateJobTargetOrError(
 }
 
 async function applyResolvedCorrections(
-  params: { workId: string; episodeId: string; corrections: ResolvedCorrection[] },
+  params: {
+    workId: string;
+    episodeId: string;
+    corrections: ResolvedCorrection[];
+    proofreadInputHash: string | null;
+  },
   context: ProofreadServiceContext,
 ): Promise<ActionResult<{ version: number; appliedCount: number }>> {
   const repository: ProofreadRepository =
@@ -329,6 +335,19 @@ async function applyResolvedCorrections(
         error: {
           code: "INVALID_EPISODE_CONTENT",
           message: "회차 편집 데이터가 비어 있어 교정을 반영할 수 없습니다.",
+        },
+      };
+    }
+
+    if (
+      params.proofreadInputHash !== null &&
+      buildProofreadInputHash(episode.contentText) !== params.proofreadInputHash
+    ) {
+      return {
+        success: false,
+        error: {
+          code: "STALE_CORRECTION",
+          message: "교정 대상 텍스트가 이미 변경되었습니다. 새로 교정을 실행해주세요.",
         },
       };
     }
@@ -422,13 +441,14 @@ export async function applyCorrectionForUser(
   }
 
   const applyResult = await applyResolvedCorrections(
-    {
-      workId: input.workId,
-      episodeId: input.episodeId,
-      corrections: [resolvedCorrection.correction],
-    },
-    context,
-  );
+      {
+        workId: input.workId,
+        episodeId: input.episodeId,
+        corrections: [resolvedCorrection.correction],
+        proofreadInputHash: jobResult.job.inputHash,
+      },
+      context,
+    );
 
   if (!applyResult.success) {
     return applyResult;
@@ -476,6 +496,7 @@ export async function applyAllCorrectionsForUser(
         ...correction,
         appliedSuggestion: correction.suggestion,
       })),
+      proofreadInputHash: jobResult.job.inputHash,
     },
     context,
   );

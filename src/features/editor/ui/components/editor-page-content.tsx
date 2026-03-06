@@ -412,7 +412,7 @@ export function EditorPageContent({
     setProofreadState("requesting");
 
     try {
-      if (saveState === "dirty" || saveState === "saving") {
+      if (saveState === "dirty" || saveState === "saving" || saveState === "error") {
         const didSave = await triggerSaveOnly();
         if (!didSave) {
           addToast("저장에 실패해 최신 원고로 교정을 시작하지 못했습니다.", "error");

@@ -281,6 +281,37 @@ describe("EditorPageContent", () => {
       "warning",
     );
   });
+
+  it("retries save before requesting proofread when autosave is already in error", async () => {
+    const user = userEvent.setup();
+    vi.mocked(requestProofreadAction).mockResolvedValue({
+      success: true,
+      data: {
+        jobId: "proofread-job-2",
+        warnings: [],
+        chunkCount: 1,
+      },
+    });
+    autosaveSaveState = "error";
+
+    render(
+      <EditorPageContent
+        work={MOCK_WORK}
+        episode={MOCK_EPISODE}
+        episodes={[MOCK_EPISODE]}
+      />,
+    );
+
+    await user.click(screen.getByLabelText("교정 요청"));
+
+    await waitFor(() => {
+      expect(triggerSaveOnlyMock).toHaveBeenCalledOnce();
+      expect(requestProofreadAction).toHaveBeenCalledWith({
+        workId: MOCK_WORK.id,
+        episodeId: MOCK_EPISODE.id,
+      });
+    });
+  });
 });
 
 /**

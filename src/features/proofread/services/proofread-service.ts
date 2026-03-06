@@ -272,7 +272,7 @@ function toActionError(error: {
   };
 }
 
-function buildInputHash(contentText: string): string {
+export function buildProofreadInputHash(contentText: string): string {
   return createHash("sha256").update(contentText, "utf8").digest("hex");
 }
 
@@ -535,7 +535,7 @@ export async function requestProofreadForEpisode(
         chunkCount: chunks.length,
         warningCodes: warnings.map((warning) => warning.code),
       },
-      inputHash: buildInputHash(episode.contentText),
+      inputHash: buildProofreadInputHash(episode.contentText),
     });
 
     const pipelineResult = await executeProofreadPipeline(
