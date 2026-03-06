@@ -573,6 +573,51 @@ describe("proofread service", () => {
     );
   });
 
+  it("does not retry non-rate-limited 4xx llm api errors", async () => {
+    vi.mocked(proofreadRepository.getEpisodeForProofread).mockResolvedValue({
+      id: "f205315a-334c-4634-a502-840d164f463f",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      contentText: "그 는 왔다",
+      contentJson: { type: "doc" },
+      version: 1,
+    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue(
+      createPendingProofreadJobResult(),
+    );
+    vi.mocked(llmClient.completeLlm).mockRejectedValue(
+      new LlmClientError("LLM_API_CLIENT_ERROR", "invalid request", { status: 400 }),
+    );
+
+    const result = await requestProofreadForEpisode(
+      {
+        workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+        episodeId: "f205315a-334c-4634-a502-840d164f463f",
+      },
+      { supabaseClient, user, usersRepository, proofreadRepository, llmClient },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "LLM_API_CLIENT_ERROR",
+        message: "invalid request",
+      },
+    });
+    expect(llmClient.completeLlm).toHaveBeenCalledTimes(1);
+    expect(proofreadRepository.updateJobStatus).toHaveBeenLastCalledWith(
+      supabaseClient,
+      "a566223d-db79-4d72-a447-963acb6d8f81",
+      expect.objectContaining({
+        status: "failed",
+        retryCount: 0,
+        error: {
+          code: "LLM_API_CLIENT_ERROR",
+          message: "invalid request",
+        },
+      }),
+    );
+  });
+
   it("returns a performance warning and splits large episodes into multiple llm chunks", async () => {
     const largeFirstParagraph = "가".repeat(20_000);
     const largeSecondParagraph = "나".repeat(15_005);

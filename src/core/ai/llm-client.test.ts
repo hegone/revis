@@ -175,6 +175,33 @@ describe("llm client", () => {
     } satisfies Partial<LlmClientError>);
   });
 
+  it("throws LLM_API_CLIENT_ERROR for non-rate-limited 4xx responses", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        createChatCompletionResponse({
+          status: 400,
+          body: {
+            error: {
+              message: "Invalid request",
+            },
+          },
+        }),
+      ),
+    );
+
+    await expect(
+      completeLlm({
+        model: "gpt-5-nano",
+        systemPrompt: "JSON으로 응답",
+        userPrompt: "테스트",
+      }),
+    ).rejects.toMatchObject({
+      code: "LLM_API_CLIENT_ERROR",
+      status: 400,
+    } satisfies Partial<LlmClientError>);
+  });
+
   it("throws LLM_TIMEOUT when the request aborts", async () => {
     vi.useFakeTimers();
 

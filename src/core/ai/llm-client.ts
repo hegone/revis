@@ -181,6 +181,12 @@ function mapApiError(
     });
   }
 
+  if (responseStatus >= 400 && responseStatus < 500) {
+    return new LlmClientError("LLM_API_CLIENT_ERROR", apiErrorMessage, {
+      status: responseStatus,
+    });
+  }
+
   return new LlmClientError("LLM_API_ERROR", apiErrorMessage, {
     status: responseStatus,
   });
