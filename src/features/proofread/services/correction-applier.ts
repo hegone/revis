@@ -135,6 +135,42 @@ function rebuildTextNode(
   const nodeStart = state.cursor;
   const nodeEnd = nodeStart + text.length;
   state.cursor = nodeEnd;
+  const isInsertion = state.startOffset === state.endOffset;
+
+  if (isInsertion) {
+    if (state.inserted || state.startOffset < nodeStart || state.startOffset > nodeEnd) {
+      return [node];
+    }
+
+    const insertOffset = state.startOffset - nodeStart;
+    const nextNodes: ProseMirrorNode[] = [];
+
+    if (insertOffset > 0) {
+      nextNodes.push({
+        ...node,
+        text: text.slice(0, insertOffset),
+      });
+    }
+
+    state.inserted = true;
+    state.marksForReplacement = node.marks;
+    if (state.replacement.length > 0) {
+      nextNodes.push({
+        ...node,
+        text: state.replacement,
+        ...(state.marksForReplacement ? { marks: state.marksForReplacement } : {}),
+      });
+    }
+
+    if (insertOffset < text.length) {
+      nextNodes.push({
+        ...node,
+        text: text.slice(insertOffset),
+      });
+    }
+
+    return nextNodes.filter((entry) => typeof entry.text !== "string" || entry.text.length > 0);
+  }
 
   if (nodeEnd <= state.startOffset || nodeStart >= state.endOffset) {
     return [node];
@@ -262,7 +298,10 @@ function sortCorrectionsForReverseApply(corrections: ResolvedCorrection[]): Reso
     if (left.location.paragraphIndex !== right.location.paragraphIndex) {
       return right.location.paragraphIndex - left.location.paragraphIndex;
     }
-    return right.location.startOffset - left.location.startOffset;
+    if (left.location.startOffset !== right.location.startOffset) {
+      return right.location.startOffset - left.location.startOffset;
+    }
+    return right.location.endOffset - left.location.endOffset;
   });
 }
 

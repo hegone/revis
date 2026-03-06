@@ -279,6 +279,114 @@ describe("correction-applier service", () => {
     );
   });
 
+  it("applies same-start replacements before insertions in a bulk apply", async () => {
+    vi.mocked(getProofreadJobForUser).mockResolvedValueOnce({
+      success: true,
+      data: {
+        job: {
+          id: "a566223d-db79-4d72-a447-963acb6d8f81",
+          workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+          userId: "173ee39e-f4d7-4ee0-9bd9-c20cc85d6b59",
+          episodeId: "f205315a-334c-4634-a502-840d164f463f",
+          type: "proofread",
+          status: "completed",
+          inputParams: null,
+          inputHash: null,
+          result: {
+            corrections: [
+              {
+                id: "corr-insert",
+                type: "style",
+                severity: "suggestion",
+                location: {
+                  paragraphIndex: 0,
+                  startOffset: 0,
+                  endOffset: 0,
+                },
+                original: "",
+                suggestion: "정말 ",
+                reason: "강조 표현",
+                canAutoFix: false,
+              },
+              {
+                id: "corr-replace",
+                type: "style",
+                severity: "suggestion",
+                location: {
+                  paragraphIndex: 0,
+                  startOffset: 0,
+                  endOffset: 2,
+                },
+                original: "나는",
+                suggestion: "내가",
+                reason: "문맥 보정",
+                canAutoFix: false,
+              },
+            ],
+            skipped: [],
+            stats: {
+              totalErrors: 0,
+              totalSuggestions: 2,
+              totalSkipped: 0,
+            },
+          },
+          model: "gpt-5-nano",
+          tokenUsage: null,
+          error: null,
+          retryCount: 0,
+          maxRetries: 2,
+          createdAt: "2026-03-06T00:00:00.000Z",
+          startedAt: "2026-03-06T00:00:01.000Z",
+          finishedAt: "2026-03-06T00:00:02.000Z",
+          estimatedCostKrw: null,
+        },
+      },
+    });
+    proofreadRepository.getEpisodeForProofread.mockResolvedValue({
+      id: "f205315a-334c-4634-a502-840d164f463f",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      contentText: "나는 왔다",
+      contentJson: {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "나는 왔다" }] }],
+      },
+      version: 4,
+    });
+    proofreadRepository.updateEpisodeContentForProofread.mockResolvedValue({
+      id: "f205315a-334c-4634-a502-840d164f463f",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      contentText: "정말 내가 왔다",
+      contentJson: {
+        type: "doc",
+        content: [{ type: "paragraph", content: [{ type: "text", text: "정말 내가 왔다" }] }],
+      },
+      version: 5,
+    });
+
+    const result = await applyAllCorrectionsForUser(
+      {
+        workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+        episodeId: "f205315a-334c-4634-a502-840d164f463f",
+        jobId: "a566223d-db79-4d72-a447-963acb6d8f81",
+      },
+      context as never,
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: {
+        version: 5,
+        appliedCount: 2,
+      },
+    });
+    expect(proofreadRepository.updateEpisodeContentForProofread).toHaveBeenCalledWith(
+      {} as never,
+      expect.objectContaining({
+        contentText: "정말 내가 왔다",
+      }),
+    );
+  });
+
   it("returns STALE_CORRECTION when source text no longer matches", async () => {
     proofreadRepository.getEpisodeForProofread.mockResolvedValue({
       id: "f205315a-334c-4634-a502-840d164f463f",

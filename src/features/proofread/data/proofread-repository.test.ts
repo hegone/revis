@@ -5,6 +5,7 @@ describe("proofreadRepository", () => {
   it("creates a proofread job and maps the row", async () => {
     const single = vi.fn().mockResolvedValue({
       data: {
+        result_code: "created",
         id: "f996258f-0727-4c0f-9e39-7c46fcddbed2",
         work_id: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
         user_id: "173ee39e-f4d7-4ee0-9bd9-c20cc85d6b59",
@@ -26,15 +27,13 @@ describe("proofreadRepository", () => {
       },
       error: null,
     });
-    const select = vi.fn().mockReturnValue({ single });
-    const insert = vi.fn().mockReturnValue({ select });
-    const from = vi.fn().mockReturnValue({ insert });
+    const rpc = vi.fn().mockReturnValue({ single });
 
     const fakeSupabaseClient = {
-      from,
+      rpc,
     } as unknown as Parameters<typeof proofreadRepository.createProofreadJob>[0];
 
-    const job = await proofreadRepository.createProofreadJob(fakeSupabaseClient, {
+    const result = await proofreadRepository.createProofreadJob(fakeSupabaseClient, {
       workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
       userId: "173ee39e-f4d7-4ee0-9bd9-c20cc85d6b59",
       episodeId: "f205315a-334c-4634-a502-840d164f463f",
@@ -42,14 +41,68 @@ describe("proofreadRepository", () => {
       inputHash: "abc123",
     });
 
-    expect(insert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: "proofread",
+    expect(rpc).toHaveBeenCalledWith("create_proofread_job_if_slot_available", {
+      p_work_id: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      p_episode_id: "f205315a-334c-4634-a502-840d164f463f",
+      p_input_params: { paragraphCount: 2 },
+      p_input_hash: "abc123",
+    });
+    expect(result).toEqual({
+      outcome: "created",
+      job: expect.objectContaining({
         status: "pending",
+        inputParams: { paragraphCount: 2 },
       }),
-    );
-    expect(job.status).toBe("pending");
-    expect(job.inputParams).toEqual({ paragraphCount: 2 });
+    });
+  });
+
+  it("returns a concurrent-limit outcome when the atomic proofread job RPC rejects the slot", async () => {
+    const single = vi.fn().mockResolvedValue({
+      data: {
+        result_code: "concurrent_limit_exceeded",
+        id: null,
+        work_id: null,
+        user_id: null,
+        episode_id: null,
+        type: null,
+        status: null,
+        input_params: null,
+        input_hash: null,
+        result: null,
+        model: null,
+        token_usage: null,
+        error: null,
+        retry_count: null,
+        max_retries: null,
+        created_at: null,
+        started_at: null,
+        finished_at: null,
+        estimated_cost_krw: null,
+      },
+      error: null,
+    });
+    const rpc = vi.fn().mockReturnValue({ single });
+    const fakeSupabaseClient = {
+      rpc,
+    } as unknown as Parameters<typeof proofreadRepository.createProofreadJob>[0];
+
+    const result = await proofreadRepository.createProofreadJob(fakeSupabaseClient, {
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      userId: "173ee39e-f4d7-4ee0-9bd9-c20cc85d6b59",
+      episodeId: "f205315a-334c-4634-a502-840d164f463f",
+      inputParams: { paragraphCount: 2 },
+      inputHash: "abc123",
+    });
+
+    expect(rpc).toHaveBeenCalledWith("create_proofread_job_if_slot_available", {
+      p_work_id: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      p_episode_id: "f205315a-334c-4634-a502-840d164f463f",
+      p_input_hash: "abc123",
+      p_input_params: { paragraphCount: 2 },
+    });
+    expect(result).toEqual({
+      outcome: "concurrent_limit_exceeded",
+    });
   });
 
   it("counts active analysis jobs using pending and running statuses without a proofread-only filter", async () => {

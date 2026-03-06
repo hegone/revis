@@ -37,6 +37,32 @@ describe("proofread service", () => {
     vi.mocked(proofreadRepository.countMonthlyProofreadJobs).mockResolvedValue(0);
   });
 
+  function createPendingProofreadJobResult() {
+    return {
+      outcome: "created" as const,
+      job: {
+        id: "a566223d-db79-4d72-a447-963acb6d8f81",
+        workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+        userId: user.id,
+        episodeId: "f205315a-334c-4634-a502-840d164f463f",
+        type: "proofread" as const,
+        status: "pending" as const,
+        inputParams: null,
+        inputHash: "hash",
+        result: null,
+        model: null,
+        tokenUsage: null,
+        error: null,
+        retryCount: 0,
+        maxRetries: 2,
+        createdAt: "2026-03-06T00:00:00.000Z",
+        startedAt: null,
+        finishedAt: null,
+        estimatedCostKrw: null,
+      },
+    };
+  }
+
   it("does not enforce a monthly proofread quota when the free-plan limit is unset", async () => {
     vi.mocked(proofreadRepository.countMonthlyProofreadJobs).mockResolvedValue(999);
     vi.mocked(proofreadRepository.getEpisodeForProofread).mockResolvedValue({
@@ -46,26 +72,7 @@ describe("proofread service", () => {
       contentJson: { type: "doc" },
       version: 1,
     });
-    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue({
-      id: "a566223d-db79-4d72-a447-963acb6d8f81",
-      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
-      userId: user.id,
-      episodeId: "f205315a-334c-4634-a502-840d164f463f",
-      type: "proofread",
-      status: "pending",
-      inputParams: null,
-      inputHash: "hash",
-      result: null,
-      model: null,
-      tokenUsage: null,
-      error: null,
-      retryCount: 0,
-      maxRetries: 2,
-      createdAt: "2026-03-06T00:00:00.000Z",
-      startedAt: null,
-      finishedAt: null,
-      estimatedCostKrw: null,
-    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue(createPendingProofreadJobResult());
     vi.mocked(llmClient.completeLlm).mockResolvedValue({
       content: JSON.stringify({
         corrections: [],
@@ -128,6 +135,40 @@ describe("proofread service", () => {
     });
   });
 
+  it("returns concurrent-limit error when the atomic job reservation RPC rejects the slot", async () => {
+    vi.mocked(proofreadRepository.getEpisodeForProofread).mockResolvedValue({
+      id: "f205315a-334c-4634-a502-840d164f463f",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      contentText: "그 는 왔다",
+      contentJson: { type: "doc" },
+      version: 1,
+    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue({
+      outcome: "concurrent_limit_exceeded",
+    });
+
+    const result = await requestProofreadForEpisode(
+      {
+        workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+        episodeId: "f205315a-334c-4634-a502-840d164f463f",
+      },
+      { supabaseClient, user, usersRepository, proofreadRepository, llmClient },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "CONCURRENT_LIMIT_EXCEEDED",
+        message: "동시에 실행할 수 있는 교정 작업은 최대 2개입니다.",
+        details: {
+          limit: 2,
+        },
+      },
+    });
+    expect(proofreadRepository.countRunningJobs).not.toHaveBeenCalled();
+    expect(llmClient.completeLlm).not.toHaveBeenCalled();
+  });
+
   it("rejects episode content that exceeds the 50,000-character limit", async () => {
     vi.mocked(proofreadRepository.getEpisodeForProofread).mockResolvedValue({
       id: "f205315a-334c-4634-a502-840d164f463f",
@@ -164,26 +205,7 @@ describe("proofread service", () => {
       contentJson: { type: "doc" },
       version: 1,
     });
-    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue({
-      id: "a566223d-db79-4d72-a447-963acb6d8f81",
-      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
-      userId: user.id,
-      episodeId: "f205315a-334c-4634-a502-840d164f463f",
-      type: "proofread",
-      status: "pending",
-      inputParams: null,
-      inputHash: "hash",
-      result: null,
-      model: null,
-      tokenUsage: null,
-      error: null,
-      retryCount: 0,
-      maxRetries: 2,
-      createdAt: "2026-03-06T00:00:00.000Z",
-      startedAt: null,
-      finishedAt: null,
-      estimatedCostKrw: null,
-    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue(createPendingProofreadJobResult());
     vi.mocked(llmClient.completeLlm).mockResolvedValue({
       content: JSON.stringify({
         corrections: [
@@ -262,26 +284,7 @@ describe("proofread service", () => {
       contentJson: { type: "doc" },
       version: 1,
     });
-    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue({
-      id: "a566223d-db79-4d72-a447-963acb6d8f81",
-      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
-      userId: user.id,
-      episodeId: "f205315a-334c-4634-a502-840d164f463f",
-      type: "proofread",
-      status: "pending",
-      inputParams: null,
-      inputHash: "hash",
-      result: null,
-      model: null,
-      tokenUsage: null,
-      error: null,
-      retryCount: 0,
-      maxRetries: 2,
-      createdAt: "2026-03-06T00:00:00.000Z",
-      startedAt: null,
-      finishedAt: null,
-      estimatedCostKrw: null,
-    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue(createPendingProofreadJobResult());
     vi.mocked(llmClient.completeLlm).mockResolvedValue({
       content: JSON.stringify({
         corrections: [
@@ -350,26 +353,7 @@ describe("proofread service", () => {
       contentJson: { type: "doc" },
       version: 1,
     });
-    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue({
-      id: "a566223d-db79-4d72-a447-963acb6d8f81",
-      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
-      userId: user.id,
-      episodeId: "f205315a-334c-4634-a502-840d164f463f",
-      type: "proofread",
-      status: "pending",
-      inputParams: null,
-      inputHash: "hash",
-      result: null,
-      model: null,
-      tokenUsage: null,
-      error: null,
-      retryCount: 0,
-      maxRetries: 2,
-      createdAt: "2026-03-06T00:00:00.000Z",
-      startedAt: null,
-      finishedAt: null,
-      estimatedCostKrw: null,
-    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue(createPendingProofreadJobResult());
     vi.mocked(llmClient.completeLlm).mockResolvedValue({
       content: JSON.stringify({
         corrections: [],
@@ -430,26 +414,7 @@ describe("proofread service", () => {
       contentJson: { type: "doc" },
       version: 1,
     });
-    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue({
-      id: "a566223d-db79-4d72-a447-963acb6d8f81",
-      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
-      userId: user.id,
-      episodeId: "f205315a-334c-4634-a502-840d164f463f",
-      type: "proofread",
-      status: "pending",
-      inputParams: null,
-      inputHash: "hash",
-      result: null,
-      model: null,
-      tokenUsage: null,
-      error: null,
-      retryCount: 0,
-      maxRetries: 2,
-      createdAt: "2026-03-06T00:00:00.000Z",
-      startedAt: null,
-      finishedAt: null,
-      estimatedCostKrw: null,
-    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue(createPendingProofreadJobResult());
     vi.mocked(llmClient.completeLlm).mockResolvedValue({
       content: JSON.stringify({
         corrections: [
@@ -518,26 +483,7 @@ describe("proofread service", () => {
       contentJson: { type: "doc" },
       version: 1,
     });
-    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue({
-      id: "a566223d-db79-4d72-a447-963acb6d8f81",
-      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
-      userId: user.id,
-      episodeId: "f205315a-334c-4634-a502-840d164f463f",
-      type: "proofread",
-      status: "pending",
-      inputParams: null,
-      inputHash: "hash",
-      result: null,
-      model: null,
-      tokenUsage: null,
-      error: null,
-      retryCount: 0,
-      maxRetries: 2,
-      createdAt: "2026-03-06T00:00:00.000Z",
-      startedAt: null,
-      finishedAt: null,
-      estimatedCostKrw: null,
-    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue(createPendingProofreadJobResult());
     vi.mocked(llmClient.completeLlm).mockRejectedValue(
       new LlmClientError("LLM_RATE_LIMIT", "Rate limit exceeded"),
     );
@@ -577,26 +523,7 @@ describe("proofread service", () => {
       contentJson: { type: "doc" },
       version: 1,
     });
-    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue({
-      id: "a566223d-db79-4d72-a447-963acb6d8f81",
-      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
-      userId: user.id,
-      episodeId: "f205315a-334c-4634-a502-840d164f463f",
-      type: "proofread",
-      status: "pending",
-      inputParams: null,
-      inputHash: "hash",
-      result: null,
-      model: null,
-      tokenUsage: null,
-      error: null,
-      retryCount: 0,
-      maxRetries: 2,
-      createdAt: "2026-03-06T00:00:00.000Z",
-      startedAt: null,
-      finishedAt: null,
-      estimatedCostKrw: null,
-    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue(createPendingProofreadJobResult());
     vi.mocked(llmClient.completeLlm)
       .mockRejectedValueOnce(
         new LlmClientError("LLM_REQUEST_FAILED", "transport failed"),
@@ -657,26 +584,7 @@ describe("proofread service", () => {
       contentJson: { type: "doc" },
       version: 1,
     });
-    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue({
-      id: "a566223d-db79-4d72-a447-963acb6d8f81",
-      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
-      userId: user.id,
-      episodeId: "f205315a-334c-4634-a502-840d164f463f",
-      type: "proofread",
-      status: "pending",
-      inputParams: null,
-      inputHash: "hash",
-      result: null,
-      model: null,
-      tokenUsage: null,
-      error: null,
-      retryCount: 0,
-      maxRetries: 2,
-      createdAt: "2026-03-06T00:00:00.000Z",
-      startedAt: null,
-      finishedAt: null,
-      estimatedCostKrw: null,
-    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue(createPendingProofreadJobResult());
     vi.mocked(llmClient.completeLlm)
       .mockResolvedValueOnce({
         content: JSON.stringify({
@@ -795,26 +703,7 @@ describe("proofread service", () => {
       contentJson: { type: "doc" },
       version: 1,
     });
-    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue({
-      id: "a566223d-db79-4d72-a447-963acb6d8f81",
-      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
-      userId: user.id,
-      episodeId: "f205315a-334c-4634-a502-840d164f463f",
-      type: "proofread",
-      status: "pending",
-      inputParams: null,
-      inputHash: "hash",
-      result: null,
-      model: null,
-      tokenUsage: null,
-      error: null,
-      retryCount: 0,
-      maxRetries: 2,
-      createdAt: "2026-03-06T00:00:00.000Z",
-      startedAt: null,
-      finishedAt: null,
-      estimatedCostKrw: null,
-    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue(createPendingProofreadJobResult());
     vi.mocked(llmClient.completeLlm)
       .mockResolvedValueOnce({
         content: JSON.stringify({
@@ -881,26 +770,7 @@ describe("proofread service", () => {
       contentJson: { type: "doc" },
       version: 1,
     });
-    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue({
-      id: "a566223d-db79-4d72-a447-963acb6d8f81",
-      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
-      userId: user.id,
-      episodeId: "f205315a-334c-4634-a502-840d164f463f",
-      type: "proofread",
-      status: "pending",
-      inputParams: null,
-      inputHash: "hash",
-      result: null,
-      model: null,
-      tokenUsage: null,
-      error: null,
-      retryCount: 0,
-      maxRetries: 2,
-      createdAt: "2026-03-06T00:00:00.000Z",
-      startedAt: null,
-      finishedAt: null,
-      estimatedCostKrw: null,
-    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue(createPendingProofreadJobResult());
     vi.mocked(llmClient.completeLlm)
       .mockResolvedValueOnce({
         content: JSON.stringify({

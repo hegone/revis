@@ -447,24 +447,6 @@ export async function requestProofreadForEpisode(
     )) ?? "free";
     const limits = PLAN_LIMITS[plan];
     const monthRange = getMonthRange(new Date());
-    const activeJobs = await repository.countRunningJobs(
-      context.supabaseClient,
-      context.user.id,
-    );
-    if (activeJobs >= MAX_CONCURRENT_PROOFREAD_JOBS) {
-      return {
-        success: false,
-        error: {
-          code: "CONCURRENT_LIMIT_EXCEEDED",
-          message: "동시에 실행할 수 있는 교정 작업은 최대 2개입니다.",
-          details: {
-            limit: MAX_CONCURRENT_PROOFREAD_JOBS,
-            current: activeJobs,
-          },
-        },
-      };
-    }
-
     if (
       limits.maxProofreadJobsPerMonth !== null &&
       limits.maxProofreadJobsPerMonth !== Infinity
@@ -525,7 +507,7 @@ export async function requestProofreadForEpisode(
     const chunks = buildProofreadChunks(indexedParagraphs);
     const warnings = createProofreadWarnings(episode.contentText.length, chunks.length);
 
-    const job = await repository.createProofreadJob(context.supabaseClient, {
+    const createJobResult = await repository.createProofreadJob(context.supabaseClient, {
       workId: input.workId,
       userId: context.user.id,
       episodeId: input.episodeId,
@@ -537,6 +519,21 @@ export async function requestProofreadForEpisode(
       },
       inputHash: buildProofreadInputHash(episode.contentText),
     });
+
+    if (createJobResult.outcome === "concurrent_limit_exceeded") {
+      return {
+        success: false,
+        error: {
+          code: "CONCURRENT_LIMIT_EXCEEDED",
+          message: "동시에 실행할 수 있는 교정 작업은 최대 2개입니다.",
+          details: {
+            limit: MAX_CONCURRENT_PROOFREAD_JOBS,
+          },
+        },
+      };
+    }
+
+    const job = createJobResult.job;
 
     const pipelineResult = await executeProofreadPipeline(
       job,

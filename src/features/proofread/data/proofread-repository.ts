@@ -26,6 +26,37 @@ const proofreadEpisodeRecordSchema = z.object({
   version: z.number().int().positive(),
 });
 
+const createdProofreadJobRpcResultSchema = analysisJobRecordSchema.extend({
+  result_code: z.literal("created"),
+});
+
+const concurrentLimitExceededProofreadJobRpcResultSchema = z.object({
+  result_code: z.literal("concurrent_limit_exceeded"),
+  id: z.null(),
+  work_id: z.null(),
+  user_id: z.null(),
+  episode_id: z.null(),
+  type: z.null(),
+  status: z.null(),
+  input_params: z.null(),
+  input_hash: z.null(),
+  result: z.null(),
+  model: z.null(),
+  token_usage: z.null(),
+  error: z.null(),
+  retry_count: z.null(),
+  max_retries: z.null(),
+  created_at: z.null(),
+  started_at: z.null(),
+  finished_at: z.null(),
+  estimated_cost_krw: z.null(),
+});
+
+const createProofreadJobRpcResultSchema = z.discriminatedUnion("result_code", [
+  createdProofreadJobRpcResultSchema,
+  concurrentLimitExceededProofreadJobRpcResultSchema,
+]);
+
 function mapAnalysisJobRecord(
   record: z.infer<typeof analysisJobRecordSchema>,
 ): AnalysisJob {
@@ -68,6 +99,15 @@ export interface ProofreadEpisodeSource {
   version: number;
 }
 
+export type CreateProofreadJobResult =
+  | {
+    outcome: "created";
+    job: AnalysisJob;
+  }
+  | {
+    outcome: "concurrent_limit_exceeded";
+  };
+
 export interface ProofreadRepository {
   createProofreadJob: (
     supabaseClient: ServerSupabaseClient,
@@ -78,7 +118,7 @@ export interface ProofreadRepository {
       inputParams?: Record<string, unknown>;
       inputHash?: string;
     },
-  ) => Promise<AnalysisJob>;
+  ) => Promise<CreateProofreadJobResult>;
   getProofreadJob: (
     supabaseClient: ServerSupabaseClient,
     jobId: string,
@@ -119,17 +159,12 @@ export interface ProofreadRepository {
 export const proofreadRepository: ProofreadRepository = {
   async createProofreadJob(supabaseClient, input) {
     const { data, error } = await supabaseClient
-      .from("analysis_jobs")
-      .insert({
-        work_id: input.workId,
-        user_id: input.userId,
-        episode_id: input.episodeId,
-        type: "proofread",
-        status: "pending",
-        input_params: input.inputParams ?? null,
-        input_hash: input.inputHash ?? null,
+      .rpc("create_proofread_job_if_slot_available", {
+        p_work_id: input.workId,
+        p_episode_id: input.episodeId,
+        p_input_params: input.inputParams ?? null,
+        p_input_hash: input.inputHash ?? null,
       })
-      .select(ANALYSIS_JOB_SELECT_COLUMNS)
       .single();
 
     if (error) {
@@ -140,7 +175,7 @@ export const proofreadRepository: ProofreadRepository = {
       );
     }
 
-    const parsed = analysisJobRecordSchema.safeParse(data);
+    const parsed = createProofreadJobRpcResultSchema.safeParse(data);
     if (!parsed.success) {
       throw new RepositoryError(
         "PROOFREAD_JOB_CREATE_PARSE_FAILED",
@@ -148,7 +183,16 @@ export const proofreadRepository: ProofreadRepository = {
       );
     }
 
-    return mapAnalysisJobRecord(parsed.data);
+    if (parsed.data.result_code === "concurrent_limit_exceeded") {
+      return {
+        outcome: "concurrent_limit_exceeded",
+      };
+    }
+
+    return {
+      outcome: "created",
+      job: mapAnalysisJobRecord(parsed.data),
+    };
   },
 
   async getProofreadJob(supabaseClient, jobId) {

@@ -289,7 +289,7 @@ OpenAI Chat Completion API 래퍼를 구현한다. embedding-client.ts 패턴을
 - [x] LLM이 문단 인덱스 + 문자 오프셋을 정확히 산출하는지 검증 필요 → 서버에서 원문 substring 대조로 실패 처리
 - [x] 50,000자 회차의 경우 토큰 한도 초과 가능 → 25,000자 문단 단위 초기 청킹으로 1차 대응
 - [ ] ProseMirror JSON 내 텍스트 치환 시 마크(bold, italic) 경계 처리 → edge case 테스트 필수
-- [ ] 무료 플랜 한도/동시 2잡 제한은 아직 서비스 레이어 선조회 기반이라 병렬 요청에서 원자적이지 않음 → follow-up `REV-95`
+- [ ] 무료 플랜 월 한도는 현재 미정이라 서버 강제가 꺼져 있음. 숫자를 다시 강제할 때는 DB 원자성까지 함께 확정 필요 → follow-up `REV-95`
 - [x] 동시에 여러 교정을 수락할 때 오프셋 drift 문제 → 역순 적용으로 처리
 
 ## Rollback Plan
