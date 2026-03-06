@@ -1,12 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowLeft, Trash2 } from "lucide-react";
+import { ArrowLeft, MoreHorizontal, Trash2, Loader2, Check, AlertTriangle } from "lucide-react";
 import type { CodexEntry } from "@/core/types/codex";
 import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
 import { EditableText, EditableSelect } from "@/features/codex/ui/components/editable-field";
 import { GRADE_OPTIONS } from "@/features/codex/ui/codex-constants";
 import type { CodexSaveState } from "@/features/codex/ui/hooks/use-codex-auto-save";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/core/ui/dropdown-menu";
 import { cn } from "@/core/utils/cn";
 
 interface EntryHeroProps {
@@ -21,23 +27,6 @@ interface EntryHeroProps {
   onDeleteClick: () => void;
 }
 
-const GRADE_GRADIENT_COLORS: Record<string, string> = {
-  F: "from-ink-muted/5 to-transparent",
-  E: "from-info/5 to-transparent",
-  D: "from-success/8 to-transparent",
-  C: "from-info/8 to-transparent",
-  B: "from-purple/8 to-transparent",
-  A: "from-warning/10 to-transparent",
-  S: "from-coral/10 to-transparent",
-  SS: "from-coral/15 to-transparent",
-  SSS: "from-coral/20 to-transparent",
-};
-
-function getGradientColor(grade: string | undefined): string {
-  if (!grade) return "from-border/20 to-transparent";
-  return GRADE_GRADIENT_COLORS[grade] ?? "from-border/20 to-transparent";
-}
-
 const GRADE_SELECT_OPTIONS = GRADE_OPTIONS.map((g) => ({
   value: g,
   label: g,
@@ -48,28 +37,39 @@ const STATUS_OPTIONS = [
   { value: "draft", label: "초안" },
 ];
 
+const GRADE_TEXT_COLORS: Record<string, string> = {
+  F: "text-ink-muted",
+  E: "text-info",
+  D: "text-success",
+  C: "text-info",
+  B: "text-purple",
+  A: "text-warning",
+  S: "text-coral",
+  SS: "text-warning",
+  SSS: "text-coral-dark",
+  "?": "text-ink-muted",
+};
+
 function SaveStatusIndicator({ saveState }: { saveState: CodexSaveState }) {
   if (saveState === "idle") return null;
-
-  const label: Record<CodexSaveState, string> = {
-    idle: "",
-    dirty: "변경됨",
-    saving: "저장 중...",
-    saved: "저장됨",
-    error: "오류",
-  };
 
   return (
     <span
       className={cn(
-        "text-xs transition-opacity duration-300",
+        "inline-flex items-center gap-1 text-xs transition-opacity duration-300",
         saveState === "saved" && "text-success",
         saveState === "saving" && "text-ink-muted",
         saveState === "dirty" && "text-warning",
         saveState === "error" && "text-error",
       )}
     >
-      {label[saveState]}
+      {saveState === "saving" && <Loader2 size={12} className="animate-spin" />}
+      {saveState === "saved" && <Check size={12} />}
+      {saveState === "error" && <AlertTriangle size={12} />}
+      {saveState === "dirty" && "변경됨"}
+      {saveState === "saving" && "저장 중..."}
+      {saveState === "saved" && "저장됨"}
+      {saveState === "error" && "저장 오류"}
     </span>
   );
 }
@@ -88,109 +88,148 @@ export function EntryHero({
   const grade = (entry.attributes.grade as string) ?? "?";
 
   return (
-    <div className="mb-8">
-      {/* Gradient strip */}
-      <div className={cn("relative h-28 rounded-t-xl bg-gradient-to-b", getGradientColor(grade !== "?" ? grade : undefined))}>
-        {/* Save status + delete in top-right */}
-        <div className="absolute right-4 top-4 flex items-center gap-2">
-          <SaveStatusIndicator saveState={saveState} />
-          <button
-            type="button"
-            onClick={onDeleteClick}
-            className="rounded-md p-1.5 text-ink-muted transition-colors duration-150 hover:bg-error/10 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
-            aria-label={`${entry.name} 삭제`}
-          >
-            <Trash2 size={16} />
-          </button>
-        </div>
+    <div className="mb-12">
+      {/* Navigation + actions */}
+      <div className="mb-8 flex items-center justify-between">
+        <Link
+          href={`/codex/${workId}`}
+          className="flex items-center gap-1 rounded text-sm text-ink-muted transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
+        >
+          <ArrowLeft size={14} />
+          코덱스
+        </Link>
 
-        {/* Avatar at bottom edge */}
-        <div className="absolute -bottom-10 left-8">
-          <div className="flex h-20 w-20 items-center justify-center rounded-2xl border-4 border-surface bg-surface shadow-lg">
-            <CategoryIcon category={entry.category} size={36} showBackground />
-          </div>
+        <div className="flex items-center gap-3">
+          <SaveStatusIndicator saveState={saveState} />
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button
+                type="button"
+                className="rounded-md p-1.5 text-ink-muted transition-colors duration-150 hover:bg-bg-alt hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
+                aria-label="더보기"
+              >
+                <MoreHorizontal size={16} />
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                onClick={onDeleteClick}
+                className="text-error focus:text-error"
+              >
+                <Trash2 size={14} />
+                삭제
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
-      {/* Content below gradient */}
-      <div className="pt-14 px-8">
-        {/* Breadcrumb */}
-        <div className="mb-3 flex items-center gap-1.5 text-sm text-ink-muted">
-          <Link
-            href={`/codex/${workId}`}
-            className="flex items-center gap-1 rounded transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
-          >
-            <ArrowLeft size={14} />
-            코덱스
-          </Link>
-          <span>·</span>
-          <span>{getCategoryLabel(entry.category)}</span>
-        </div>
+      {/* Category overline */}
+      <div className="mb-3 flex items-center gap-2">
+        <CategoryIcon category={entry.category} size={14} />
+        <span className="text-[11px] font-medium uppercase tracking-[0.15em] text-ink-muted">
+          {getCategoryLabel(entry.category)}
+        </span>
+      </div>
 
-        {/* Name */}
+      {/* Name */}
+      <EditableText
+        value={entry.name}
+        onChange={onNameChange}
+        as="h1"
+        className="text-3xl font-bold font-serif tracking-tight"
+        placeholder="항목 이름..."
+      />
+
+      {/* Accent stroke */}
+      <div className="mt-3 h-[2px] w-12 rounded-full bg-coral/30" />
+
+      {/* Description */}
+      <div className="mt-5">
         <EditableText
-          value={entry.name}
-          onChange={onNameChange}
-          as="h1"
-          className="text-3xl font-bold font-serif"
-          placeholder="항목 이름..."
+          value={entry.description ?? ""}
+          onChange={onDescriptionChange}
+          placeholder="한 줄 설명을 입력하세요..."
+          className="text-[15px] leading-relaxed text-ink-light"
+        />
+      </div>
+
+      {/* Meta line — inline, typographic */}
+      <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
+        <EditableSelect
+          value={grade}
+          options={GRADE_SELECT_OPTIONS}
+          onChange={onGradeChange}
+          renderTrigger={() => (
+            <span className="inline-flex items-center gap-1 transition-opacity hover:opacity-70">
+              <span className={cn("font-mono font-bold", GRADE_TEXT_COLORS[grade] ?? "text-ink-muted")}>
+                {grade}
+              </span>
+              <span className="text-ink-muted">등급</span>
+            </span>
+          )}
         />
 
-        {/* Badges row */}
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <EditableSelect
-            value={grade}
-            options={GRADE_SELECT_OPTIONS}
-            onChange={onGradeChange}
-          />
+        <span className="text-ink-muted" aria-hidden>·</span>
 
-          <EditableSelect
-            value={entry.status}
-            options={STATUS_OPTIONS}
-            onChange={(status) => onStatusChange(status as "confirmed" | "draft")}
-          />
+        <EditableSelect
+          value={entry.status}
+          options={STATUS_OPTIONS}
+          onChange={(status) => onStatusChange(status as "confirmed" | "draft")}
+          renderTrigger={() => (
+            <span className="inline-flex items-center gap-1.5 transition-opacity hover:opacity-70">
+              <span className={cn(
+                "h-1.5 w-1.5 rounded-full",
+                entry.status === "confirmed" ? "bg-success" : "bg-warning",
+              )} />
+              <span className={cn(
+                "font-medium",
+                entry.status === "confirmed" ? "text-success" : "text-warning",
+              )}>
+                {entry.status === "confirmed" ? "확정" : "초안"}
+              </span>
+            </span>
+          )}
+        />
 
-          {/* Episode range chip */}
-          <div className="flex items-center gap-1 rounded-lg border border-border bg-surface px-2.5 py-1 text-sm">
-            <input
-              type="number"
-              value={entry.firstEpisode ?? ""}
-              onChange={(e) =>
-                onEpisodeRangeChange(
-                  e.target.value ? Number(e.target.value) : null,
-                  entry.lastEpisode ?? null,
-                )
-              }
-              placeholder="시작"
-              aria-label="시작 회차"
-              className="w-14 rounded border-none bg-transparent text-center text-sm text-ink outline-none focus:ring-2 focus:ring-coral/20 focus:rounded placeholder:text-ink-muted"
-            />
-            <span className="text-ink-muted">–</span>
-            <input
-              type="number"
-              value={entry.lastEpisode ?? ""}
-              onChange={(e) =>
-                onEpisodeRangeChange(
-                  entry.firstEpisode ?? null,
-                  e.target.value ? Number(e.target.value) : null,
-                )
-              }
-              placeholder="끝"
-              aria-label="끝 회차"
-              className="w-14 rounded border-none bg-transparent text-center text-sm text-ink outline-none focus:ring-2 focus:ring-coral/20 focus:rounded placeholder:text-ink-muted"
-            />
-            <span className="text-ink-muted">화</span>
-          </div>
-        </div>
+        <span className="text-ink-muted" aria-hidden>·</span>
 
-        {/* Description — always visible */}
-        <div className="mt-4">
-          <EditableText
-            value={entry.description ?? ""}
-            onChange={onDescriptionChange}
-            placeholder="설명을 입력하세요..."
-            className="text-base leading-relaxed text-ink-light"
+        <div className="flex items-center gap-1 text-ink-muted">
+          <input
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            value={entry.firstEpisode ?? ""}
+            onChange={(e) => {
+              const val = e.target.value;
+              onEpisodeRangeChange(
+                val ? Number(val) : null,
+                entry.lastEpisode ?? null,
+              );
+            }}
+            placeholder="?"
+            aria-label="시작 회차"
+            className="w-8 bg-transparent text-center font-mono text-sm text-ink outline-none border-b border-transparent transition-colors hover:border-ink-muted focus:border-coral placeholder:text-ink-muted"
           />
+          <span>–</span>
+          <input
+            type="text"
+            inputMode="numeric"
+            pattern="[0-9]*"
+            value={entry.lastEpisode ?? ""}
+            onChange={(e) => {
+              const val = e.target.value;
+              onEpisodeRangeChange(
+                entry.firstEpisode ?? null,
+                val ? Number(val) : null,
+              );
+            }}
+            placeholder="?"
+            aria-label="끝 회차"
+            className="w-8 bg-transparent text-center font-mono text-sm text-ink outline-none border-b border-transparent transition-colors hover:border-ink-muted focus:border-coral placeholder:text-ink-muted"
+          />
+          <span className="text-sm">화</span>
         </div>
       </div>
     </div>

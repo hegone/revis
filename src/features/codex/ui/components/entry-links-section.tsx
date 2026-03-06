@@ -11,6 +11,16 @@ import type {
   RelationPresetKey,
 } from "@/core/types/codex";
 import { Button } from "@/core/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/core/ui/alert-dialog";
 import { logger } from "@/core/utils/logger";
 import { useToast } from "@/core/ui/toast";
 import { CategoryIcon } from "@/features/codex/ui/components/category-icon";
@@ -77,6 +87,7 @@ export function EntryLinksSection({
   const [modalMode, setModalMode] = useState<"create" | "edit">("create");
   const [editingLink, setEditingLink] = useState<CodexEntryLinkWithDetails | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [deletingLinkId, setDeletingLinkId] = useState<string | null>(null);
   const { addToast } = useToast();
   const entryId = entry.id;
 
@@ -200,31 +211,30 @@ export function EntryLinksSection({
     [workId, entryId, editingLink, links, onLinksChange, addToast],
   );
 
-  const handleDelete = useCallback(
-    async (linkId: string) => {
-      const confirmed = window.confirm("이 관계를 삭제하시겠습니까?");
-      if (!confirmed) return;
-
+  const handleDeleteConfirm = useCallback(
+    async () => {
+      if (!deletingLinkId) return;
       setIsSubmitting(true);
       try {
-        const actionResult = await deleteEntryLinkAction({ workId, linkId });
+        const actionResult = await deleteEntryLinkAction({ workId, linkId: deletingLinkId });
         if (!actionResult.success) {
           addToast(actionResult.error.message, "error");
           return;
         }
-        onLinksChange(links.filter((l) => l.id !== linkId));
+        onLinksChange(links.filter((l) => l.id !== deletingLinkId));
       } catch (error) {
         logger.error(
           "codex_entry_links_section.delete_failed",
-          { workId, entryId, linkId },
+          { workId, entryId, linkId: deletingLinkId },
           error,
         );
         addToast("관계 삭제 중 오류가 발생했습니다.", "error");
       } finally {
         setIsSubmitting(false);
+        setDeletingLinkId(null);
       }
     },
-    [workId, entryId, links, onLinksChange, addToast],
+    [workId, entryId, deletingLinkId, links, onLinksChange, addToast],
   );
 
   /** Resolve direction-aware display label and the other entry's info */
@@ -292,7 +302,7 @@ export function EntryLinksSection({
           </button>
           <button
             type="button"
-            onClick={() => handleDelete(link.id)}
+            onClick={() => setDeletingLinkId(link.id)}
             disabled={isSubmitting}
             className="rounded p-1 text-ink-muted transition-colors duration-150 hover:bg-error/10 hover:text-error focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
             aria-label="관계 삭제"
@@ -363,6 +373,24 @@ export function EntryLinksSection({
           preselectedToEntryId={preselectedToEntryId}
         />
       )}
+
+      <AlertDialog open={deletingLinkId !== null} onOpenChange={(open) => { if (!open) setDeletingLinkId(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>관계 삭제</AlertDialogTitle>
+            <AlertDialogDescription>
+              이 관계를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isSubmitting}>취소</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteConfirm} disabled={isSubmitting}>
+              <Trash2 size={14} />
+              삭제
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </CollapsibleSection>
   );
 }

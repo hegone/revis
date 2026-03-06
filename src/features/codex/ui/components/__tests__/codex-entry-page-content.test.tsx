@@ -144,7 +144,7 @@ describe("CodexEntryPageContent", () => {
     expect(screen.getByText("코덱스")).toBeInTheDocument();
   });
 
-  it("shows inline delete confirmation on delete click", async () => {
+  it("shows delete dialog when delete is triggered from menu", async () => {
     render(
       <ToastProvider>
       <CodexEntryPageContent
@@ -157,8 +157,12 @@ describe("CodexEntryPageContent", () => {
       />
       </ToastProvider>,
     );
-    await userEvent.click(screen.getByLabelText("강해린 삭제"));
-    expect(screen.getByText(/정말 삭제하시겠습니까/)).toBeInTheDocument();
+    // Open the "더보기" dropdown menu
+    await userEvent.click(screen.getByLabelText("더보기"));
+    // Click "삭제" in the dropdown
+    await userEvent.click(screen.getByText("삭제"));
+    expect(screen.getByText("항목 삭제")).toBeInTheDocument();
+    expect(screen.getByText(/삭제하시겠습니까/)).toBeInTheDocument();
   });
 
   it("renders category label", () => {
@@ -177,7 +181,7 @@ describe("CodexEntryPageContent", () => {
     expect(screen.getAllByText("등장인물").length).toBeGreaterThanOrEqual(1);
   });
 
-  it("keeps episode 0 range visible in sidebar and link rows", () => {
+  it("keeps episode 0 range visible in link rows", () => {
     render(
       <ToastProvider>
       <CodexEntryPageContent
@@ -191,7 +195,7 @@ describe("CodexEntryPageContent", () => {
       </ToastProvider>,
     );
 
-    expect(screen.getByText("프롤로그 – 3화")).toBeInTheDocument();
+    // Link row compact format
     expect(screen.getByText("프롤로그–3화")).toBeInTheDocument();
   });
 });

@@ -225,6 +225,8 @@ interface EditableSelectProps {
   options: SelectOption[];
   onChange: (value: string) => void;
   className?: string;
+  /** Custom trigger content — receives the current label. When provided, replaces the default text button. */
+  renderTrigger?: (label: string) => React.ReactNode;
 }
 
 export function EditableSelect({
@@ -232,6 +234,7 @@ export function EditableSelect({
   options,
   onChange,
   className,
+  renderTrigger,
 }: EditableSelectProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -257,10 +260,18 @@ export function EditableSelect({
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="rounded-md px-2 py-0.5 text-sm font-medium transition-colors duration-150 hover:bg-bg-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
+        className={cn(
+          "transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50",
+          !renderTrigger && "rounded-md px-2 py-0.5 text-sm font-medium hover:bg-bg-alt",
+          renderTrigger && "cursor-pointer rounded-md hover:opacity-80",
+        )}
       >
-        <span>{currentLabel}</span>
-        <span aria-hidden="true"> ▾</span>
+        {renderTrigger ? renderTrigger(currentLabel) : (
+          <>
+            <span>{currentLabel}</span>
+            <span aria-hidden="true"> ▾</span>
+          </>
+        )}
       </button>
       {open && (
         <div role="listbox" className="absolute left-0 top-full z-20 mt-1 min-w-[120px] rounded-lg border border-border bg-surface py-1 shadow-md">
