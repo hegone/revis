@@ -298,7 +298,7 @@
 
 - **Affected files:**
   - Create: `src/features/codex/ui/components/__tests__/` (컴포넌트별)
-  - Create: `src/features/codex/ui/hooks/__tests__/use-codex-filters.test.ts`
+  - Create: `src/features/codex/ui/hooks/__tests__/use-codex-filters.dom.test.ts`
 - **Scope:**
   - **컴포넌트 테스트 (React Testing Library):**
     - GradeBadge: 등급별 올바른 색상/텍스트 렌더링

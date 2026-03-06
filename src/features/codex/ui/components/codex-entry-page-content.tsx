@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { Trash2, X, Plus, Check, Quote } from "lucide-react";
+import { X, Plus, Check, Quote, Trash2 } from "lucide-react";
 import type {
   CodexCategory,
   CodexEntry,
@@ -14,7 +14,18 @@ import type {
   RelationPreset,
 } from "@/core/types/codex";
 import { cn } from "@/core/utils/cn";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/core/ui/alert-dialog";
 import { useCodexAutoSave } from "@/features/codex/ui/hooks/use-codex-auto-save";
+import { logger } from "@/core/utils/logger";
 import { EditableText, EditableTextarea } from "./editable-field";
 import { CollapsibleSection } from "./collapsible-section";
 import { PillInput } from "./pill-input";
@@ -107,21 +118,53 @@ function ChangelogTimeline({ changelog }: { changelog: CodexChangelog[] }) {
   );
 }
 
-// ─── Attribute Card ─────────────────────────────────────────────────
+// ─── Empty State Onboarding ─────────────────────────────────────────
 
-function AttributeCard({
-  label,
-  children,
+function EntryOnboarding({
+  entry,
+  categoryFields,
 }: {
-  label: string;
-  children: React.ReactNode;
+  entry: CodexEntry;
+  categoryFields: { key: string; label: string }[];
 }) {
+  const isCharacter = entry.category === "character";
+
+  const filledAttributes = categoryFields.filter((field) => {
+    const val = entry.attributes[field.key];
+    if (Array.isArray(val)) return val.length > 0;
+    return val !== undefined && val !== null && val !== "";
+  });
+
+  const hasSpeech = isCharacter && entry.speechSamples.length > 0;
+  const hasDescription = !!entry.description;
+  const totalSteps = categoryFields.length + (isCharacter ? 1 : 0) + 1;
+  const completedSteps = filledAttributes.length + (hasSpeech ? 1 : 0) + (hasDescription ? 1 : 0);
+
+  if (completedSteps >= totalSteps || completedSteps > 0) return null;
+
+  const steps = [
+    { label: "한 줄 설명", hint: "이 항목을 한 마디로" },
+    ...categoryFields.map((f) => ({ label: f.label, hint: `${f.label}을(를) 설정해보세요` })),
+    ...(isCharacter ? [{ label: "대사 샘플", hint: "말투의 기준점" }] : []),
+  ];
+
   return (
-    <div className="rounded-xl border border-border bg-surface p-5">
-      <div className="mb-3 flex items-center gap-2">
-        <span className="text-sm font-semibold text-ink">{label}</span>
+    <div className="mb-10 border-l-2 border-coral/30 pl-5">
+      <p className="mb-3 text-sm font-semibold text-ink">
+        설정을 채워보세요
+      </p>
+      <div className="space-y-1.5">
+        {steps.map((step) => (
+          <div key={step.label} className="flex items-center gap-2 text-xs text-ink-muted">
+            <div className="h-1.5 w-1.5 rounded-full bg-coral/40" />
+            <span className="font-medium text-ink-light">{step.label}</span>
+            <span className="text-ink-muted">— {step.hint}</span>
+          </div>
+        ))}
       </div>
-      {children}
+      <p className="mt-3 text-[11px] text-ink-muted">
+        각 필드를 클릭해서 바로 작성할 수 있습니다
+      </p>
     </div>
   );
 }
@@ -144,7 +187,7 @@ export function CodexEntryPageContent({
   const [links, setLinks] = useState<CodexEntryLinkWithDetails[]>(initialLinks);
   const [allEntries, setAllEntries] = useState<CodexEntry[]>(initialAllEntries);
   const [suggestions, setSuggestions] = useState<CodexSuggestion[]>(pendingSuggestions);
-  const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
   // Quick-create modal state
@@ -204,7 +247,7 @@ export function CodexEntryPageContent({
       router.push(`/codex/${workId}`);
     } else {
       setIsDeleting(false);
-      setDeleteConfirm(false);
+      setDeleteDialogOpen(false);
     }
   }, [workId, localEntry.id, router]);
 
@@ -243,24 +286,70 @@ export function CodexEntryPageContent({
     ) => {
       setSuggestions((prev) => prev.filter((s) => s.id !== suggestionId));
       if (newLink) {
-        // The server action returns full link details; cast to match state type
-        setLinks((prev) => [newLink as CodexEntryLinkWithDetails, ...prev]);
+        const fromEntry = newLink.fromEntryId === localEntry.id
+          ? localEntry
+          : allEntries.find((entry) => entry.id === newLink.fromEntryId);
+        const toEntry = allEntries.find((entry) => entry.id === newLink.toEntryId);
+
+        if (!fromEntry || !toEntry) {
+          logger.warn("codex_entry_page_content.suggestion_link_missing_details", {
+            workId,
+            suggestionId,
+            fromEntryId: newLink.fromEntryId,
+            toEntryId: newLink.toEntryId,
+          });
+          return;
+        }
+
+        setLinks((prev) => [
+          {
+            ...newLink,
+            fromEntry: {
+              id: fromEntry.id,
+              name: fromEntry.name,
+              category: fromEntry.category,
+            },
+            toEntry: {
+              id: toEntry.id,
+              name: toEntry.name,
+              category: toEntry.category,
+            },
+          },
+          ...prev,
+        ]);
       }
     },
-    [],
+    [allEntries, localEntry, workId],
   );
 
   // ─── Derived Data ───────────────────────────────────────────────
 
-  const categoryFields = CATEGORY_FIELDS[localEntry.category] ?? [];
+  const categoryFields = useMemo(
+    () => CATEGORY_FIELDS[localEntry.category] ?? [],
+    [localEntry.category],
+  );
   const isCharacter = localEntry.category === "character";
+
+  // Separate short fields (single-line text) from rich fields (pills, multiline)
+  const { shortFields, richFields } = useMemo(() => {
+    const short: typeof categoryFields = [];
+    const rich: typeof categoryFields = [];
+    for (const field of categoryFields) {
+      if (field.pills || field.multiline) {
+        rich.push(field);
+      } else {
+        short.push(field);
+      }
+    }
+    return { shortFields: short, richFields: rich };
+  }, [categoryFields]);
 
   return (
     <main className="flex min-h-0 flex-1">
       {/* Main column */}
       <div className="min-w-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-4xl px-8 py-6">
-          {/* ─── Entry Hero ───────────────────────────────── */}
+        <div className="mx-auto max-w-3xl px-8 py-8">
+          {/* ─── Entry Hero (compact) ──────────────────── */}
           <EntryHero
             entry={localEntry}
             workId={workId}
@@ -272,42 +361,50 @@ export function CodexEntryPageContent({
             onEpisodeRangeChange={(first, last) =>
               updateField({ firstEpisode: first, lastEpisode: last })
             }
-            onDeleteClick={() => setDeleteConfirm(true)}
+            onDeleteClick={() => setDeleteDialogOpen(true)}
           />
 
-          {/* ─── Delete Confirmation Bar ──────────────────── */}
-          {deleteConfirm && (
-            <div className="mb-6 flex items-center gap-3 rounded-lg border border-error/50 bg-error/10 px-4 py-3 animate-slide-up">
-              <p className="flex-1 text-sm text-error">
-                <strong>{localEntry.name}</strong>을(를) 정말 삭제하시겠습니까?
-              </p>
-              <button
-                type="button"
-                onClick={() => setDeleteConfirm(false)}
-                className="flex items-center gap-1 rounded-md px-3 py-1.5 text-xs text-ink-muted hover:bg-surface"
-              >
-                <X size={12} />
-                취소
-              </button>
-              <button
-                type="button"
-                onClick={handleDelete}
-                disabled={isDeleting}
-                className="flex items-center gap-1 rounded-md bg-error px-3 py-1.5 text-xs text-white hover:bg-error/90 disabled:opacity-50"
-              >
-                <Trash2 size={12} />
-                삭제
-              </button>
+          {/* ─── Empty State Onboarding ────────────────── */}
+          <EntryOnboarding entry={localEntry} categoryFields={categoryFields} />
+
+          {/* ─── Short Fields ────────────────────────────── */}
+          {shortFields.length > 0 && (
+            <div className="mb-10">
+              {shortFields.map((field) => {
+                const fieldValue = localEntry.attributes[field.key];
+                return (
+                  <div
+                    key={field.key}
+                    className="flex items-baseline gap-6 border-b border-border py-3"
+                  >
+                    <span className="w-20 shrink-0 text-sm text-ink-muted">
+                      {field.label}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <EditableText
+                        value={(fieldValue as string) ?? ""}
+                        onChange={(val) => updateAttribute(field.key, val)}
+                        placeholder={field.placeholder ?? `${field.label}을(를) 입력하세요...`}
+                        className="text-sm"
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
 
-          {/* ─── Attribute Cards ──────────────────────────── */}
-          <div className={cn(
-            "gap-4 mb-6",
-            isCharacter ? "grid grid-cols-1 md:grid-cols-2" : "space-y-4",
-          )}>
-            {categoryFields.map((field) => {
+          {/* ─── Rich Fields ─────────────────────────────── */}
+          {richFields.length > 0 && (
+            <div className={cn(
+              "gap-6 mb-10",
+              isCharacter && richFields.length >= 2
+                ? "grid grid-cols-1 md:grid-cols-2"
+                : "space-y-6",
+            )}>
+              {richFields.map((field, fieldIndex) => {
                 const fieldValue = localEntry.attributes[field.key];
+                const isLastOdd = isCharacter && richFields.length >= 2 && richFields.length % 2 === 1 && fieldIndex === richFields.length - 1;
 
                 if (field.pills) {
                   const pillValues = Array.isArray(fieldValue)
@@ -320,51 +417,46 @@ export function CodexEntryPageContent({
                       : [];
 
                   return (
-                    <AttributeCard key={field.key} label={field.label}>
+                    <div key={field.key} className={cn(isLastOdd && "md:col-span-2")}>
+                      <div className="mb-2.5 flex items-center gap-2">
+                        <div className="h-3 w-0.5 rounded-full bg-coral/40" />
+                        <span className="text-sm font-medium text-ink-muted">{field.label}</span>
+                      </div>
                       <PillInput
                         values={pillValues}
-                        onChange={(values) =>
-                          updateAttribute(field.key, values)
-                        }
+                        onChange={(values) => updateAttribute(field.key, values)}
                         placeholder={field.placeholder}
                       />
-                    </AttributeCard>
-                  );
-                }
-
-                if (field.multiline) {
-                  return (
-                    <AttributeCard key={field.key} label={field.label}>
-                      <EditableTextarea
-                        value={(fieldValue as string) ?? ""}
-                        onChange={(val) => updateAttribute(field.key, val)}
-                        placeholder={field.placeholder ?? `${field.label}을(를) 입력하세요...`}
-                      />
-                    </AttributeCard>
+                    </div>
                   );
                 }
 
                 return (
-                  <AttributeCard key={field.key} label={field.label}>
-                    <EditableText
+                  <div key={field.key} className={cn(isLastOdd && "md:col-span-2")}>
+                    <div className="mb-2 flex items-center gap-2">
+                      <div className="h-3 w-0.5 rounded-full bg-coral/40" />
+                      <span className="text-sm font-medium text-ink-muted">{field.label}</span>
+                    </div>
+                    <EditableTextarea
                       value={(fieldValue as string) ?? ""}
                       onChange={(val) => updateAttribute(field.key, val)}
                       placeholder={field.placeholder ?? `${field.label}을(를) 입력하세요...`}
                     />
-                  </AttributeCard>
+                  </div>
                 );
               })}
-          </div>
+            </div>
+          )}
 
           {/* ─── Speech Samples Section (Character only) ─── */}
           {isCharacter && (
-            <div className="mt-6 mb-6">
-              <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-ink">
+            <div className="mb-10">
+              <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-ink">
                 <Quote size={16} className="text-coral/60" />
                 대사 샘플
                 {localEntry.speechSamples.length > 0 && (
-                  <span className="rounded-full bg-bg-alt px-2 py-0.5 text-xs font-normal text-ink-muted">
-                    {localEntry.speechSamples.length}
+                  <span className="text-xs font-normal text-ink-muted">
+                    ({localEntry.speechSamples.length})
                   </span>
                 )}
               </h3>
@@ -450,7 +542,30 @@ export function CodexEntryPageContent({
         onEntryClick={(entryId) => router.push(`/codex/${workId}/${entryId}`)}
       />
 
-      {/* Quick-create modal — kept mounted to preserve availableEntries cache across open/close */}
+      {/* Delete confirmation dialog */}
+      <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>항목 삭제</AlertDialogTitle>
+            <AlertDialogDescription>
+              <strong>{localEntry.name}</strong>을(를) 삭제하시겠습니까?
+              연결된 관계도 함께 삭제됩니다. 이 작업은 되돌릴 수 없습니다.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isDeleting}>취소</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDelete}
+              disabled={isDeleting}
+            >
+              <Trash2 size={14} />
+              {isDeleting ? "삭제 중..." : "삭제"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Quick-create modal */}
       <LazyQuickCreateModal
         open={quickCreateOpen}
         onClose={() => {

@@ -2,6 +2,41 @@ import type { CodexCategory } from "@/core/types/codex";
 
 export const GRADE_OPTIONS = ["F", "E", "D", "C", "B", "A", "S", "SS", "SSS", "?"] as const;
 
+export interface CategoryGroup {
+  label: string;
+  categories: CodexCategory[];
+}
+
+export const CATEGORY_GROUPS: CategoryGroup[] = [
+  {
+    label: "인물 · 세력",
+    categories: ["character", "organization", "faction", "race"],
+  },
+  {
+    label: "세계 · 공간",
+    categories: ["place", "timeline", "event"],
+  },
+  {
+    label: "능력 · 사물",
+    categories: ["item", "skill", "rule", "title", "quest"],
+  },
+];
+
+export const CATEGORY_HINT: Record<CodexCategory, string> = {
+  character: "주인공, 조연, 악역",
+  place: "도시, 던전, 왕궁",
+  item: "무기, 포션, 유물",
+  skill: "마법, 무공, 고유기",
+  organization: "길드, 상단, 기사단",
+  event: "전쟁, 축제, 사건",
+  faction: "국가, 진영, 종파",
+  race: "엘프, 드래곤, 마족",
+  rule: "마나 법칙, 계약 조건",
+  timeline: "연대기, 시대 구분",
+  quest: "의뢰, 미션, 시련",
+  title: "작위, 별명, 호칭",
+};
+
 export interface CategoryField {
   key: string;
   label: string;

@@ -18,12 +18,12 @@ The foundation for all inline editing. Follows the pattern from `src/features/ed
 
 **Files:**
 - Create: `src/features/codex/ui/hooks/use-codex-auto-save.ts`
-- Test: `src/features/codex/ui/hooks/__tests__/use-codex-auto-save.test.ts`
+- Test: `src/features/codex/ui/hooks/__tests__/use-codex-auto-save.dom.test.ts`
 
 **Step 1: Write the test**
 
 ```typescript
-// src/features/codex/ui/hooks/__tests__/use-codex-auto-save.test.ts
+// src/features/codex/ui/hooks/__tests__/use-codex-auto-save.dom.test.ts
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useCodexAutoSave } from "../use-codex-auto-save";
@@ -122,7 +122,7 @@ describe("useCodexAutoSave", () => {
 
 **Step 2: Run tests to verify they fail**
 
-Run: `pnpm test src/features/codex/ui/hooks/__tests__/use-codex-auto-save.test.ts`
+Run: `pnpm test src/features/codex/ui/hooks/__tests__/use-codex-auto-save.dom.test.ts`
 Expected: FAIL — module not found
 
 **Step 3: Implement the hook**
@@ -224,13 +224,13 @@ export function useCodexAutoSave({
 
 **Step 4: Run tests to verify they pass**
 
-Run: `pnpm test src/features/codex/ui/hooks/__tests__/use-codex-auto-save.test.ts`
+Run: `pnpm test src/features/codex/ui/hooks/__tests__/use-codex-auto-save.dom.test.ts`
 Expected: PASS (6 tests)
 
 **Step 5: Commit**
 
 ```bash
-git add src/features/codex/ui/hooks/use-codex-auto-save.ts src/features/codex/ui/hooks/__tests__/use-codex-auto-save.test.ts
+git add src/features/codex/ui/hooks/use-codex-auto-save.ts src/features/codex/ui/hooks/__tests__/use-codex-auto-save.dom.test.ts
 git commit -m "feat(codex): add useCodexAutoSave hook with debounced field-level saves"
 ```
 

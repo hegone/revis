@@ -70,6 +70,7 @@ interface UseCodexEntryCreationFlowInput {
   addToast: (message: string, type?: "success" | "error") => void;
   actionContext: "codex_quick_create_modal" | "codex_new_entry_page";
   createEntryAction: (input: unknown) => Promise<CodexEntryCreationActionResult>;
+  inlineCreateAction?: (input: unknown) => Promise<CodexEntryCreationActionResult>;
   availableEntries?: CodexEntryCreationAvailableEntry[];
   setAvailableEntries?: Dispatch<SetStateAction<CodexEntryCreationAvailableEntry[]>>;
 }
@@ -92,6 +93,7 @@ export function useCodexEntryCreationFlow({
   addToast,
   actionContext,
   createEntryAction,
+  inlineCreateAction,
   availableEntries: controlledAvailableEntries,
   setAvailableEntries: controlledSetAvailableEntries,
 }: UseCodexEntryCreationFlowInput) {
@@ -143,9 +145,48 @@ export function useCodexEntryCreationFlow({
 
   const addAvailableEntry = useCallback(
     (entry: CodexEntryCreationAvailableEntry) => {
-      setAvailableEntries((prev) => [entry, ...prev]);
+      setAvailableEntries((prev) => [entry, ...prev.filter((existing) => existing.id !== entry.id)]);
     },
     [setAvailableEntries],
+  );
+
+  const createInlineEntry = useCallback(
+    async (input: {
+      name: string;
+      category: CodexCategory;
+    }): Promise<CodexEntryCreationAvailableEntry | null> => {
+      if (!inlineCreateAction) return null;
+
+      try {
+        const actionResult = await inlineCreateAction({
+          workId,
+          name: input.name,
+          category: input.category,
+        });
+
+        if (!actionResult.success || !actionResult.data?.entry) {
+          addToast(actionResult.error?.message ?? "항목 생성에 실패했습니다.", "error");
+          return null;
+        }
+
+        const createdEntry = {
+          id: actionResult.data.entry.id,
+          name: actionResult.data.entry.name,
+          category: actionResult.data.entry.category,
+        } satisfies CodexEntryCreationAvailableEntry;
+        addAvailableEntry(createdEntry);
+        return createdEntry;
+      } catch (error) {
+        logger.error(
+          `${actionContext}.inline_create_failed`,
+          { workId, category: input.category },
+          error,
+        );
+        addToast("항목 생성에 실패했습니다.", "error");
+        return null;
+      }
+    },
+    [actionContext, addAvailableEntry, addToast, inlineCreateAction, workId],
   );
 
   const addPendingLink = useCallback((draft: CodexEntryPendingLinkDraft) => {
@@ -267,6 +308,7 @@ export function useCodexEntryCreationFlow({
     setShowLinkForm,
     setPreselectedToEntryId,
     addAvailableEntry,
+    createInlineEntry,
     loadAvailableEntries,
     addPendingLink,
     removePendingLink,

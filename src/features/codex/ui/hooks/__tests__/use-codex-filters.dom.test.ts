@@ -47,6 +47,10 @@ function makeLink(overrides: Partial<CodexEntryLink>): CodexEntryLink {
 }
 
 describe("useCodexFilters", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   const entries: CodexEntry[] = [
     makeEntry({ id: "char-1", name: "강하늘", category: "character", status: "confirmed", firstEpisode: 1, lastEpisode: 50 }),
     makeEntry({ id: "char-2", name: "이서연", category: "character", status: "draft", firstEpisode: 10, lastEpisode: 80 }),
@@ -292,7 +296,7 @@ describe("useCodexFilters", () => {
       expect(semanticMock).toHaveBeenCalledWith({
         workId: "work-1",
         query: "홍길동",
-        status: undefined,
+        limit: 50,
       });
     });
     expect(result.current.search).toBe("홍길동");
@@ -322,6 +326,44 @@ describe("useCodexFilters", () => {
 
     expect(keywordMock).toHaveBeenCalled();
     expect(result.current.filteredCharacters.map((e) => e.id)).toEqual(["char-1"]);
+  });
+
+  it("passes the active status filter through server search calls", async () => {
+    const semanticMock = vi.mocked(semanticSearchCodexAction);
+    const keywordMock = vi.mocked(searchCodexEntriesAction);
+
+    semanticMock.mockResolvedValue({
+      success: true,
+      data: { entries: [] },
+    } satisfies Awaited<ReturnType<typeof semanticSearchCodexAction>>);
+    keywordMock.mockResolvedValue({
+      success: true,
+      data: { entries: [entries[0]] },
+    } satisfies Awaited<ReturnType<typeof searchCodexEntriesAction>>);
+
+    const { result } = renderHook(() => useCodexFilters(entries, "work-1"), {
+      wrapper: withNuqsTestingAdapter(),
+    });
+
+    act(() => {
+      result.current.setStatusFilter("draft");
+    });
+
+    await act(async () => {
+      await result.current.submitSearch("성검");
+    });
+
+    expect(semanticMock).toHaveBeenCalledWith({
+      workId: "work-1",
+      query: "성검",
+      limit: 50,
+      status: "draft",
+    });
+    expect(keywordMock).toHaveBeenCalledWith({
+      workId: "work-1",
+      query: "성검",
+      status: "draft",
+    });
   });
 
   it("keeps server results when status filter value is unchanged", async () => {
@@ -355,21 +397,29 @@ describe("useCodexFilters", () => {
     expect(result.current.filteredWorldEntries.map((entry) => entry.id)).toEqual(["item-1"]);
   });
 
-  it("invalidates in-flight server search when status filter changes", async () => {
+  it("re-fetches status-scoped server results when the status tab changes after a submitted search", async () => {
     const semanticMock = vi.mocked(semanticSearchCodexAction);
     type SemanticResponse = Awaited<ReturnType<typeof semanticSearchCodexAction>>;
+    const confirmedEntries: CodexSearchResult[] = [
+      { ...entries[0], relevanceScore: 1, matchSource: "semantic" },
+    ];
+    const draftEntries: CodexSearchResult[] = [
+      { ...entries[1], relevanceScore: 1, matchSource: "semantic" },
+    ];
 
-    let resolveSemantic = (_value: SemanticResponse | PromiseLike<SemanticResponse>): void => {
-      void _value;
-      throw new Error("Expected semantic resolver to be set.");
-    };
-
-    semanticMock.mockImplementationOnce(
-      () =>
-        new Promise<SemanticResponse>((resolve) => {
-          resolveSemantic = resolve;
-        }),
-    );
+    semanticMock
+      .mockResolvedValueOnce({
+        success: true,
+        data: { entries: confirmedEntries },
+      } satisfies SemanticResponse)
+      .mockResolvedValueOnce({
+        success: true,
+        data: { entries: confirmedEntries },
+      } satisfies SemanticResponse)
+      .mockResolvedValueOnce({
+        success: true,
+        data: { entries: draftEntries },
+      } satisfies SemanticResponse);
 
     const { result } = renderHook(() => useCodexFilters(entries, "work-1"), {
       wrapper: withNuqsTestingAdapter(),
@@ -377,33 +427,40 @@ describe("useCodexFilters", () => {
 
     act(() => result.current.setSearch("무관"));
 
-    let submitPromise: Promise<void> | undefined;
-    act(() => {
-      submitPromise = result.current.submitSearch("무관");
+    await act(async () => {
+      await result.current.submitSearch("무관");
     });
-    expect(result.current.searching).toBe(true);
-
-    act(() => {
-      result.current.setStatusFilter("confirmed");
-    });
-    expect(result.current.searching).toBe(false);
-
-    const semanticEntry: CodexSearchResult = {
-      ...entries[0],
-      relevanceScore: 1,
-      matchSource: "semantic",
-    };
+    expect(result.current.filteredCharacters.map((entry) => entry.id)).toEqual(["char-1"]);
 
     await act(async () => {
-      resolveSemantic({
-        success: true,
-        data: { entries: [semanticEntry] },
-      });
-      await submitPromise!;
+      result.current.setStatusFilter("confirmed");
+      await Promise.resolve();
     });
 
-    expect(result.current.filteredCharacters).toHaveLength(0);
-    expect(result.current.filteredWorldEntries).toHaveLength(0);
+    expect(semanticMock).toHaveBeenNthCalledWith(1, {
+      workId: "work-1",
+      query: "무관",
+      limit: 50,
+      status: undefined,
+    });
+    expect(result.current.filteredCharacters).toHaveLength(1);
+    expect(result.current.filteredCharacters[0].id).toBe("char-1");
+
+    await act(async () => {
+      result.current.setStatusFilter("draft");
+      await Promise.resolve();
+    });
+
+    await waitFor(() => {
+      expect(semanticMock).toHaveBeenNthCalledWith(3, {
+        workId: "work-1",
+        query: "무관",
+        limit: 50,
+        status: "draft",
+      });
+    });
+    expect(result.current.filteredCharacters).toHaveLength(1);
+    expect(result.current.filteredCharacters[0].id).toBe("char-2");
   });
 
   it("keeps the previous filtered list visible while a new server search is pending", async () => {

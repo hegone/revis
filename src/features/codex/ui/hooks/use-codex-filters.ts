@@ -21,6 +21,7 @@ interface EpRange {
 }
 
 const SERVER_SEARCH_MIN_LENGTH = 2;
+const STATUS_AGNOSTIC_SERVER_SEARCH_LIMIT = 50;
 
 const STATUS_VALUES = ["all", "confirmed", "draft"] as const;
 const WORLD_FILTER_VALUES = [
@@ -77,8 +78,11 @@ function matchesStatus(entry: CodexEntry, filter: StatusFilterValue): boolean {
   return entry.status === filter;
 }
 
-function getServerSearchCacheKey(query: string, statusFilter: StatusFilterValue): string {
-  return `${statusFilter}::${query}`;
+function getServerSearchCacheKey(
+  query: string,
+  statusFilter: StatusFilterValue,
+): string {
+  return `${statusFilter}:${query}`;
 }
 
 export function useCodexFilters(
@@ -179,7 +183,7 @@ export function useCodexFilters(
   );
 
   const submitSearch = useCallback(
-    async (query: string) => {
+    async (query: string, nextStatusFilter: StatusFilterValue = statusFilter) => {
       const trimmed = query.trim();
 
       if (!trimmed) {
@@ -204,7 +208,7 @@ export function useCodexFilters(
       setSearching(true);
       void setSearchUrl(trimmed);
       const currentRequestId = ++requestIdRef.current;
-      const cacheKey = getServerSearchCacheKey(trimmed, statusFilter);
+      const cacheKey = getServerSearchCacheKey(trimmed, nextStatusFilter);
 
       let semanticResult: Awaited<ReturnType<typeof semanticSearchCodexAction>> | undefined;
       let keywordResult: Awaited<ReturnType<typeof searchCodexEntriesAction>> | undefined;
@@ -212,10 +216,11 @@ export function useCodexFilters(
         semanticResult = await semanticSearchCodexAction({
           workId,
           query: trimmed,
-          status: statusFilter === "all" ? undefined : statusFilter,
+          limit: STATUS_AGNOSTIC_SERVER_SEARCH_LIMIT,
+          status: nextStatusFilter === "all" ? undefined : nextStatusFilter,
         });
       } catch (error) {
-        logger.warn("codex_filters.semantic_search_failed", { workId, statusFilter }, error);
+        logger.warn("codex_filters.semantic_search_failed", { workId }, error);
       }
 
       const shouldFallbackToKeyword =
@@ -227,10 +232,10 @@ export function useCodexFilters(
           keywordResult = await searchCodexEntriesAction({
             workId,
             query: trimmed,
-            status: statusFilter === "all" ? undefined : statusFilter,
+            status: nextStatusFilter === "all" ? undefined : nextStatusFilter,
           });
         } catch (error) {
-          logger.warn("codex_filters.keyword_search_failed", { workId, statusFilter }, error);
+          logger.warn("codex_filters.keyword_search_failed", { workId }, error);
         }
       }
       if (requestIdRef.current !== currentRequestId) return;
@@ -248,7 +253,6 @@ export function useCodexFilters(
       }
 
       startTransition(() => {
-        // Both semantic and keyword search failed => clear stale server results and fall back to local filtering.
         setServerResults(resolvedEntries);
         setSearching(false);
       });
@@ -276,7 +280,7 @@ export function useCodexFilters(
       setServerResults(cachedEntries);
       return;
     }
-    void submitSearch(trimmed);
+    void submitSearch(trimmed, statusFilter);
   }, [search, searching, statusFilter, submitSearch]);
 
   // Wrappers to clear default values from URL (cleaner URLs)
@@ -284,15 +288,24 @@ export function useCodexFilters(
     (value: StatusFilterValue) => {
       if (value === statusFilter) return;
       void setStatusFilterUrl(value === "all" ? null : value);
-      requestIdRef.current += 1;
-      setSearching(false);
-      // Server results are scoped by the status filter used at submit time; clear on status changes to avoid
-      // mismatched result sets until the user explicitly re-submits the search.
-      if (serverResults !== null) {
-        setServerResults(null);
+      const trimmed = search.trim();
+      if (
+        trimmed.length >= SERVER_SEARCH_MIN_LENGTH &&
+        processedSearchRef.current === trimmed
+      ) {
+        const cachedEntries = serverResultsCacheRef.current.get(
+          getServerSearchCacheKey(trimmed, value),
+        );
+        if (cachedEntries) {
+          requestIdRef.current += 1;
+          setSearching(false);
+          setServerResults(cachedEntries);
+          return;
+        }
+        void submitSearch(trimmed, value);
       }
     },
-    [serverResults, setStatusFilterUrl, statusFilter],
+    [search, setStatusFilterUrl, statusFilter, submitSearch],
   );
 
   const setWorldFilter = useCallback(

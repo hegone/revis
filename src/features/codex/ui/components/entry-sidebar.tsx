@@ -2,11 +2,7 @@
 
 import { useMemo } from "react";
 import type { CodexEntry, CodexEntryLinkWithDetails, RelationPreset } from "@/core/types/codex";
-import { GradeBadge } from "@/features/codex/ui/components/grade-badge";
-import { CodexStatusBadge } from "@/features/codex/ui/components/codex-status-badge";
-import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
-import { formatEpisodeRange } from "@/features/codex/ui/codex-utils";
-import { Plus } from "lucide-react";
+import { CategoryIcon } from "@/features/codex/ui/components/category-icon";
 import { cn } from "@/core/utils/cn";
 
 interface EntrySidebarProps {
@@ -15,7 +11,6 @@ interface EntrySidebarProps {
   presets: RelationPreset[];
   allEntries?: CodexEntry[];
   onEntryClick: (entryId: string) => void;
-  onAddLink?: () => void;
 }
 
 function formatRelativeTime(dateString: string): string {
@@ -37,9 +32,7 @@ export function EntrySidebar({
   links,
   presets,
   onEntryClick,
-  onAddLink,
 }: EntrySidebarProps) {
-  const grade = (entry.attributes.grade as string) ?? undefined;
   const presetByKey = useMemo(
     () => new Map(presets.map((p) => [p.key, p] as const)),
     [presets],
@@ -63,59 +56,31 @@ export function EntrySidebar({
   }, [links, entry.id, presetByKey]);
 
   return (
-    <aside className="hidden w-72 shrink-0 overflow-y-auto border-l border-border bg-surface lg:block">
-      {/* Quick Info */}
-      <div className="border-b border-border p-5 space-y-4">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">요약</h3>
-
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-ink-muted">카테고리</span>
-            <span className="inline-flex items-center gap-1 text-sm">
-              <CategoryIcon category={entry.category} size={14} showBackground />
-              {getCategoryLabel(entry.category)}
-            </span>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-ink-muted">상태</span>
-            <CodexStatusBadge status={entry.status} size="md" />
-          </div>
-
-          {grade && (
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-ink-muted">등급</span>
-              <GradeBadge grade={grade} size="lg" />
-            </div>
-          )}
-
-          {(entry.firstEpisode !== null || entry.lastEpisode !== null) && (
-            <div className="flex items-center justify-between">
-              <span className="text-xs text-ink-muted">등장 범위</span>
-              <span className="font-mono text-sm text-ink">
-                {formatEpisodeRange(entry.firstEpisode, entry.lastEpisode) ?? "—"}
-              </span>
-            </div>
-          )}
-
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-ink-muted">생성</span>
-            <span className="text-xs text-ink-light">{formatRelativeTime(entry.createdAt)}</span>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <span className="text-xs text-ink-muted">수정</span>
-            <span className="text-xs text-ink-light">{formatRelativeTime(entry.updatedAt)}</span>
-          </div>
+    <aside className="hidden w-64 shrink-0 overflow-y-auto border-l border-border bg-surface lg:block">
+      {/* Timestamps */}
+      <div className="border-b border-border px-5 py-4 space-y-2.5">
+        <h3 className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">정보</h3>
+        <div className="flex items-center justify-between">
+          <span className="text-xs text-ink-muted">생성</span>
+          <span className="text-xs text-ink-light">{formatRelativeTime(entry.createdAt)}</span>
+        </div>
+        <div className="flex items-center justify-between">
+          <span className="text-xs text-ink-muted">수정</span>
+          <span className="text-xs text-ink-light">{formatRelativeTime(entry.updatedAt)}</span>
         </div>
       </div>
 
-      {/* Related Entries */}
-      <div className="p-5 space-y-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">연결된 항목</h3>
+      {/* Related Entries — navigation hub */}
+      <div className="px-5 py-4 space-y-2.5">
+        <h3 className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+          연결된 항목
+          {linkedEntries.length > 0 && (
+            <span className="ml-1 font-normal">({linkedEntries.length})</span>
+          )}
+        </h3>
 
         {linkedEntries.length > 0 ? (
-          <div className="space-y-1.5">
+          <div className="space-y-0.5">
             {linkedEntries.map(({ linkId, label, targetId, targetEntry }) => (
               <button
                 key={linkId}
@@ -138,17 +103,6 @@ export function EntrySidebar({
           </div>
         ) : (
           <p className="text-xs text-ink-muted">연결된 항목이 없습니다</p>
-        )}
-
-        {onAddLink && (
-          <button
-            type="button"
-            onClick={onAddLink}
-            className="flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-border py-2 text-xs text-ink-muted transition-colors hover:border-coral hover:text-coral"
-          >
-            <Plus size={14} />
-            연결 추가
-          </button>
         )}
       </div>
     </aside>

@@ -35,6 +35,7 @@ e2e/.auth/
 # misc
 .DS_Store
 *.pem
+.cache/
 
 # debug
 npm-debug.log*

@@ -3,8 +3,9 @@
 import { useState, useCallback, useMemo, useDeferredValue } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
-import { Loader2, Search } from "lucide-react";
+import { Loader2, Plus, Search, X } from "lucide-react";
 import type { CodexEntry, CodexChangelog, CodexEntryLink } from "@/core/types/codex";
+import { Button } from "@/core/ui/button";
 import { EmptyState } from "@/core/ui/empty-state";
 import { CodexHeader } from "@/features/codex/ui/components/codex-header";
 import { CodexStatsBar } from "@/features/codex/ui/components/codex-stats-bar";
@@ -168,9 +169,12 @@ export function CodexPageContent({
     [],
   );
 
-  // Check if both sections are empty for search empty state
+  // Use non-deferred values for empty check — deferred values lag behind and
+  // would keep showing stale sub-sections after a new search returns zero results.
   const visibleEmpty =
-    deferredCharacters.length === 0 && deferredWorldEntries.length === 0;
+    filters.filteredCharacters.length === 0 && filters.filteredWorldEntries.length === 0;
+  const showSearchEmptyState =
+    !!filters.search.trim() && visibleEmpty && !filters.searching;
 
   // All filtered entries for table view
   const allFilteredEntries = useMemo(() => {
@@ -203,17 +207,44 @@ export function CodexPageContent({
       <div className="relative min-w-0 flex-1 overflow-hidden">
         {/* Scrollable content area */}
         <div className="h-full min-w-0 overflow-y-auto p-7">
-          {/* Empty search results */}
-          {filters.search.trim() && visibleEmpty && (
+          {/* Active search indicator */}
+          {hasSearchQuery && !filters.searching && (
+            <div className="mb-5 flex items-center gap-2">
+              <div className="flex items-center gap-1.5 rounded-full border border-coral/20 bg-coral-light px-3 py-1 text-sm text-coral">
+                <Search size={12} />
+                <span className="font-medium">&ldquo;{filters.search.trim()}&rdquo;</span>
+                <button
+                  type="button"
+                  aria-label="검색 해제"
+                  onClick={() => void filters.submitSearch("")}
+                  className="ml-0.5 rounded-full p-0.5 transition-colors hover:bg-coral/15"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+              <span className="text-xs text-ink-muted">
+                {filters.filteredCharacters.length + filters.filteredWorldEntries.length}건
+              </span>
+            </div>
+          )}
+          {/* Empty search results — hide sub-section lists to avoid duplicate empty states */}
+          {showSearchEmptyState ? (
             <EmptyState
               icon={<Search size={32} />}
               title="검색 결과가 없습니다"
               description={`"${filters.search.trim()}"에 해당하는 설정을 찾지 못했습니다.`}
+              action={
+                <Button
+                  variant="coral"
+                  onClick={() => router.push(`/codex/${workId}/new`)}
+                  className="gap-1.5"
+                >
+                  <Plus size={16} />
+                  새 설정 등록
+                </Button>
+              }
             />
-          )}
-
-          {/* Table view */}
-          {filters.viewMode === "table" ? (
+          ) : filters.viewMode === "table" ? (
             <div key="table" className="animate-card-enter">
               <LazyCodexTableView
                 entries={allFilteredEntries}
@@ -260,27 +291,23 @@ export function CodexPageContent({
         </div>
 
         {filters.searching && (
-          <div
-            role="status"
-            aria-live="polite"
-            className="absolute inset-0 z-10 flex items-start justify-center bg-bg/60 p-7 backdrop-blur-sm"
-          >
-            <div className="w-full max-w-md rounded-xl border border-border bg-surface/90 p-4 shadow-sm">
-              <div className="flex items-center gap-2 text-sm font-semibold text-ink">
-                <Loader2 size={16} className="animate-spin text-ink-muted" />
+          <>
+            {/* Thin progress bar at top */}
+            <div className="absolute inset-x-0 top-0 z-10 h-0.5 overflow-hidden bg-coral/10">
+              <div className="h-full w-1/3 animate-[shimmer_1.2s_ease-in-out_infinite] rounded-full bg-coral" />
+            </div>
+            {/* Subtle inline indicator */}
+            <div
+              role="status"
+              aria-live="polite"
+              className="absolute inset-x-0 top-0 z-10 flex justify-center px-7 pt-2"
+            >
+              <div className="flex items-center gap-2 rounded-full border border-border bg-surface/95 px-4 py-1.5 text-xs font-medium text-ink-muted shadow-sm backdrop-blur-sm">
+                <Loader2 size={12} className="animate-spin text-coral" />
                 <span>검색 결과를 불러오는 중…</span>
               </div>
-              <div className="mt-3 space-y-2">
-                {[90, 80, 70, 60, 50].map((width) => (
-                  <div
-                    key={width}
-                    className="h-3 rounded bg-bg-alt opacity-70 animate-pulse"
-                    style={{ width: `${width}%` }}
-                  />
-                ))}
-              </div>
             </div>
-          </div>
+          </>
         )}
       </div>
 

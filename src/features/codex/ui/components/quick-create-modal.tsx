@@ -21,6 +21,7 @@ import { quickCreateEntryAction } from "@/features/codex/actions";
 import { useToast } from "@/core/ui/toast";
 import { cn } from "@/core/utils/cn";
 import { useRouter } from "next/navigation";
+import { CATEGORY_GROUPS, CATEGORY_HINT } from "@/features/codex/ui/codex-constants";
 import {
   CODEX_ENTRY_CREATION_CATEGORIES,
   type CodexEntryCreationAvailableEntry,
@@ -87,11 +88,6 @@ function QuickCreateModalContent({
   const [entryName, setEntryName] = useState(initialName ?? "");
   const [description, setDescription] = useState("");
 
-  // Nested QuickCreate (for EntryLinkForm "새로 만들기")
-  const [nestedCreateOpen, setNestedCreateOpen] = useState(false);
-  const [nestedCreateCategory, setNestedCreateCategory] = useState<CodexCategory | undefined>();
-  const [nestedCreateAllowedCategories, setNestedCreateAllowedCategories] = useState<CodexCategory[] | undefined>();
-
   const presets = useMemo(() => [...RELATION_PRESETS], []);
   const {
     creating,
@@ -99,8 +95,7 @@ function QuickCreateModalContent({
     preselectedToEntryId,
     resolvedPendingLinks,
     setShowLinkForm,
-    setPreselectedToEntryId,
-    addAvailableEntry,
+    createInlineEntry,
     loadAvailableEntries,
     addPendingLink,
     removePendingLink,
@@ -112,6 +107,7 @@ function QuickCreateModalContent({
     addToast,
     actionContext: "codex_quick_create_modal",
     createEntryAction: quickCreateEntryAction,
+    inlineCreateAction: quickCreateEntryAction,
     availableEntries,
     setAvailableEntries,
   });
@@ -127,6 +123,11 @@ function QuickCreateModalContent({
       allowedSet.has(category),
     );
   }, [allowedCategories, initialCategory]);
+
+  const selectableCategoriesSet = useMemo(
+    () => new Set(selectableCategories),
+    [selectableCategories],
+  );
 
   const selectedCategory = initialCategory ?? userSelectedCategory;
 
@@ -181,15 +182,6 @@ function QuickCreateModalContent({
     workId,
   ]);
 
-  const handleNestedQuickCreate = useCallback((options?: {
-    initialCategory?: CodexCategory;
-    allowedCategories?: CodexCategory[];
-  }) => {
-    setNestedCreateCategory(options?.initialCategory);
-    setNestedCreateAllowedCategories(options?.allowedCategories);
-    setNestedCreateOpen(true);
-  }, []);
-
   return (
     <Modal open={open} onClose={handleClose} maxWidth="xl" ariaLabel="새 설정 등록" editorCentered={editorCentered}>
       {/* Header */}
@@ -198,22 +190,36 @@ function QuickCreateModalContent({
       </div>
 
       {!selectedCategory ? (
-        /* Step 1: Category selection */
-        <div className="grid grid-cols-4 gap-3 px-6 pb-6">
-          {selectableCategories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setUserSelectedCategory(cat)}
-              className={cn(
-                "flex flex-col items-center gap-2 rounded-xl border border-border p-4 transition-all duration-200",
-                "hover:border-coral hover:bg-coral-light/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50 focus-visible:ring-offset-2",
-              )}
-            >
-              <CategoryIcon category={cat} size={28} showBackground />
-              <span className="text-sm font-medium text-ink">{getCategoryLabel(cat)}</span>
-            </button>
-          ))}
+        /* Step 1: Category selection with grouping */
+        <div className="space-y-5 px-6 pb-6">
+          {CATEGORY_GROUPS.map((group) => {
+            const groupCats = group.categories.filter((cat) => selectableCategoriesSet.has(cat));
+            if (groupCats.length === 0) return null;
+            return (
+              <div key={group.label}>
+                <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                  {group.label}
+                </h3>
+                <div className="grid grid-cols-4 gap-3">
+                  {groupCats.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setUserSelectedCategory(cat)}
+                      className={cn(
+                        "flex flex-col items-center gap-2 rounded-xl border border-border px-3 py-4 transition-all duration-200",
+                        "hover:border-coral hover:bg-coral-light/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50 focus-visible:ring-offset-2",
+                      )}
+                    >
+                      <CategoryIcon category={cat} size={28} showBackground />
+                      <span className="text-sm font-medium text-ink">{getCategoryLabel(cat)}</span>
+                      <span className="text-[11px] leading-tight text-ink-muted">{CATEGORY_HINT[cat]}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </div>
       ) : (
         /* Step 2: Name + submit */
@@ -315,7 +321,7 @@ function QuickCreateModalContent({
                   preselectedToEntryId={preselectedToEntryId}
                   onSubmit={addPendingLink}
                   onCancel={() => setShowLinkForm(false)}
-                  onQuickCreate={handleNestedQuickCreate}
+                  inlineCreate={createInlineEntry}
                 />
               )}
             </div>
@@ -336,22 +342,6 @@ function QuickCreateModalContent({
         </div>
       )}
 
-      {/* Nested QuickCreate for EntryLinkForm "새로 만들기" — one level only */}
-      {!nested && (
-        <QuickCreateModal
-          open={nestedCreateOpen}
-          onClose={() => setNestedCreateOpen(false)}
-          workId={workId}
-          initialCategory={nestedCreateCategory}
-          allowedCategories={nestedCreateAllowedCategories}
-          editorCentered={editorCentered}
-          nested
-          onCreated={(newEntry) => {
-            addAvailableEntry(newEntry);
-            setPreselectedToEntryId(newEntry.id);
-          }}
-        />
-      )}
     </Modal>
   );
 }

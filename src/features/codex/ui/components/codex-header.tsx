@@ -422,10 +422,7 @@ export function CodexHeader({
               const query = searchInputRef.current?.value ?? draftSearch;
               void onSearchSubmit(query);
             }}
-            onMouseDown={(e) => {
-              // Keep focus in the search input so the dropdown doesn't disappear on blur.
-              e.preventDefault();
-            }}
+            onMouseDown={(e) => e.preventDefault()}
             className={cn(
               "absolute left-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 transition-colors",
               draftSearch.trim().length >= 2

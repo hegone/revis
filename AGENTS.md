@@ -43,6 +43,10 @@ pnpm install          # Install dependencies
 pnpm dev              # Start dev server (localhost:3000)
 pnpm build            # Production build
 pnpm test             # Run Vitest test suite
+pnpm test:node        # Run node-only Vitest project
+pnpm test:jsdom       # Run jsdom/browser-like Vitest project
+pnpm test:changed     # Run tests related to changed files
+pnpm test:related     # Run tests related to a given source file
 pnpm test:watch       # Run tests in watch mode
 pnpm lint             # ESLint check
 pnpm lint:fix         # ESLint auto-fix
@@ -254,6 +258,13 @@ These are extracted from `docs/GOLDEN_PRINCIPLES.md`. Read the full document.
 
 **Banned standalone names:** `data`, `result`, `response`, `item`, `info`,
 `handler`, `manager`, `helper`, `misc`, `temp`, `stuff`
+
+### Test File Naming
+
+- React/component tests stay on `*.test.tsx`
+- Pure node/service/repository/route tests use `*.test.ts`
+- DOM-dependent non-component `.ts` tests must use `*.dom.test.ts`
+- Keep Vitest project routing automatic: do not add per-file jsdom allowlists in config when a filename suffix can express the intent
 
 ---
 

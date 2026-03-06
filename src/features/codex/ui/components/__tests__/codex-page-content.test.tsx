@@ -710,14 +710,17 @@ describe("CodexPageContent", () => {
     await userEvent.click(searchInput);
     await userEvent.type(searchInput, "성검{enter}");
 
+    // Submitted searches stay scoped to the active status tab so capped results remain correct.
     await waitFor(() => {
       expect(vi.mocked(semanticSearchCodexAction)).toHaveBeenCalledWith({
         workId: "work-1",
         query: "성검",
+        limit: 50,
         status: "draft",
       });
     });
 
+    // Server returns the draft entry "성검"; the draft tab shows only draft matches
     expect(screen.getAllByText("성검").length).toBeGreaterThanOrEqual(1);
     await waitFor(() => {
       expect(screen.queryByText("검의 학교")).not.toBeInTheDocument();
