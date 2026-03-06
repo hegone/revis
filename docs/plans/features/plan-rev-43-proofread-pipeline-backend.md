@@ -272,7 +272,7 @@ OpenAI Chat Completion API 래퍼를 구현한다. embedding-client.ts 패턴을
 - 무료 플랜 월 교정 한도는 숫자가 확정되기 전까지 `PLAN_LIMITS.free.maxProofreadJobsPerMonth = null`로 두고 서버 강제를 비활성화한다.
 - 30,000자 초과 경고는 현재 `requestProofreadAction()` 응답 메타데이터(`warnings`, `chunkCount`)로 먼저 전달하고, 실제 배너/토스트 노출은 REV-42 프론트엔드에서 소비한다.
 - 50,000자 이내 본문은 문단 기준으로 최대 25,000자 청크로 분할해 여러 LLM 호출로 처리하고, 결과와 token usage는 서버에서 다시 합친다.
-- [ ] 원고 내용이 로그에 기록되지 않음
+- [x] 원고 내용은 LLM 요청 payload로만 전달되고, 애플리케이션 로그에는 `jobId`, 분석 타입, 토큰 수, duration 같은 메타데이터만 남긴다.
 
 ## Decision Log
 
@@ -289,6 +289,7 @@ OpenAI Chat Completion API 래퍼를 구현한다. embedding-client.ts 패턴을
 - [x] LLM이 문단 인덱스 + 문자 오프셋을 정확히 산출하는지 검증 필요 → 서버에서 원문 substring 대조로 실패 처리
 - [x] 50,000자 회차의 경우 토큰 한도 초과 가능 → 25,000자 문단 단위 초기 청킹으로 1차 대응
 - [ ] ProseMirror JSON 내 텍스트 치환 시 마크(bold, italic) 경계 처리 → edge case 테스트 필수
+- [ ] 무료 플랜 한도/동시 2잡 제한은 아직 서비스 레이어 선조회 기반이라 병렬 요청에서 원자적이지 않음 → follow-up `REV-95`
 - [x] 동시에 여러 교정을 수락할 때 오프셋 drift 문제 → 역순 적용으로 처리
 
 ## Rollback Plan
