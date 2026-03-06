@@ -1,0 +1,283 @@
+# REV-43 교정 파이프라인 — LLM + 웹소설 예외 규칙 (Backend)
+
+**Status:** Draft
+**Author:** Agent
+**Created:** 2026-03-06
+**Last Updated:** 2026-03-06
+**Linear:** REV-43
+**Parent:** REV-6
+**Related Spec:** `docs/revis-backend-plan.md` (Section 10), `docs/ARCHITECTURE.md`, `docs/SECURITY.md`
+
+## Goal
+
+`proofread` 타입 analysis_job 파이프라인을 구현한다.
+
+- LLM 기반 한국어 맞춤법/띄어쓰기/동음이의어 교정
+- 웹소설 문체 예외 규칙 (의성어, 의태어, 말줄임, 의도적 비문, 감탄사 반복 자동 건너뜀)
+- 교정 좌표 체계 (`paragraph_index` + `char_offset` + `length`)
+- 결과 JSON 스키마 강제 (Structured Output)
+- 15초 이내 완료, 의도적 표현 오탐률 < 5%
+
+## Context
+
+- DB 스키마: `analysis_jobs` 테이블은 REV-1 migration에서 생성 완료. `type = 'proofread'` 이미 CHECK 제약에 포함.
+- 인증: `requireAuth()`, `requireAuthWithClient()` — REV-2에서 구현 완료.
+- AI 인프라: `core/ai/embedding-client.ts`가 OpenAI API 패턴 레퍼런스. LLM chat completion 클라이언트는 신규 구현 필요.
+- 에디터: `episodes.content_text` (plain text)를 교정 입력으로 사용. `episodes.content_json` (ProseMirror JSON)은 프론트엔드에서 좌표 매핑에 사용.
+- 비용 통제: 사용자당 동시 2잡 제한, Free 플랜 월 3회 교정.
+
+## Non-Goals
+
+- 에디터 UI (인라인 하이라이트, 수락/거절) — REV-42
+- 대사 스타일 체크 (캐릭터 말투 프로필 대조) — Phase 2
+- 룰 기반 교정 엔진 (사전 매칭) — MVP에서는 LLM 단일 패스로 처리, Phase 2에서 레이어 분리
+- 작가별 커스텀 예외 사전 — Phase 2
+
+## Approach
+
+백엔드 기획서 Section 10의 4-레이어 구조 중, MVP에서는 레이어 1(웹소설 문체 인식 전처리) + 레이어 3(LLM 문맥 교정)을 하나의 LLM 호출로 통합한다. 웹소설 예외 규칙은 시스템 프롬프트에 명시하여 LLM이 직접 skip 판단하도록 한다.
+
+**레이어링:** `Types → Data → Services → Server Actions` 순서로 구현 (ARCHITECTURE.md 준수)
+
+```
+core/types/proofread.ts          — 교정 결과 타입, Zod 스키마
+core/ai/llm-client.ts            — OpenAI Chat Completion 클라이언트 (공용)
+features/proofread/types.ts      — feature-specific 타입
+features/proofread/data/proofread-repository.ts   — analysis_jobs CRUD
+features/proofread/services/proofread-service.ts  — 파이프라인 오케스트레이션
+features/proofread/actions.ts    — Server Actions (교정 요청, 결과 조회)
+```
+
+## Steps
+
+### 1. [ ] **Core Types — 교정 결과 스키마 정의**
+
+교정 결과의 타입과 Zod 스키마를 정의한다.
+
+- Affected files:
+  - `src/core/types/proofread.ts` (신규)
+  - `src/core/types/analysis-job.ts` (신규)
+- Schemas:
+  ```typescript
+  // Correction 단건
+  correctionSchema = z.object({
+    id: z.string(),
+    type: z.enum(["spelling", "spacing", "homophone", "redundant", "style"]),
+    severity: z.enum(["error", "suggestion", "style"]),
+    location: z.object({
+      paragraphIndex: z.number().int().nonnegative(),
+      startOffset: z.number().int().nonnegative(),
+      endOffset: z.number().int().nonnegative(),
+    }),
+    original: z.string(),
+    suggestion: z.string(),
+    reason: z.string(),
+    canAutoFix: z.boolean(),
+  });
+
+  // Skipped item
+  skippedItemSchema = z.object({
+    text: z.string(),
+    reason: z.enum([
+      "intentional_exclamation",
+      "onomatopoeia",
+      "mimetic_word",
+      "ellipsis_fragment",
+      "intentional_short_sentence",
+      "dialogue_style",
+      "sound_effect",
+    ]),
+    paragraphIndex: z.number().int().nonnegative(),
+  });
+
+  // Full result
+  proofreadResultSchema = z.object({
+    corrections: z.array(correctionSchema),
+    skipped: z.array(skippedItemSchema),
+    stats: z.object({
+      totalErrors: z.number().int().nonnegative(),
+      totalSuggestions: z.number().int().nonnegative(),
+      totalSkipped: z.number().int().nonnegative(),
+    }),
+  });
+
+  // AnalysisJob shared types
+  analysisJobStatusSchema = z.enum(["pending", "running", "completed", "failed", "cancelled"]);
+  analysisTypeSchema = z.enum(["extract_settings", "full_contradiction_scan", "proofread", "inline_check", "batch_import_parse", "foreshadow_check"]);
+  ```
+- Acceptance: 타입 export, Zod 스키마 `.parse()` 테스트 통과
+
+### 2. [ ] **Core AI — LLM Chat Completion 클라이언트**
+
+OpenAI Chat Completion API 래퍼를 구현한다. embedding-client.ts 패턴을 따르되, structured output (JSON mode)을 지원한다.
+
+- Affected files:
+  - `src/core/ai/llm-client.ts` (신규)
+  - `src/core/ai/llm-client.test.ts` (신규)
+- Key API:
+  ```typescript
+  interface LlmCompletionOptions {
+    model: string;
+    systemPrompt: string;
+    userPrompt: string;
+    responseFormat?: { type: "json_schema"; jsonSchema: Record<string, unknown> };
+    maxTokens?: number;
+    temperature?: number;
+    timeoutMs?: number;
+  }
+
+  interface LlmCompletionResult {
+    content: string;
+    tokenUsage: { promptTokens: number; completionTokens: number; cachedTokens?: number };
+    model: string;
+    durationMs: number;
+  }
+
+  function completeLlm(options: LlmCompletionOptions): Promise<LlmCompletionResult>;
+  ```
+- Constraints:
+  - 타임아웃 기본 30초 (교정은 15초 SLA이지만 네트워크 마진 포함)
+  - Zod로 응답 파싱
+  - 에러 시 구조화된 에러 코드 (`LLM_TIMEOUT`, `LLM_RATE_LIMIT`, `LLM_API_ERROR`, `LLM_RESPONSE_PARSE_FAILED`)
+  - 원고 내용 로깅 금지 — 토큰 수와 duration만 기록
+- Acceptance: 유닛 테스트 (mock fetch), 에러 케이스 커버
+
+### 3. [ ] **Data Layer — 교정 Repository**
+
+`analysis_jobs` 테이블에 대한 CRUD 함수를 구현한다.
+
+- Affected files:
+  - `src/features/proofread/data/proofread-repository.ts` (신규)
+  - `src/features/proofread/data/proofread-repository.test.ts` (신규)
+- Functions:
+  ```typescript
+  // 잡 생성
+  createProofreadJob(client, { workId, userId, episodeId, inputParams }): Promise<AnalysisJob>
+
+  // 잡 상태 조회
+  getProofreadJob(client, jobId): Promise<AnalysisJob | null>
+
+  // 잡 상태 업데이트 (running, completed, failed)
+  updateJobStatus(client, jobId, { status, result?, error?, tokenUsage?, model? }): Promise<void>
+
+  // 동시 실행 잡 수 확인
+  countRunningJobs(client, userId): Promise<number>
+
+  // 월별 교정 사용 횟수 확인
+  countMonthlyProofreadJobs(client, userId): Promise<number>
+  ```
+- Acceptance: Zod 파싱으로 DB row → 도메인 모델 변환, 테스트 통과
+
+### 4. [ ] **Service Layer — 교정 파이프라인 오케스트레이션**
+
+교정의 핵심 비즈니스 로직을 구현한다.
+
+- Affected files:
+  - `src/features/proofread/services/proofread-service.ts` (신규)
+  - `src/features/proofread/services/proofread-prompts.ts` (신규)
+  - `src/features/proofread/services/proofread-service.test.ts` (신규)
+- Pipeline flow:
+  ```
+  1. 플랜 한도 확인 (Free: 월 3회)
+  2. 동시 실행 잡 수 확인 (max 2)
+  3. content_text 로드 + 길이 검증 (max 50,000자)
+  4. analysis_jobs INSERT (status: pending)
+  5. 텍스트 → 문단 분리 + 인덱싱
+  6. analysis_jobs UPDATE (status: running)
+  7. LLM 호출 (시스템 프롬프트 + 인덱싱된 텍스트)
+  8. 결과 JSON 파싱 + proofreadResultSchema 검증
+  9. analysis_jobs UPDATE (status: completed, result: {...})
+  ```
+- 시스템 프롬프트 (`proofread-prompts.ts`):
+  - 역할: 한국어 맞춤법 교정 전문가
+  - 교정 범위: 맞춤법, 띄어쓰기, 동음이의어 (로서/로써, 되다/돼다 등)
+  - 웹소설 문체 예외 규칙:
+    - 감탄사/의성어 반복 (으아아아아, 쿠쾅쾅) → skip
+    - 말줄임 (...로 끝나는 문장) → skip
+    - 의도적 짧은 문장 (10자 이하 연속 3개) → skip
+    - 대사 내 비문 (따옴표 내부) → severity를 style로 낮춤
+    - 효과음 표현 → skip
+  - 출력: JSON 스키마 강제 (proofreadResult 형태)
+  - 문단 인덱스 + 문자 오프셋 좌표 포함 필수
+- Error handling:
+  - LLM 실패 → retry_count 증가, max 2회 재시도
+  - 파싱 실패 → `ANALYSIS_FAILED` 에러로 기록
+- Acceptance: 유닛 테스트 (LLM mock), 웹소설 예외 케이스 테스트, 에러 경로 테스트
+
+### 5. [ ] **Server Actions — 교정 요청/결과 조회 API**
+
+클라이언트-서버 경계를 구현한다.
+
+- Affected files:
+  - `src/features/proofread/actions.ts` (신규)
+- Actions:
+  ```typescript
+  // 교정 요청 (잡 생성 + 파이프라인 실행)
+  requestProofreadAction({ workId, episodeId }): Promise<ActionResult<{ jobId: string }>>
+
+  // 교정 결과 조회 (폴링용)
+  getProofreadJobAction({ jobId }): Promise<ActionResult<ProofreadJobResult>>
+
+  // 개별 교정 수락 (원고에 반영)
+  applyCorrectionAction({ workId, episodeId, correctionId, suggestion }): Promise<ActionResult<void>>
+
+  // 전체 교정 일괄 수락
+  applyAllCorrectionsAction({ workId, episodeId, jobId }): Promise<ActionResult<void>>
+  ```
+- Validation: 모든 입력 Zod safeParse
+- Auth: `requireAuth()` + work 소유권 확인
+- Acceptance: 인증 실패, 소유권 없음, 플랜 한도 초과 에러 케이스 테스트
+
+### 6. [ ] **Integration — 교정 수락 → 원고 반영 로직**
+
+수락된 교정을 `episodes.content_text`와 `episodes.content_json`에 반영하는 로직을 구현한다.
+
+- Affected files:
+  - `src/features/proofread/services/correction-applier.ts` (신규)
+  - `src/features/proofread/services/correction-applier.test.ts` (신규)
+- Logic:
+  ```
+  1. content_text에서 correction.location 기반으로 원본 텍스트 검증
+  2. original → suggestion 문자열 치환
+  3. content_json (ProseMirror JSON)에서 대응 노드 찾아 동일하게 치환
+  4. char_count 재계산
+  5. episodes 테이블 UPDATE (content_text, content_json, char_count, version++)
+  ```
+- Edge cases:
+  - 이미 수정된 텍스트와 correction 위치 불일치 → 에러 반환 (stale correction)
+  - 여러 교정 일괄 적용 시 오프셋 shift 계산
+- Acceptance: 단건 적용, 일괄 적용, stale correction 거부 테스트
+
+## Acceptance Criteria (Overall)
+
+- [ ] `pnpm typecheck` 통과
+- [ ] `pnpm lint` 통과
+- [ ] `pnpm test` 통과
+- [ ] 교정 요청 → 잡 생성 → LLM 호출 → 결과 저장 E2E 흐름 동작
+- [ ] 웹소설 문체 예외 (의성어, 말줄임, 효과음) → skipped 처리
+- [ ] Free 플랜 월 3회 제한 적용
+- [ ] 동시 실행 잡 2개 제한 적용
+- [ ] 교정 수락 → 원고 content_text + content_json 즉시 반영
+- [ ] 원고 내용이 로그에 기록되지 않음
+
+## Decision Log
+
+| Date       | Decision                                         | Rationale                                                    |
+|------------|--------------------------------------------------|--------------------------------------------------------------|
+| 2026-03-06 | MVP에서 룰 기반 + LLM 분리 대신 LLM 단일 패스    | 15초 SLA 내 처리 가능, 룰 엔진 구축 비용 대비 LLM이 더 정확 |
+| 2026-03-06 | 교정 결과를 analysis_jobs.result JSONB에 저장      | 별도 테이블 불필요, 잡당 1회성 결과                           |
+| 2026-03-06 | Structured Output으로 JSON 스키마 강제             | 좌표 정확도 보장, 파싱 실패 최소화                            |
+| 2026-03-06 | content_json 치환은 correction-applier에서 처리    | ProseMirror 노드 구조 파싱이 필요하므로 별도 모듈 분리        |
+
+## Risks & Open Questions
+
+- [ ] LLM이 문단 인덱스 + 문자 오프셋을 정확히 산출하는지 검증 필요 → 프롬프트 튜닝 + 테스트 케이스로 대응
+- [ ] 50,000자 회차의 경우 토큰 한도 초과 가능 → 청킹 전략 필요할 수 있음 (Phase 2)
+- [ ] ProseMirror JSON 내 텍스트 치환 시 마크(bold, italic) 경계 처리 → edge case 테스트 필수
+- [ ] 동시에 여러 교정을 수락할 때 오프셋 drift 문제 → 역순 적용 또는 일괄 계산
+
+## Rollback Plan
+
+- `analysis_jobs`는 기존 테이블이므로 스키마 변경 없음 → 코드만 제거하면 롤백 가능
+- `features/proofread/` 디렉토리 전체 삭제 + `core/types/proofread.ts`, `core/ai/llm-client.ts` 제거
+- `llm-client.ts`는 다른 파이프라인에서도 사용할 공용 모듈이므로, 롤백 시에도 유지 고려
