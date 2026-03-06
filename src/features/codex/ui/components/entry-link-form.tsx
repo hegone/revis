@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useMemo, useCallback } from "react";
-import { Check, ChevronRight, Plus, X } from "lucide-react";
+import { useState, useMemo, useCallback, useRef, useEffect } from "react";
+import { Check, ChevronDown, ChevronRight, Plus, X, Search, Settings2 } from "lucide-react";
 import type {
   CodexCategory,
   CodexEntryLink,
@@ -10,19 +10,18 @@ import type {
 } from "@/core/types/codex";
 import { cn } from "@/core/utils/cn";
 import { Button } from "@/core/ui/button";
-import { CategoryIcon } from "@/features/codex/ui/components/category-icon";
+import { CategoryIcon, getCategoryLabel } from "@/features/codex/ui/components/category-icon";
 import { PresetMetaFields } from "@/features/codex/ui/components/preset-meta-fields";
+import { CATEGORY_GROUPS } from "@/features/codex/ui/codex-constants";
+
+type InlineCreateEntry = { id: string; name: string; category: CodexCategory };
 
 interface EntryLinkFormProps {
   mode: "create" | "edit";
   currentEntryId?: string;
   currentEntryCategory?: CodexCategory;
   presets: RelationPreset[];
-  availableEntries: Array<{
-    id: string;
-    name: string;
-    category: CodexCategory;
-  }>;
+  availableEntries: Array<InlineCreateEntry>;
   initialData?: Partial<CodexEntryLink> & { toEntryId?: string };
   preselectedToEntryId?: string | null;
   onSubmit: (formData: {
@@ -34,19 +33,15 @@ interface EntryLinkFormProps {
     endEpisode?: number;
   }) => void;
   onCancel: () => void;
+  /** @deprecated Use inlineCreate instead to avoid modal nesting */
   onQuickCreate?: (options?: { initialCategory?: CodexCategory; allowedCategories?: CodexCategory[] }) => void;
+  /** Inline quick-create: creates an entry without opening a modal. Returns the created entry or null on failure. */
+  inlineCreate?: (input: { name: string; category: CodexCategory }) => Promise<InlineCreateEntry | null>;
+  /** Categories allowed for inline creation */
+  inlineCreateCategories?: CodexCategory[];
   /** When true, skips the outer border/padding wrapper (for use inside a modal) */
   bare?: boolean;
 }
-
-type CreateStep = 1 | 2 | 3 | 4;
-
-const STEP_LABELS: Record<CreateStep, string> = {
-  1: "대상 항목",
-  2: "관계 유형",
-  3: "상세 정보",
-  4: "회차 & 메모",
-};
 
 export function EntryLinkForm({
   mode,
@@ -59,6 +54,8 @@ export function EntryLinkForm({
   onSubmit,
   onCancel,
   onQuickCreate,
+  inlineCreate,
+  inlineCreateCategories,
   bare = false,
 }: EntryLinkFormProps) {
   const [properties, setProperties] = useState<Record<string, unknown>>(
@@ -91,18 +88,90 @@ export function EntryLinkForm({
   const resolvedInitialPresetKey = (initialData?.presetKey ?? initialAutoPreset?.key) as
     | RelationPresetKey
     | undefined;
-  const [step, setStep] = useState<CreateStep>(() => {
-    if (mode !== "create") return 4;
-    if (!initialToEntryId) return 1;
-    if (!resolvedInitialPresetKey) return 2;
-    const preset = presets.find((p) => p.key === resolvedInitialPresetKey);
-    return preset && preset.propertyFields.length > 0 ? 3 : 4;
-  });
+
   const [selectedPresetKey, setSelectedPresetKey] = useState<RelationPresetKey | "">(
     (resolvedInitialPresetKey ?? "") as RelationPresetKey | "",
   );
   const [targetEntryId, setTargetEntryId] = useState(initialToEntryId);
   const [entrySearch, setEntrySearch] = useState("");
+  const [showDropdown, setShowDropdown] = useState(!initialToEntryId);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+
+  // Inline create state
+  const [showInlineCreate, setShowInlineCreate] = useState(false);
+  const [inlineCreateName, setInlineCreateName] = useState("");
+  const [inlineCreateCategory, setInlineCreateCategory] = useState<CodexCategory>(currentEntryCategory);
+  const [inlineCreating, setInlineCreating] = useState(false);
+  const [showCategoryPicker, setShowCategoryPicker] = useState(false);
+  const inlineNameRef = useRef<HTMLInputElement>(null);
+  const categoryPickerListRef = useRef<HTMLDivElement>(null);
+
+  // Detail section accordion (create mode)
+  const [showDetails, setShowDetails] = useState(false);
+  const detailsRef = useRef<HTMLDivElement>(null);
+
+  // Centralized inline create dismissal — single source of truth for cleanup
+  const dismissInlineCreate = useCallback(() => {
+    setShowInlineCreate(false);
+    setInlineCreateName("");
+    setShowCategoryPicker(false);
+    setShowDropdown(true);
+  }, []);
+
+  // Track whether component has mounted to avoid duplicate scroll on initial render
+  const mountedRef = useRef(false);
+
+  // Scroll into view and focus search on mount (create mode)
+  useEffect(() => {
+    if (mode !== "create") return;
+    if (typeof formRef.current?.scrollIntoView === "function") {
+      formRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+    if (!initialToEntryId) {
+      setTimeout(() => searchInputRef.current?.focus(), 300);
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- mount only
+
+  // Focus inline create name input when shown, scroll form back into view when dismissed.
+  // Skip the initial run to avoid double-scrolling with the mount effect above.
+  useEffect(() => {
+    if (!mountedRef.current) {
+      mountedRef.current = true;
+      return;
+    }
+    if (showInlineCreate) {
+      setTimeout(() => inlineNameRef.current?.focus(), 50);
+    } else if (formRef.current && typeof formRef.current.scrollIntoView === "function") {
+      formRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [showInlineCreate]);
+
+  // Close entry dropdown on outside click — scoped to formRef to avoid interfering with sibling elements
+  useEffect(() => {
+    if (!showDropdown) return;
+    function handleClick(e: MouseEvent) {
+      if (formRef.current && !formRef.current.contains(e.target as Node)) {
+        setShowDropdown(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [showDropdown]);
+
+  // Scroll details into view when opened
+  useEffect(() => {
+    if (showDetails && detailsRef.current && typeof detailsRef.current.scrollIntoView === "function") {
+      detailsRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [showDetails]);
+
+  // Scroll category picker into view when opened
+  useEffect(() => {
+    if (showCategoryPicker && categoryPickerListRef.current && typeof categoryPickerListRef.current.scrollIntoView === "function") {
+      categoryPickerListRef.current.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+  }, [showCategoryPicker]);
 
   const selectedTarget = useMemo(
     () => availableEntries.find((e) => e.id === targetEntryId),
@@ -111,11 +180,12 @@ export function EntryLinkForm({
 
   const filteredEntries = useMemo(() => {
     const query = entrySearch.trim().toLowerCase();
-    if (!query) return availableEntries.slice(0, 20);
-    return availableEntries
+    const base = availableEntries.filter((e) => e.id !== currentEntryId);
+    if (!query) return base.slice(0, 20);
+    return base
       .filter((e) => e.name.toLowerCase().includes(query))
       .slice(0, 20);
-  }, [availableEntries, entrySearch]);
+  }, [availableEntries, currentEntryId, entrySearch]);
 
   const allowedPresets = useMemo(() => {
     if (!selectedTarget) return [];
@@ -127,6 +197,9 @@ export function EntryLinkForm({
   }, [presets, currentEntryCategory, selectedTarget]);
 
   const quickCreateAllowedCategories = useMemo(() => {
+    if (inlineCreateCategories && inlineCreateCategories.length > 0) {
+      return inlineCreateCategories;
+    }
     const allowed = new Set<CodexCategory>();
     for (const preset of presets) {
       if (!preset.fromCategories.includes(currentEntryCategory)) continue;
@@ -135,7 +208,7 @@ export function EntryLinkForm({
       }
     }
     return Array.from(allowed);
-  }, [presets, currentEntryCategory]);
+  }, [presets, currentEntryCategory, inlineCreateCategories]);
 
   const selectedPreset = useMemo(
     () =>
@@ -153,11 +226,12 @@ export function EntryLinkForm({
   const handleTargetSelect = useCallback((entryId: string) => {
     setTargetEntryId(entryId);
     setEntrySearch("");
+    setShowDropdown(false);
     setProperties({});
+    setShowDetails(false);
     const targetEntry = availableEntries.find((entry) => entry.id === entryId);
     if (!targetEntry) {
       setSelectedPresetKey("");
-      setStep(2);
       return;
     }
 
@@ -168,12 +242,9 @@ export function EntryLinkForm({
     );
 
     if (nextAllowedPresets.length === 1) {
-      const onlyPreset = nextAllowedPresets[0];
-      setSelectedPresetKey(onlyPreset.key);
-      setStep(onlyPreset.propertyFields.length > 0 ? 3 : 4);
+      setSelectedPresetKey(nextAllowedPresets[0].key);
     } else {
       setSelectedPresetKey("");
-      setStep(2);
     }
   }, [availableEntries, currentEntryCategory, presets]);
 
@@ -181,16 +252,37 @@ export function EntryLinkForm({
     (presetKey: RelationPresetKey) => {
       setSelectedPresetKey(presetKey);
       setProperties({});
-
-      const preset = presets.find((p) => p.key === presetKey);
-      if (!preset) {
-        setStep(3);
-        return;
-      }
-      setStep(preset.propertyFields.length > 0 ? 3 : 4);
     },
-    [presets],
+    [],
   );
+
+  const clearTarget = useCallback(() => {
+    setTargetEntryId("");
+    setSelectedPresetKey("");
+    setProperties({});
+    setShowDetails(false);
+    setShowDropdown(true);
+    setTimeout(() => searchInputRef.current?.focus(), 0);
+  }, []);
+
+  const handleInlineCreate = useCallback(async () => {
+    if (!inlineCreate || !inlineCreateName.trim() || inlineCreating) return;
+    setInlineCreating(true);
+    try {
+      const created = await inlineCreate({
+        name: inlineCreateName.trim(),
+        category: inlineCreateCategory,
+      });
+      if (created) {
+        setShowInlineCreate(false);
+        setInlineCreateName("");
+        setShowCategoryPicker(false);
+        handleTargetSelect(created.id);
+      }
+    } finally {
+      setInlineCreating(false);
+    }
+  }, [inlineCreate, inlineCreateName, inlineCreateCategory, inlineCreating, handleTargetSelect]);
 
   const handleSubmit = () => {
     if (!targetEntryId) return;
@@ -210,6 +302,8 @@ export function EntryLinkForm({
       endEpisode: endEp,
     });
   };
+
+  const canQuickCreate = inlineCreate || onQuickCreate;
 
   // -- Render: Edit mode ---------------------------------------------------
   if (mode === "edit") {
@@ -265,167 +359,292 @@ export function EntryLinkForm({
     );
   }
 
-  // -- Render: Create mode -------------------------------------------------
+  // -- Render: Create mode (inline) ----------------------------------------
+  const hasDetails = selectedPreset && selectedPreset.propertyFields.length > 0;
+
   return (
-    <div className={bare ? "" : "mt-3 rounded-lg border border-border bg-surface p-4"}>
-      <div className="space-y-4">
-        <StepIndicator currentStep={step} />
-
-        {/* Step 1: Target entry */}
-        <div>
-          <label className="mb-1.5 block text-xs font-medium text-ink-muted">
-            {STEP_LABELS[1]}
-          </label>
-
-          {selectedTarget ? (
-            <div className="flex items-center gap-2 rounded-md bg-bg-alt px-3 py-2 text-sm">
-              <CategoryIcon category={selectedTarget.category} size={14} />
-              <span className="font-medium text-ink">{selectedTarget.name}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setTargetEntryId("");
-                  setSelectedPresetKey("");
-                  setProperties({});
-                  setStep(1);
-                }}
-                className="ml-auto rounded text-ink-muted transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
-              >
-                <X size={12} />
-              </button>
-            </div>
-          ) : (
-            <div>
-              <input
-                type="text"
-                value={entrySearch}
-                onChange={(e) => setEntrySearch(e.target.value)}
-                placeholder="항목 이름 검색..."
-                className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-muted focus:border-coral focus:outline-none focus:ring-2 focus:ring-coral/20"
-              />
-
-              {filteredEntries.length > 0 && (
-                <div className="mt-1.5 max-h-44 overflow-y-auto rounded-md border border-border bg-surface">
-                  {filteredEntries.map((entry) => (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      onClick={() => handleTargetSelect(entry.id)}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors duration-150 hover:bg-bg-alt focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50 focus-visible:ring-inset"
-                    >
-                      <CategoryIcon category={entry.category} size={12} />
-                      <span className="text-ink">{entry.name}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {entrySearch.trim().length > 0 && filteredEntries.length === 0 && (
-                <div className="mt-1.5 rounded-md border border-border bg-surface px-3 py-3 text-center text-xs text-ink-muted">
-                  일치하는 항목이 없습니다.
-                </div>
-              )}
-
-              {onQuickCreate && (
+    <div ref={formRef} className={bare ? "" : "mt-3 rounded-lg border border-border bg-surface p-4"}>
+      <div className="space-y-3">
+        {/* Row 1: Target + Preset inline — hidden during inline create */}
+        {!showInlineCreate && <div className="flex gap-2">
+          {/* Target entry selector */}
+          <div className="min-w-0 flex-1">
+            {selectedTarget ? (
+              <div className="flex h-9 items-center gap-2 rounded-md border border-border bg-bg-alt px-3 text-sm">
+                <CategoryIcon category={selectedTarget.category} size={14} />
+                <span className="truncate font-medium text-ink">{selectedTarget.name}</span>
                 <button
                   type="button"
-                  onClick={() => onQuickCreate({ allowedCategories: quickCreateAllowedCategories })}
-                  className="mt-1.5 flex w-full items-center justify-center gap-1.5 rounded-md border border-coral/30 bg-coral-light/30 px-3 py-2 text-xs font-medium text-coral transition-colors duration-150 hover:border-coral hover:bg-coral-light/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/50"
+                  onClick={clearTarget}
+                  className="ml-auto shrink-0 rounded text-ink-muted transition-colors hover:text-ink"
                 >
-                  <Plus size={14} />
-                  새로 만들기
+                  <X size={12} />
                 </button>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Step 2: Preset selection */}
-        {step >= 2 && selectedTarget && (
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-ink-muted">
-              {STEP_LABELS[2]}
-            </label>
-
-            {allowedPresets.length === 0 ? (
-              <div className="rounded-md border border-border bg-bg-alt px-3 py-2 text-xs text-ink-muted">
-                선택된 대상과 연결 가능한 관계 유형이 없습니다.
               </div>
             ) : (
-              <select
-                value={selectedPresetKey}
-                onChange={(e) => handlePresetSelect(e.target.value as RelationPresetKey)}
-                className="w-full rounded-md border border-border bg-surface px-3 py-2 text-sm text-ink focus:border-coral focus:outline-none focus:ring-2 focus:ring-coral/20"
-              >
-                <option value="">관계 유형 선택...</option>
-                {allowedPresets.map((preset) => (
-                  <option key={preset.key} value={preset.key}>
-                    {preset.label}
-                  </option>
-                ))}
-              </select>
+              <div className="relative">
+                <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-muted" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={entrySearch}
+                  onChange={(e) => setEntrySearch(e.target.value)}
+                  onFocus={() => setShowDropdown(true)}
+                  placeholder="대상 항목 검색..."
+                  className="h-9 w-full rounded-md border border-border bg-surface pl-8 pr-3 text-sm text-ink placeholder:text-ink-muted focus:border-coral focus:outline-none focus:ring-2 focus:ring-coral/20"
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Preset selector */}
+          <select
+            value={selectedPresetKey}
+            onChange={(e) => handlePresetSelect(e.target.value as RelationPresetKey)}
+            disabled={!selectedTarget}
+            className={cn(
+              "h-9 w-36 shrink-0 rounded-md border border-border bg-surface px-2 text-sm text-ink",
+              "focus:border-coral focus:outline-none focus:ring-2 focus:ring-coral/20",
+              !selectedTarget && "cursor-not-allowed opacity-40",
+            )}
+          >
+            <option value="">관계 유형</option>
+            {allowedPresets.map((preset) => (
+              <option key={preset.key} value={preset.key}>
+                {preset.label}
+              </option>
+            ))}
+          </select>
+        </div>}
+
+        {/* Entry list (inline, scrollable) — hide entirely when empty and no search */}
+        {showDropdown && !selectedTarget && !showInlineCreate && (filteredEntries.length > 0 || entrySearch.trim()) && (
+          <div className="max-h-44 overflow-y-auto rounded-lg border border-border bg-surface">
+            {filteredEntries.length > 0 ? (
+              filteredEntries.map((entry) => (
+                <button
+                  key={entry.id}
+                  type="button"
+                  onClick={() => handleTargetSelect(entry.id)}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-bg-alt"
+                >
+                  <CategoryIcon category={entry.category} size={12} />
+                  <span className="text-ink">{entry.name}</span>
+                </button>
+              ))
+            ) : (
+              <div className="px-3 py-3 text-center text-xs text-ink-muted">
+                일치하는 항목이 없습니다
+              </div>
             )}
           </div>
         )}
 
-        {/* Step 3: Property fields */}
-        {step >= 3 && selectedPreset && selectedPreset.propertyFields.length > 0 && (
-          <div>
-            <p className="mb-1.5 text-xs font-medium text-ink-muted">
-              {STEP_LABELS[3]}
-            </p>
-            <PresetMetaFields
-              schema={selectedPreset.propertyFields}
-              values={properties}
-              onChange={(newValues) => {
-                setProperties(newValues);
-                if (step === 3) setStep(4);
-              }}
-            />
+        {/* Quick create button — always visible when no target selected */}
+        {canQuickCreate && !selectedTarget && !showInlineCreate && (
+          <button
+            type="button"
+            onClick={() => {
+              if (inlineCreate) {
+                setShowDropdown(false);
+                setShowInlineCreate(true);
+              } else if (onQuickCreate) {
+                onQuickCreate({ allowedCategories: quickCreateAllowedCategories });
+              }
+            }}
+            className="flex w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-coral/40 px-3 py-2 text-xs font-medium text-coral transition-colors hover:border-coral hover:bg-coral-light/30"
+          >
+            <Plus size={14} />
+            새로 만들기
+          </button>
+        )}
+
+        {/* Inline create mini-form — visually distinct block */}
+        {showInlineCreate && (
+          <div className="space-y-2 rounded-lg border border-dashed border-coral/40 bg-coral-light/10 p-3">
+            <p className="text-[11px] font-medium text-coral">새 항목 만들기</p>
+            <div className="flex items-center gap-2">
+              {/* Category toggle button */}
+              <button
+                type="button"
+                onClick={() => setShowCategoryPicker((prev) => !prev)}
+                className="flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-border bg-surface px-3 text-sm text-ink transition-colors hover:bg-bg-alt"
+              >
+                <CategoryIcon category={inlineCreateCategory} size={16} />
+                <span>{getCategoryLabel(inlineCreateCategory)}</span>
+                <ChevronDown size={12} className={cn("text-ink-muted transition-transform", showCategoryPicker && "rotate-180")} />
+              </button>
+              <div className="relative min-w-0 flex-1">
+                <input
+                  ref={inlineNameRef}
+                  type="text"
+                  value={inlineCreateName}
+                  onChange={(e) => setInlineCreateName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void handleInlineCreate();
+                    }
+                    if (e.key === "Escape") {
+                      dismissInlineCreate();
+                    }
+                  }}
+                  placeholder="새 항목 이름..."
+                  className="h-9 w-full rounded-md border border-border bg-surface px-3 text-sm text-ink placeholder:text-ink-muted focus:border-coral focus:outline-none focus:ring-2 focus:ring-coral/20"
+                />
+              </div>
+            </div>
+
+            {/* Grouped category picker — inline, scrollable */}
+            {showCategoryPicker && (
+              <div ref={categoryPickerListRef} className="max-h-56 overflow-y-auto rounded-lg border border-border bg-surface py-1">
+                {CATEGORY_GROUPS.map((group) => {
+                  const groupCats = group.categories.filter((cat) =>
+                    quickCreateAllowedCategories.includes(cat),
+                  );
+                  if (groupCats.length === 0) return null;
+                  return (
+                    <div key={group.label}>
+                      <div className="px-3 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                        {group.label}
+                      </div>
+                      {groupCats.map((cat) => (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => {
+                            setInlineCreateCategory(cat);
+                            setShowCategoryPicker(false);
+                          }}
+                          className={cn(
+                            "flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm transition-colors",
+                            cat === inlineCreateCategory
+                              ? "bg-coral-light/40 text-coral"
+                              : "text-ink hover:bg-bg-alt",
+                          )}
+                        >
+                          <CategoryIcon category={cat} size={16} />
+                          <span>{getCategoryLabel(cat)}</span>
+                        </button>
+                      ))}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={dismissInlineCreate}
+                className="rounded px-2 py-1 text-xs text-ink-muted transition-colors hover:text-ink"
+              >
+                취소
+              </button>
+              <Button
+                variant="coral"
+                size="sm"
+                onClick={() => void handleInlineCreate()}
+                disabled={!inlineCreateName.trim() || inlineCreating}
+              >
+                {inlineCreating ? "생성 중..." : "생성"}
+              </Button>
+            </div>
           </div>
         )}
 
-        {/* Step 4: Episode range & description */}
-        {step >= 4 && selectedPresetKey && (
-          <div className="space-y-4">
-            <EpisodeRangeFields
-              startEpisode={startEpisode}
-              endEpisode={endEpisode}
-              onStartChange={setStartEpisode}
-              onEndChange={setEndEpisode}
-            />
-            <DescriptionField description={description} onChange={setDescription} />
-          </div>
+        {/* Detail fields — collapsed behind accordion toggle, visible once target is selected */}
+        {selectedTarget && (
+          <>
+            <button
+              type="button"
+              onClick={() => setShowDetails((prev) => !prev)}
+              className="flex w-full items-center gap-1.5 text-xs text-ink-muted transition-colors hover:text-ink"
+            >
+              <Settings2 size={12} />
+              <span>세부 설정</span>
+              <ChevronDown
+                size={12}
+                className={cn(
+                  "ml-auto transition-transform",
+                  showDetails && "rotate-180",
+                )}
+              />
+            </button>
+            {showDetails && (
+              <div ref={detailsRef} className="space-y-3 rounded-lg bg-bg-alt/50 p-3">
+                {hasDetails && (
+                  <PresetMetaFields
+                    schema={selectedPreset.propertyFields}
+                    values={properties}
+                    onChange={setProperties}
+                  />
+                )}
+
+                <div className="flex gap-2">
+                  <div className="flex-1">
+                    <label className="mb-1 block text-xs font-medium text-ink-muted">
+                      시작 회차
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={startEpisode}
+                      onChange={(e) => setStartEpisode(e.target.value)}
+                      placeholder="선택"
+                      className="h-8 w-full rounded-md border border-border bg-surface px-3 text-sm text-ink placeholder:text-ink-muted focus:border-coral focus:outline-none focus:ring-2 focus:ring-coral/20"
+                    />
+                  </div>
+                  <div className="flex-1">
+                    <label className="mb-1 block text-xs font-medium text-ink-muted">
+                      종료 회차
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={endEpisode}
+                      onChange={(e) => setEndEpisode(e.target.value)}
+                      placeholder="선택"
+                      className="h-8 w-full rounded-md border border-border bg-surface px-3 text-sm text-ink placeholder:text-ink-muted focus:border-coral focus:outline-none focus:ring-2 focus:ring-coral/20"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-ink-muted">
+                    메모
+                  </label>
+                  <textarea
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    rows={2}
+                    placeholder="관계에 대한 추가 설명..."
+                    className="w-full resize-none rounded-md border border-border bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted focus:border-coral focus:outline-none focus:ring-2 focus:ring-coral/20"
+                  />
+                </div>
+              </div>
+            )}
+          </>
         )}
 
-        <FormActions
-          onCancel={onCancel}
-          onSubmit={handleSubmit}
-          canSubmit={canSubmitCreate}
-          submitLabel="추가"
-        />
+        {/* Actions — hidden while inline create is active to avoid dual-cancel confusion */}
+        {!showInlineCreate && (
+          <div className="flex justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={onCancel}>
+              취소
+            </Button>
+            <Button variant="coral" size="sm" onClick={handleSubmit} disabled={!canSubmitCreate}>
+              <Check size={14} />
+              추가
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );
 }
 
-function StepIndicator({ currentStep }: { currentStep: CreateStep }) {
-  const steps: CreateStep[] = [1, 2, 3, 4];
-
-  return (
-    <div className="flex items-center gap-1">
-      {steps.map((s) => (
-        <div
-          key={s}
-          className={cn(
-            "h-1 flex-1 rounded-full transition-colors duration-200",
-            s <= currentStep ? "bg-coral" : "bg-border",
-          )}
-        />
-      ))}
-    </div>
-  );
-}
+// -- Subcomponents (edit mode only) ----------------------------------------
 
 function EpisodeRangeFields({
   startEpisode,
@@ -507,7 +726,6 @@ function FormActions({
   return (
     <div className="flex justify-end gap-2">
       <Button variant="ghost" size="sm" onClick={onCancel}>
-        <X size={14} />
         취소
       </Button>
       <Button variant="coral" size="sm" onClick={onSubmit} disabled={!canSubmit}>
