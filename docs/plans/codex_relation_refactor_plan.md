@@ -524,7 +524,7 @@ interface RelationPreset {
 - `src/features/codex/services/codex-search-service.test.ts`
 - `src/features/codex/services/codex-service.test.ts`
 - `src/features/codex/ui/components/__tests__/*`
-- `src/features/codex/ui/hooks/__tests__/use-codex-filters.test.ts`
+- `src/features/codex/ui/hooks/__tests__/use-codex-filters.dom.test.ts`
 
 ### 산출물
 
@@ -1093,7 +1093,7 @@ buildRelationSentencesForEntry(
 
 수정 대상:
 
-- `src/features/codex/ui/hooks/__tests__/use-codex-filters.test.ts`
+- `src/features/codex/ui/hooks/__tests__/use-codex-filters.dom.test.ts`
 
 반드시 커버할 것:
 

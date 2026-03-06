@@ -683,7 +683,7 @@ export function useEditorApi(workId: string, episodeId: string) {
 
 **Step 2: Write tests for apiFetch**
 
-`src/features/editor/ui/hooks/use-editor-api.test.ts`:
+`src/features/editor/ui/hooks/use-editor-api.dom.test.ts`:
 
 Test with `vi.stubGlobal('fetch', ...)`:
 - Successful autosave returns `{ success: true, data: { savedAt, version } }`
@@ -759,7 +759,7 @@ Key behaviors:
 
 **Step 2: Write tests**
 
-`src/features/editor/ui/hooks/use-autosave.test.ts`:
+`src/features/editor/ui/hooks/use-autosave.dom.test.ts`:
 
 Test with `vi.useFakeTimers()`:
 - Content change starts 30s timer → fires autosave after debounce
@@ -779,7 +779,7 @@ pnpm typecheck && pnpm lint && pnpm test
 **Step 4: Commit**
 
 ```bash
-git add src/features/editor/ui/hooks/use-autosave.ts src/features/editor/ui/hooks/use-autosave.test.ts
+git add src/features/editor/ui/hooks/use-autosave.ts src/features/editor/ui/hooks/use-autosave.dom.test.ts
 git commit -m "feat(editor): add 30s debounce autosave hook for REV-34"
 ```
 
@@ -809,7 +809,7 @@ interface UseWritingTimerReturn {
 
 **Step 2: Write tests**
 
-`src/features/editor/ui/hooks/use-writing-timer.test.ts`:
+`src/features/editor/ui/hooks/use-writing-timer.dom.test.ts`:
 
 Test with fake timers:
 - Timer increments while running
@@ -826,7 +826,7 @@ pnpm typecheck && pnpm lint && pnpm test
 **Step 4: Commit**
 
 ```bash
-git add src/features/editor/ui/hooks/use-writing-timer.ts src/features/editor/ui/hooks/use-writing-timer.test.ts
+git add src/features/editor/ui/hooks/use-writing-timer.ts src/features/editor/ui/hooks/use-writing-timer.dom.test.ts
 git commit -m "feat(editor): add writing timer hook for REV-34"
 ```
 

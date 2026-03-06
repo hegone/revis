@@ -53,6 +53,10 @@ pnpm typecheck        # TypeScript strict check (tsgo native)
 pnpm lint             # ESLint
 pnpm lint:fix         # ESLint auto-fix
 pnpm test             # Vitest
+pnpm test:node        # Node-only Vitest project
+pnpm test:jsdom       # jsdom Vitest project
+pnpm test:changed     # Tests related to changed files
+pnpm test:related     # Tests related to a given source file
 pnpm test:watch       # Vitest watch mode
 pnpm format           # Prettier
 pnpm db:migrate       # Supabase migrations
@@ -199,6 +203,13 @@ Shared code lives in `core/`. If two features need the same thing, promote it.
 - Constants: **SCREAMING_SNAKE_CASE** (`MAX_EPISODE_LENGTH`)
 - Server Actions: **camelCase + Action** (`approveCodexSuggestionAction`)
 - Zod schemas: **camelCase + Schema** (`createWorkSchema`)
+
+### Test Naming
+
+- Component and page tests: `*.test.tsx`
+- Pure node-side tests: `*.test.ts`
+- DOM-dependent `.ts` tests: `*.dom.test.ts`
+- Prefer filename-driven Vitest environment routing over growing manual config lists
 
 ### Size Limits
 
