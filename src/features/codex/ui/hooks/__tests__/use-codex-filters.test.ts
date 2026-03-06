@@ -355,7 +355,7 @@ describe("useCodexFilters", () => {
     expect(result.current.filteredWorldEntries.map((entry) => entry.id)).toEqual(["item-1"]);
   });
 
-  it("invalidates in-flight server search when status filter changes", async () => {
+  it("applies status filter client-side on server results without re-fetching", async () => {
     const semanticMock = vi.mocked(semanticSearchCodexAction);
     type SemanticResponse = Awaited<ReturnType<typeof semanticSearchCodexAction>>;
 
@@ -383,27 +383,27 @@ describe("useCodexFilters", () => {
     });
     expect(result.current.searching).toBe(true);
 
+    // entries[0] is confirmed char, entries[1] is draft char
+    const semanticEntries: CodexSearchResult[] = [
+      { ...entries[0], relevanceScore: 1, matchSource: "semantic" },
+      { ...entries[1], relevanceScore: 0.8, matchSource: "semantic" },
+    ];
+
+    await act(async () => {
+      resolveSemantic({ success: true, data: { entries: semanticEntries } });
+      await submitPromise!;
+    });
+    expect(result.current.filteredCharacters).toHaveLength(2);
+
+    // Switch to "confirmed" — no new server call, instant client-side filter
+    const callCountBefore = semanticMock.mock.calls.length;
     act(() => {
       result.current.setStatusFilter("confirmed");
     });
+    expect(semanticMock.mock.calls.length).toBe(callCountBefore);
     expect(result.current.searching).toBe(false);
-
-    const semanticEntry: CodexSearchResult = {
-      ...entries[0],
-      relevanceScore: 1,
-      matchSource: "semantic",
-    };
-
-    await act(async () => {
-      resolveSemantic({
-        success: true,
-        data: { entries: [semanticEntry] },
-      });
-      await submitPromise!;
-    });
-
-    expect(result.current.filteredCharacters).toHaveLength(0);
-    expect(result.current.filteredWorldEntries).toHaveLength(0);
+    expect(result.current.filteredCharacters).toHaveLength(1);
+    expect(result.current.filteredCharacters[0].id).toBe("char-1");
   });
 
   it("keeps the previous filtered list visible while a new server search is pending", async () => {

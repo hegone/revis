@@ -710,14 +710,15 @@ describe("CodexPageContent", () => {
     await userEvent.click(searchInput);
     await userEvent.type(searchInput, "성검{enter}");
 
+    // Server search is always status-agnostic; client-side filter handles status
     await waitFor(() => {
       expect(vi.mocked(semanticSearchCodexAction)).toHaveBeenCalledWith({
         workId: "work-1",
         query: "성검",
-        status: "draft",
       });
     });
 
+    // Server returns the draft entry "성검"; client-side status filter shows only draft
     expect(screen.getAllByText("성검").length).toBeGreaterThanOrEqual(1);
     await waitFor(() => {
       expect(screen.queryByText("검의 학교")).not.toBeInTheDocument();

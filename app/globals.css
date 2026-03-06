@@ -198,6 +198,12 @@ body {
   animation: slide-up 0.2s ease-out;
 }
 
+/* Search progress bar shimmer */
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(400%); }
+}
+
 /* Stagger card entrance animation */
 .animate-card-enter {
   animation: slide-up 0.3s ease-out backwards;

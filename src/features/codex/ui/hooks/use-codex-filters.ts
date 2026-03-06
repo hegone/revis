@@ -77,8 +77,8 @@ function matchesStatus(entry: CodexEntry, filter: StatusFilterValue): boolean {
   return entry.status === filter;
 }
 
-function getServerSearchCacheKey(query: string, statusFilter: StatusFilterValue): string {
-  return `${statusFilter}::${query}`;
+function getServerSearchCacheKey(query: string): string {
+  return query;
 }
 
 export function useCodexFilters(
@@ -204,18 +204,18 @@ export function useCodexFilters(
       setSearching(true);
       void setSearchUrl(trimmed);
       const currentRequestId = ++requestIdRef.current;
-      const cacheKey = getServerSearchCacheKey(trimmed, statusFilter);
+      const cacheKey = getServerSearchCacheKey(trimmed);
 
+      // Always fetch all statuses — client-side applyStatusFilter handles tab filtering instantly.
       let semanticResult: Awaited<ReturnType<typeof semanticSearchCodexAction>> | undefined;
       let keywordResult: Awaited<ReturnType<typeof searchCodexEntriesAction>> | undefined;
       try {
         semanticResult = await semanticSearchCodexAction({
           workId,
           query: trimmed,
-          status: statusFilter === "all" ? undefined : statusFilter,
         });
       } catch (error) {
-        logger.warn("codex_filters.semantic_search_failed", { workId, statusFilter }, error);
+        logger.warn("codex_filters.semantic_search_failed", { workId }, error);
       }
 
       const shouldFallbackToKeyword =
@@ -227,10 +227,9 @@ export function useCodexFilters(
           keywordResult = await searchCodexEntriesAction({
             workId,
             query: trimmed,
-            status: statusFilter === "all" ? undefined : statusFilter,
           });
         } catch (error) {
-          logger.warn("codex_filters.keyword_search_failed", { workId, statusFilter }, error);
+          logger.warn("codex_filters.keyword_search_failed", { workId }, error);
         }
       }
       if (requestIdRef.current !== currentRequestId) return;
@@ -248,12 +247,11 @@ export function useCodexFilters(
       }
 
       startTransition(() => {
-        // Both semantic and keyword search failed => clear stale server results and fall back to local filtering.
         setServerResults(resolvedEntries);
         setSearching(false);
       });
     },
-    [setSearchUrl, statusFilter, workId],
+    [setSearchUrl, workId],
   );
 
   // Rehydrate submitted searches from URL on first load/back-forward so deep links (`?q=...`) show server-backed results.
@@ -268,7 +266,7 @@ export function useCodexFilters(
     processedSearchRef.current = trimmed;
 
     const cachedEntries = serverResultsCacheRef.current.get(
-      getServerSearchCacheKey(trimmed, statusFilter),
+      getServerSearchCacheKey(trimmed),
     );
     if (cachedEntries) {
       requestIdRef.current += 1;
@@ -277,22 +275,16 @@ export function useCodexFilters(
       return;
     }
     void submitSearch(trimmed);
-  }, [search, searching, statusFilter, submitSearch]);
+  }, [search, searching, submitSearch]);
 
   // Wrappers to clear default values from URL (cleaner URLs)
   const setStatusFilter = useCallback(
     (value: StatusFilterValue) => {
       if (value === statusFilter) return;
+      // Server results are status-agnostic; client-side applyStatusFilter handles tab filtering instantly.
       void setStatusFilterUrl(value === "all" ? null : value);
-      requestIdRef.current += 1;
-      setSearching(false);
-      // Server results are scoped by the status filter used at submit time; clear on status changes to avoid
-      // mismatched result sets until the user explicitly re-submits the search.
-      if (serverResults !== null) {
-        setServerResults(null);
-      }
     },
-    [serverResults, setStatusFilterUrl, statusFilter],
+    [setStatusFilterUrl, statusFilter],
   );
 
   const setWorldFilter = useCallback(
