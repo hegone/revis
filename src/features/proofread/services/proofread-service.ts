@@ -65,6 +65,34 @@ function splitParagraphs(contentText: string): string[] {
   return contentText.split("\n");
 }
 
+function validateProofreadResult(
+  result: ProofreadResult,
+  paragraphs: string[],
+): string | null {
+  for (const correction of result.corrections) {
+    const paragraph = paragraphs[correction.location.paragraphIndex];
+    if (paragraph === undefined) {
+      return "교정 결과에 존재하지 않는 문단 좌표가 포함되어 있습니다.";
+    }
+
+    const matchedOriginal = paragraph.slice(
+      correction.location.startOffset,
+      correction.location.endOffset,
+    );
+    if (matchedOriginal !== correction.original) {
+      return "교정 결과의 원문과 좌표가 실제 문단 텍스트와 일치하지 않습니다.";
+    }
+  }
+
+  for (const skippedItem of result.skipped) {
+    if (paragraphs[skippedItem.paragraphIndex] === undefined) {
+      return "건너뜀 결과에 존재하지 않는 문단 좌표가 포함되어 있습니다.";
+    }
+  }
+
+  return null;
+}
+
 function buildInputHash(contentText: string): string {
   return createHash("sha256").update(contentText, "utf8").digest("hex");
 }
@@ -146,6 +174,10 @@ async function executeProofreadPipeline(
 
       const parsedContent = JSON.parse(llmResult.content) as unknown;
       const parsedResult = proofreadResultSchema.parse(parsedContent);
+      const validationErrorMessage = validateProofreadResult(parsedResult, paragraphs);
+      if (validationErrorMessage !== null) {
+        throw new LlmClientError("ANALYSIS_RESULT_INVALID", validationErrorMessage);
+      }
 
       await repository.updateJobStatus(context.supabaseClient, job.id, {
         status: "completed",

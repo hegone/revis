@@ -163,7 +163,7 @@ describe("proofread service", () => {
             severity: "error",
             location: {
               paragraphIndex: 0,
-              startOffset: 1,
+              startOffset: 0,
               endOffset: 3,
             },
             original: "그 는",
@@ -218,6 +218,165 @@ describe("proofread service", () => {
       expect.objectContaining({
         status: "completed",
         model: "gpt-5-nano",
+      }),
+    );
+  });
+
+  it("marks the job failed when llm returns a correction whose offsets do not match the source paragraph", async () => {
+    vi.mocked(proofreadRepository.getEpisodeForProofread).mockResolvedValue({
+      id: "f205315a-334c-4634-a502-840d164f463f",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      contentText: "그 는 왔다",
+      contentJson: { type: "doc" },
+      version: 1,
+    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue({
+      id: "a566223d-db79-4d72-a447-963acb6d8f81",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      userId: user.id,
+      episodeId: "f205315a-334c-4634-a502-840d164f463f",
+      type: "proofread",
+      status: "pending",
+      inputParams: null,
+      inputHash: "hash",
+      result: null,
+      model: null,
+      tokenUsage: null,
+      error: null,
+      retryCount: 0,
+      maxRetries: 2,
+      createdAt: "2026-03-06T00:00:00.000Z",
+      startedAt: null,
+      finishedAt: null,
+      estimatedCostKrw: null,
+    });
+    vi.mocked(llmClient.completeLlm).mockResolvedValue({
+      content: JSON.stringify({
+        corrections: [
+          {
+            id: "corr-1",
+            type: "spacing",
+            severity: "error",
+            location: {
+              paragraphIndex: 0,
+              startOffset: 1,
+              endOffset: 3,
+            },
+            original: "그 는",
+            suggestion: "그는",
+            reason: "띄어쓰기 수정",
+            canAutoFix: true,
+          },
+        ],
+        skipped: [],
+        stats: {
+          totalErrors: 1,
+          totalSuggestions: 0,
+          totalSkipped: 0,
+        },
+      }),
+      tokenUsage: {
+        promptTokens: 100,
+        completionTokens: 20,
+      },
+      model: "gpt-5-nano",
+      durationMs: 10,
+    });
+
+    const result = await requestProofreadForEpisode(
+      {
+        workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+        episodeId: "f205315a-334c-4634-a502-840d164f463f",
+      },
+      { supabaseClient, user, usersRepository, proofreadRepository, llmClient },
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: {
+        jobId: "a566223d-db79-4d72-a447-963acb6d8f81",
+      },
+    });
+    expect(proofreadRepository.updateJobStatus).toHaveBeenLastCalledWith(
+      supabaseClient,
+      "a566223d-db79-4d72-a447-963acb6d8f81",
+      expect.objectContaining({
+        status: "failed",
+        error: expect.objectContaining({
+          code: "ANALYSIS_RESULT_INVALID",
+        }),
+      }),
+    );
+  });
+
+  it("marks the job failed when llm returns an out-of-range paragraph index", async () => {
+    vi.mocked(proofreadRepository.getEpisodeForProofread).mockResolvedValue({
+      id: "f205315a-334c-4634-a502-840d164f463f",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      contentText: "그 는 왔다",
+      contentJson: { type: "doc" },
+      version: 1,
+    });
+    vi.mocked(proofreadRepository.createProofreadJob).mockResolvedValue({
+      id: "a566223d-db79-4d72-a447-963acb6d8f81",
+      workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+      userId: user.id,
+      episodeId: "f205315a-334c-4634-a502-840d164f463f",
+      type: "proofread",
+      status: "pending",
+      inputParams: null,
+      inputHash: "hash",
+      result: null,
+      model: null,
+      tokenUsage: null,
+      error: null,
+      retryCount: 0,
+      maxRetries: 2,
+      createdAt: "2026-03-06T00:00:00.000Z",
+      startedAt: null,
+      finishedAt: null,
+      estimatedCostKrw: null,
+    });
+    vi.mocked(llmClient.completeLlm).mockResolvedValue({
+      content: JSON.stringify({
+        corrections: [],
+        skipped: [
+          {
+            text: "으아아아",
+            reason: "intentional_exclamation",
+            paragraphIndex: 5,
+          },
+        ],
+        stats: {
+          totalErrors: 0,
+          totalSuggestions: 0,
+          totalSkipped: 1,
+        },
+      }),
+      tokenUsage: {
+        promptTokens: 100,
+        completionTokens: 20,
+      },
+      model: "gpt-5-nano",
+      durationMs: 10,
+    });
+
+    await requestProofreadForEpisode(
+      {
+        workId: "631e155b-cafb-4a3e-9bb0-1dff1d7988fe",
+        episodeId: "f205315a-334c-4634-a502-840d164f463f",
+      },
+      { supabaseClient, user, usersRepository, proofreadRepository, llmClient },
+    );
+
+    expect(proofreadRepository.updateJobStatus).toHaveBeenLastCalledWith(
+      supabaseClient,
+      "a566223d-db79-4d72-a447-963acb6d8f81",
+      expect.objectContaining({
+        status: "failed",
+        error: expect.objectContaining({
+          code: "ANALYSIS_RESULT_INVALID",
+        }),
       }),
     );
   });
