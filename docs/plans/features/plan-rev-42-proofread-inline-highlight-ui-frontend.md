@@ -1,6 +1,6 @@
 # REV-42 교정 결과 인라인 하이라이트 + 수락/거절 UI (Frontend)
 
-**Status:** Draft
+**Status:** In Progress
 **Author:** Agent
 **Created:** 2026-03-06
 **Last Updated:** 2026-03-06
@@ -26,6 +26,7 @@
 - 어시스턴트 사이드바: `assistant-sidebar.tsx` — 현재 codex/contradiction/foreshadow 3탭. 교정 요약 패널을 별도 UI로 추가하거나 사이드바 탭 확장
 - Server Actions: REV-43에서 `requestProofreadAction`, `getProofreadJobAction`, `applyCorrectionAction`, `applyAllCorrectionsAction` 구현 예정
 - 디자인 토큰: `--coral` (accent), `--info` (교정 하이라이트에 활용), `--error`/`--warning`/`--success`
+- 2026-03-06 기준 선행 브리지 구현 완료: 에디터 툴바에서 `requestProofreadAction()`을 호출할 수 있고, 요청 전 최신 원고 저장 + 30,000자 초과 warning/toast 표시까지는 연결됨. 인라인 하이라이트/polling/result panel은 아직 미구현.
 
 ## Non-Goals
 
