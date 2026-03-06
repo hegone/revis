@@ -186,6 +186,37 @@ function mapApiError(
   });
 }
 
+function isAbortError(error: unknown): boolean {
+  return (
+    (error instanceof Error && error.name === "AbortError") ||
+    (typeof error === "object" &&
+      error !== null &&
+      "name" in error &&
+      error.name === "AbortError")
+  );
+}
+
+async function readErrorResponseBody(response: Response): Promise<unknown> {
+  try {
+    const rawBody = await response.text();
+    if (rawBody.length === 0) {
+      return null;
+    }
+
+    try {
+      return JSON.parse(rawBody) as unknown;
+    } catch {
+      return rawBody;
+    }
+  } catch (error: unknown) {
+    if (isAbortError(error)) {
+      throw new LlmClientError("LLM_TIMEOUT", "LLM 응답 수신 중 시간이 초과되었습니다.");
+    }
+
+    return null;
+  }
+}
+
 export async function completeLlm(
   options: LlmCompletionOptions,
 ): Promise<LlmCompletionResult> {
@@ -227,31 +258,22 @@ export async function completeLlm(
         signal: abortController.signal,
       });
     } catch (error: unknown) {
-      const isAbortError =
-        (error instanceof Error && error.name === "AbortError") ||
-        (typeof error === "object" &&
-          error !== null &&
-          "name" in error &&
-          error.name === "AbortError");
-
-      if (isAbortError) {
+      if (isAbortError(error)) {
         throw new LlmClientError("LLM_TIMEOUT", "LLM 요청 시간이 초과되었습니다.");
       }
 
       throw new LlmClientError("LLM_REQUEST_FAILED", "LLM 요청 전송에 실패했습니다.");
     }
 
+    if (!response.ok) {
+      responseBody = await readErrorResponseBody(response);
+      throw mapApiError(response.status, responseBody);
+    }
+
     try {
       responseBody = await response.json();
     } catch (error: unknown) {
-      const isAbortError =
-        (error instanceof Error && error.name === "AbortError") ||
-        (typeof error === "object" &&
-          error !== null &&
-          "name" in error &&
-          error.name === "AbortError");
-
-      if (isAbortError) {
+      if (isAbortError(error)) {
         throw new LlmClientError("LLM_TIMEOUT", "LLM 응답 수신 중 시간이 초과되었습니다.");
       }
 
@@ -267,10 +289,6 @@ export async function completeLlm(
     }
   } finally {
     clearTimeout(timeoutId);
-  }
-
-  if (!response.ok) {
-    throw mapApiError(response.status, responseBody);
   }
 
   const parsedResponse = llmResponseSchema.safeParse(responseBody);

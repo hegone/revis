@@ -152,6 +152,29 @@ describe("llm client", () => {
     } satisfies Partial<LlmClientError>);
   });
 
+  it("throws LLM_API_ERROR for non-JSON upstream error bodies", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        new Response("bad gateway", {
+          status: 502,
+          headers: { "Content-Type": "text/plain" },
+        }),
+      ),
+    );
+
+    await expect(
+      completeLlm({
+        model: "gpt-5-nano",
+        systemPrompt: "JSON으로 응답",
+        userPrompt: "테스트",
+      }),
+    ).rejects.toMatchObject({
+      code: "LLM_API_ERROR",
+      status: 502,
+    } satisfies Partial<LlmClientError>);
+  });
+
   it("throws LLM_TIMEOUT when the request aborts", async () => {
     vi.useFakeTimers();
 
