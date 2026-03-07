@@ -362,7 +362,13 @@ export interface CodexEntryLinkWithDetails extends CodexEntryLink {
 export const suggestionTypeSchema = z.enum(["new_entry", "update_entry", "new_relation"]);
 export type SuggestionType = z.infer<typeof suggestionTypeSchema>;
 
-export const suggestionStatusSchema = z.enum(["pending", "approved", "rejected", "modified"]);
+export const suggestionStatusSchema = z.enum([
+  "pending",
+  "resolving",
+  "approved",
+  "rejected",
+  "modified",
+]);
 export type SuggestionStatus = z.infer<typeof suggestionStatusSchema>;
 
 /**
@@ -866,7 +872,7 @@ export const resolveSuggestionInputSchema = z.object({
   workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
   suggestionId: z.string().uuid("제안 ID 형식이 올바르지 않습니다."),
   resolution: z.enum(["approved", "rejected", "modified"]),
-  modifiedPayload: linkSuggestionPayloadSchema.optional(),
+  modifiedPayload: z.record(z.string(), z.unknown()).optional(),
 });
 
 export type CreateEntryLinkInput = z.infer<typeof createEntryLinkInputSchema>;

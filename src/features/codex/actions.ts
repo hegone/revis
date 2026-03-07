@@ -52,10 +52,13 @@ import {
   deleteEntryLinkForWorkForUser,
   listEntryLinksForEntryForUser,
   listEntryLinksForWorkForUser,
-  listPendingSuggestionsForWorkForUser,
   resolveLinkSuggestionForWorkForUser,
   updateEntryLinkForWorkForUser,
 } from "@/features/codex/services/codex-link-service";
+import {
+  listPendingSuggestionsForWorkForUser,
+  resolveSuggestionForWorkForUser,
+} from "@/features/codex/services/codex-suggestion-service";
 
 type ServiceContext = AuthSessionWithClient;
 
@@ -417,6 +420,24 @@ function buildLinkServiceContext(ctx: ServiceContext) {
   };
 }
 
+function buildSuggestionServiceContext(ctx: ServiceContext) {
+  return {
+    supabaseClient: ctx.supabaseClient,
+    user: ctx.user,
+    suggestionsRepository: codexSuggestionsRepository,
+    usersRepository,
+    codexRepository,
+    changelogRepository: codexChangelogRepository,
+    entryLinksRepository: codexEntryLinksRepository,
+    createCodexEntryForWorkForUser,
+    updateCodexEntryForWorkForUser,
+    resolveLinkSuggestionForWorkForUser,
+    embeddingsRepository: codexEmbeddingsRepository,
+    embeddingClient: { generateEmbedding },
+    entryLinksWithDetailsRepository: codexEntryLinksRepository,
+  };
+}
+
 export async function listEntryLinksAction(
   input: unknown,
 ): Promise<Awaited<ReturnType<typeof listEntryLinksForWorkForUser | typeof listEntryLinksForEntryForUser>>> {
@@ -478,7 +499,7 @@ export async function deleteEntryLinkAction(
 // Suggestion Resolution (REV-38)
 // ---------------------------------------------------------------------------
 
-export async function listPendingLinkSuggestionsAction(
+export async function listPendingSuggestionsAction(
   input: unknown,
 ): Promise<Awaited<ReturnType<typeof listPendingSuggestionsForWorkForUser>>> {
   const parsedInput = await parseInputOrValidationError(listPendingSuggestionsInputSchema, input);
@@ -487,20 +508,29 @@ export async function listPendingLinkSuggestionsAction(
   const contextResult = await createContextOrActionError();
   if (!contextResult.success) return contextResult;
 
-  return listPendingSuggestionsForWorkForUser(parsedInput.data, buildLinkServiceContext(contextResult.data));
+  return listPendingSuggestionsForWorkForUser(
+    parsedInput.data,
+    buildSuggestionServiceContext(contextResult.data),
+  );
 }
 
-export async function resolveLinkSuggestionAction(
+export async function resolveSuggestionAction(
   input: unknown,
-): Promise<Awaited<ReturnType<typeof resolveLinkSuggestionForWorkForUser>>> {
+): Promise<Awaited<ReturnType<typeof resolveSuggestionForWorkForUser>>> {
   const parsedInput = await parseInputOrValidationError(resolveSuggestionInputSchema, input);
   if (!parsedInput.success) return parsedInput;
 
   const contextResult = await createContextOrActionError();
   if (!contextResult.success) return contextResult;
 
-  return resolveLinkSuggestionForWorkForUser(parsedInput.data, buildLinkServiceContext(contextResult.data));
+  return resolveSuggestionForWorkForUser(
+    parsedInput.data,
+    buildSuggestionServiceContext(contextResult.data),
+  );
 }
+
+export const listPendingLinkSuggestionsAction = listPendingSuggestionsAction;
+export const resolveLinkSuggestionAction = resolveSuggestionAction;
 
 export async function quickCreateEntryAction(
   input: unknown,

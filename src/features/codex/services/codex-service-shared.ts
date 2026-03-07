@@ -56,6 +56,7 @@ export async function recordChangelogEntrySafely(
     fieldName?: string | null;
     oldValue?: unknown | null;
     newValue?: unknown | null;
+    confirmedByAuthor?: boolean;
   },
   context: {
     supabaseClient: ServerSupabaseClient;

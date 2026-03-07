@@ -3,10 +3,25 @@ import type { CodexSuggestion, SuggestionStatus, SuggestionType } from "@/core/t
 import { codexSuggestionRecordSchema } from "@/core/types/codex";
 import { createRepositoryError } from "@/core/db/create-repository-error";
 import { RepositoryError } from "@/core/db/repository-error";
+import type { PostgrestError } from "@supabase/supabase-js";
 
 type ServerSupabaseClient = Awaited<
   ReturnType<typeof import("@/core/db/supabase/server").createServerSupabaseClient>
 >;
+
+type RpcMaybeSingleResponse = Promise<{
+  data: unknown;
+  error: PostgrestError | null;
+}>;
+
+type SuggestionResolutionRpcClient = ServerSupabaseClient & {
+  rpc: (
+    fn: string,
+    args: Record<string, unknown>,
+  ) => {
+    maybeSingle: () => RpcMaybeSingleResponse;
+  };
+};
 
 const CODEX_SUGGESTION_SELECT_COLUMNS =
   "id, work_id, job_id, episode_id, suggestion_type, category, target_entry_id, suggested_data, reasoning, status, resolved_at, created_at";
@@ -46,6 +61,28 @@ export interface CodexSuggestionsRepository {
     workId: string,
     suggestionId: string,
     status: SuggestionStatus,
+    options?: {
+      targetEntryId?: string;
+    },
+  ) => Promise<CodexSuggestion | null>;
+  claimResolution: (
+    supabaseClient: ServerSupabaseClient,
+    workId: string,
+    suggestionId: string,
+  ) => Promise<CodexSuggestion | null>;
+  completeResolution: (
+    supabaseClient: ServerSupabaseClient,
+    workId: string,
+    suggestionId: string,
+    status: Extract<SuggestionStatus, "approved" | "rejected" | "modified">,
+    options?: {
+      targetEntryId?: string;
+    },
+  ) => Promise<CodexSuggestion | null>;
+  releaseResolution: (
+    supabaseClient: ServerSupabaseClient,
+    workId: string,
+    suggestionId: string,
   ) => Promise<CodexSuggestion | null>;
   replacePendingExtractSettingsSuggestionsForEpisode: (
     supabaseClient: ServerSupabaseClient,
@@ -128,16 +165,19 @@ export const codexSuggestionsRepository: CodexSuggestionsRepository = {
     return parsed.data.map(mapSuggestionRecord);
   },
 
-  async updateStatus(supabaseClient, workId, suggestionId, status) {
+  async updateStatus(supabaseClient, workId, suggestionId, status, options) {
     const { data, error } = await supabaseClient
       .from("codex_suggestions")
       .update({
         status,
         resolved_at: new Date().toISOString(),
+        ...(options?.targetEntryId !== undefined
+          ? { target_entry_id: options.targetEntryId }
+          : {}),
       })
       .eq("id", suggestionId)
       .eq("work_id", workId)
-      .select("*")
+      .select(CODEX_SUGGESTION_SELECT_COLUMNS)
       .maybeSingle();
 
     if (error) {
@@ -155,6 +195,101 @@ export const codexSuggestionsRepository: CodexSuggestionsRepository = {
       throw new RepositoryError(
         "SUGGESTIONS_UPDATE_PARSE_FAILED",
         "제안 상태 변경 응답 파싱에 실패했습니다.",
+      );
+    }
+
+    return mapSuggestionRecord(parsed.data);
+  },
+
+  async claimResolution(supabaseClient, workId, suggestionId) {
+    const rpcResult = await (supabaseClient as SuggestionResolutionRpcClient)
+      .rpc("claim_codex_suggestion_resolution", {
+        p_work_id: workId,
+        p_suggestion_id: suggestionId,
+      })
+      .maybeSingle();
+
+    if (rpcResult.error) {
+      throw createRepositoryError(
+        "SUGGESTIONS_CLAIM_FAILED",
+        "제안 처리 권한을 확보하지 못했습니다.",
+        rpcResult.error,
+      );
+    }
+
+    if (!rpcResult.data) {
+      return null;
+    }
+
+    const parsed = codexSuggestionRecordSchema.safeParse(rpcResult.data);
+    if (!parsed.success) {
+      throw new RepositoryError(
+        "SUGGESTIONS_CLAIM_PARSE_FAILED",
+        "제안 claim 응답 파싱에 실패했습니다.",
+      );
+    }
+
+    return mapSuggestionRecord(parsed.data);
+  },
+
+  async completeResolution(supabaseClient, workId, suggestionId, status, options) {
+    const rpcResult = await (supabaseClient as SuggestionResolutionRpcClient)
+      .rpc("complete_codex_suggestion_resolution", {
+        p_work_id: workId,
+        p_suggestion_id: suggestionId,
+        p_resolution: status,
+        p_target_entry_id: options?.targetEntryId ?? null,
+      })
+      .maybeSingle();
+
+    if (rpcResult.error) {
+      throw createRepositoryError(
+        "SUGGESTIONS_COMPLETE_FAILED",
+        "제안 처리 완료 상태를 기록하지 못했습니다.",
+        rpcResult.error,
+      );
+    }
+
+    if (!rpcResult.data) {
+      return null;
+    }
+
+    const parsed = codexSuggestionRecordSchema.safeParse(rpcResult.data);
+    if (!parsed.success) {
+      throw new RepositoryError(
+        "SUGGESTIONS_COMPLETE_PARSE_FAILED",
+        "제안 완료 응답 파싱에 실패했습니다.",
+      );
+    }
+
+    return mapSuggestionRecord(parsed.data);
+  },
+
+  async releaseResolution(supabaseClient, workId, suggestionId) {
+    const rpcResult = await (supabaseClient as SuggestionResolutionRpcClient)
+      .rpc("release_codex_suggestion_resolution", {
+        p_work_id: workId,
+        p_suggestion_id: suggestionId,
+      })
+      .maybeSingle();
+
+    if (rpcResult.error) {
+      throw createRepositoryError(
+        "SUGGESTIONS_RELEASE_FAILED",
+        "제안 처리 상태를 되돌리지 못했습니다.",
+        rpcResult.error,
+      );
+    }
+
+    if (!rpcResult.data) {
+      return null;
+    }
+
+    const parsed = codexSuggestionRecordSchema.safeParse(rpcResult.data);
+    if (!parsed.success) {
+      throw new RepositoryError(
+        "SUGGESTIONS_RELEASE_PARSE_FAILED",
+        "제안 release 응답 파싱에 실패했습니다.",
       );
     }
 

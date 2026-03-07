@@ -11,6 +11,10 @@ const EXTRACT_SETTINGS_REPLACE_MIGRATION_PATH = resolve(
   process.cwd(),
   "supabase/migrations/20260307143000_rev46_atomic_extract_settings_suggestion_replace.sql",
 );
+const SUGGESTION_RESOLUTION_CLAIM_MIGRATION_PATH = resolve(
+  process.cwd(),
+  "supabase/migrations/20260307220000_rev47_codex_suggestion_resolution_claim_flow.sql",
+);
 const EXTRACT_SETTINGS_EPISODE_LOCK_PATTERN =
   /pg_advisory_xact_lock\(\s*hashtextextended\(format\('extract_settings_episode:%s:%s', p_work_id, p_episode_id\), 0\)\s*\)/;
 
@@ -173,5 +177,91 @@ describe("codexSuggestionsRepository.replacePendingExtractSettingsSuggestionsFor
       );
 
     expect(suggestions).toEqual([]);
+  });
+});
+
+describe("codex suggestion resolution claim flow", () => {
+  it("allows the internal resolving status and grants claim-flow functions to authenticated users", () => {
+    const sql = readFileSync(SUGGESTION_RESOLUTION_CLAIM_MIGRATION_PATH, "utf8");
+
+    expect(sql).toMatch(/status IN \('pending', 'resolving', 'approved', 'rejected', 'modified'\)/);
+    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.claim_codex_suggestion_resolution\(UUID, UUID\) TO authenticated, service_role;/);
+    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.complete_codex_suggestion_resolution\(UUID, UUID, TEXT, UUID\) TO authenticated, service_role;/);
+    expect(sql).toMatch(/GRANT EXECUTE ON FUNCTION public\.release_codex_suggestion_resolution\(UUID, UUID\) TO authenticated, service_role;/);
+  });
+
+  it("claims a pending suggestion through one RPC call", async () => {
+    const rpc = vi.fn().mockReturnValue({
+      maybeSingle: vi.fn().mockResolvedValue({ data: { ...BASE_ROW, status: "resolving" }, error: null }),
+    });
+    const fakeSupabaseClient = { rpc } as unknown as Parameters<
+      typeof codexSuggestionsRepository.claimResolution
+    >[0];
+
+    const suggestion = await codexSuggestionsRepository.claimResolution(
+      fakeSupabaseClient,
+      BASE_ROW.work_id,
+      BASE_ROW.id,
+    );
+
+    expect(rpc).toHaveBeenCalledWith("claim_codex_suggestion_resolution", {
+      p_work_id: BASE_ROW.work_id,
+      p_suggestion_id: BASE_ROW.id,
+    });
+    expect(suggestion?.status).toBe("resolving");
+  });
+
+  it("completes a claimed suggestion through one RPC call", async () => {
+    const rpc = vi.fn().mockReturnValue({
+      maybeSingle: vi.fn().mockResolvedValue({
+        data: {
+          ...BASE_ROW,
+          status: "approved",
+          target_entry_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+          resolved_at: "2026-03-07T01:00:00.000Z",
+        },
+        error: null,
+      }),
+    });
+    const fakeSupabaseClient = { rpc } as unknown as Parameters<
+      typeof codexSuggestionsRepository.completeResolution
+    >[0];
+
+    const suggestion = await codexSuggestionsRepository.completeResolution(
+      fakeSupabaseClient,
+      BASE_ROW.work_id,
+      BASE_ROW.id,
+      "approved",
+      { targetEntryId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" },
+    );
+
+    expect(rpc).toHaveBeenCalledWith("complete_codex_suggestion_resolution", {
+      p_work_id: BASE_ROW.work_id,
+      p_suggestion_id: BASE_ROW.id,
+      p_resolution: "approved",
+      p_target_entry_id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    });
+    expect(suggestion?.status).toBe("approved");
+  });
+
+  it("releases a claimed suggestion back to pending through one RPC call", async () => {
+    const rpc = vi.fn().mockReturnValue({
+      maybeSingle: vi.fn().mockResolvedValue({ data: BASE_ROW, error: null }),
+    });
+    const fakeSupabaseClient = { rpc } as unknown as Parameters<
+      typeof codexSuggestionsRepository.releaseResolution
+    >[0];
+
+    const suggestion = await codexSuggestionsRepository.releaseResolution(
+      fakeSupabaseClient,
+      BASE_ROW.work_id,
+      BASE_ROW.id,
+    );
+
+    expect(rpc).toHaveBeenCalledWith("release_codex_suggestion_resolution", {
+      p_work_id: BASE_ROW.work_id,
+      p_suggestion_id: BASE_ROW.id,
+    });
+    expect(suggestion?.status).toBe("pending");
   });
 });
