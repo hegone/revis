@@ -6,7 +6,7 @@
 ## What is this product?
 
 Revis는 **한국 웹소설 작가를 위한 설정 관리 & 집필 보조 SaaS**다. 작가가 회차를 쓰면,
-AI가 캐릭터·장소·아이템 등의 설정을 자동 추출하고, 회차 간 모순을 감지하며, 한국어 교정을
+AI가 캐릭터·장소·아이템 등의 설정을 자동 추출하고, 회차 간 모순을 감지하며, 장기적으로는 한국어 교정을
 제공하는 웹 기반 플랫폼이다. "AI가 대신 써주는 것"이 아니라 **"작가가 쓴 글의 세계관을
 구조화하고 일관성을 지켜주는 것"**에 집중한다.
 
@@ -97,13 +97,14 @@ Rank-ordered product values. When two design choices conflict, the higher value 
 
 - **Success criteria:** 분석 잡 완료 < 30초. 제안 승인 3클릭 이내. 모순 위치 정확.
 
-### Journey 4: 한국어 교정
+### Future Journey 4: 한국어 교정 (Post-MVP candidate)
 1. 에디터에서 "교정" 버튼 클릭
 2. AI 교정 결과: 맞춤법/띄어쓰기/동음이의어 교정 표시
 3. 웹소설 문체 예외 (의도적 파격) 자동 건너뜀
 4. 작가가 교정을 수락/거절
 5. 수락한 교정이 원고에 반영
 
+- **Note:** 현재 Phase 1 MVP launch criteria에는 포함하지 않는다. 상용 공급자/범위 재승인 후 재개한다.
 - **Success criteria:** 교정 완료 < 15초. 의도적 표현 오탐률 < 5%.
 
 ### Journey 5: 기존 원고 가져오기 (대량 Import)
