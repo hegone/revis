@@ -129,6 +129,21 @@ describe("embedding client", () => {
     );
   });
 
+  it("preserves upstream 5xx classification when the error body is not json", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: () => {
+        throw new Error("Unexpected token < in JSON at position 0");
+      },
+    } as unknown as Response);
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(generateEmbedding("server-error text body")).rejects.toThrow(
+      "OPENAI_API_ERROR_503",
+    );
+  });
+
   it("throws when batch size exceeds 100", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);

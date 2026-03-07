@@ -136,25 +136,23 @@ export async function generateEmbeddings(
         throw new Error("OPENAI_REQUEST_FAILED");
       }
 
-      try {
-        responseBody = await response.json();
-      } catch (parseError: unknown) {
-        const isAbortError =
-          (parseError instanceof Error && parseError.name === "AbortError") ||
-          (typeof parseError === "object" &&
-            parseError !== null &&
-            "name" in parseError &&
-            parseError.name === "AbortError");
-        if (isAbortError) {
-          throw new Error("OPENAI_TIMEOUT");
+      if (!response.ok) {
+        try {
+          responseBody = await response.json();
+        } catch (parseError: unknown) {
+          const isAbortError =
+            (parseError instanceof Error && parseError.name === "AbortError") ||
+            (typeof parseError === "object" &&
+              parseError !== null &&
+              "name" in parseError &&
+              parseError.name === "AbortError");
+          if (isAbortError) {
+            throw new Error("OPENAI_TIMEOUT");
+          }
+
+          responseBody = null;
         }
 
-        const parseErrorMessage =
-          parseError instanceof Error ? parseError.message : "unknown parse error";
-        throw new Error(`OPENAI_RESPONSE_INVALID_JSON: ${parseErrorMessage}`);
-      }
-
-      if (!response.ok) {
         const apiErrorMessage =
           typeof responseBody === "object" &&
           responseBody !== null &&
@@ -171,6 +169,24 @@ export async function generateEmbeddings(
         }
 
         throw new Error(`OPENAI_API_ERROR_${response.status}: ${apiErrorMessage}`);
+      }
+
+      try {
+        responseBody = await response.json();
+      } catch (parseError: unknown) {
+        const isAbortError =
+          (parseError instanceof Error && parseError.name === "AbortError") ||
+          (typeof parseError === "object" &&
+            parseError !== null &&
+            "name" in parseError &&
+            parseError.name === "AbortError");
+        if (isAbortError) {
+          throw new Error("OPENAI_TIMEOUT");
+        }
+
+        const parseErrorMessage =
+          parseError instanceof Error ? parseError.message : "unknown parse error";
+        throw new Error(`OPENAI_RESPONSE_INVALID_JSON: ${parseErrorMessage}`);
       }
 
       const parsedResponse = embeddingResponseSchema.safeParse(responseBody);

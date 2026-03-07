@@ -65,6 +65,14 @@ BEGIN
       HINT = 'ANALYSIS_JOB_EPISODE_NOT_FOUND';
   END IF;
 
+  IF p_type = 'extract_settings' AND p_episode_id IS NULL THEN
+    RAISE EXCEPTION USING
+      ERRCODE = 'P0001',
+      MESSAGE = 'analysis_job_episode_required',
+      DETAIL = format('type=%s', p_type),
+      HINT = 'ANALYSIS_JOB_EPISODE_REQUIRED';
+  END IF;
+
   -- Keep direct RPC callers aligned with the currently deployed worker registry.
   IF p_type IS NULL OR NOT (p_type = ANY(enabled_job_types)) THEN
     RAISE EXCEPTION USING

@@ -90,6 +90,23 @@ describe("analysisJobsRepository.enqueueAnalysisJobForUser", () => {
     );
   });
 
+  it("requires episode_id for extract_settings jobs at the enqueue RPC boundary", () => {
+    const migrationSql = readFileSync(
+      ANALYSIS_JOBS_WORKER_CONTRACT_MIGRATION_PATH,
+      "utf8",
+    );
+
+    expect(migrationSql).toMatch(
+      /IF p_type = 'extract_settings' AND p_episode_id IS NULL THEN/,
+    );
+    expect(migrationSql).toMatch(
+      /MESSAGE = 'analysis_job_episode_required'/,
+    );
+    expect(migrationSql).toMatch(
+      /HINT = 'ANALYSIS_JOB_EPISODE_REQUIRED'/,
+    );
+  });
+
   it("creates pending jobs through the enqueue RPC", async () => {
     const single = vi.fn().mockResolvedValue({ data: BASE_ROW, error: null });
     const rpc = vi.fn().mockReturnValue({ single });
