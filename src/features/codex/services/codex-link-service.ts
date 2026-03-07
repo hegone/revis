@@ -594,7 +594,7 @@ export async function resolveLinkSuggestionForWorkForUser(
       };
     }
 
-    const claimedSuggestion = await context.suggestionsRepository.claimResolution(
+    let claimedSuggestion = await context.suggestionsRepository.claimResolution(
       context.supabaseClient,
       input.workId,
       input.suggestionId,
@@ -612,6 +612,20 @@ export async function resolveLinkSuggestionForWorkForUser(
         };
       }
 
+      if (currentSuggestion.status === "pending") {
+        claimedSuggestion = await context.suggestionsRepository.claimResolution(
+          context.supabaseClient,
+          input.workId,
+          input.suggestionId,
+        );
+        if (claimedSuggestion) {
+          shouldReleaseClaim = true;
+        }
+      }
+
+      if (claimedSuggestion) {
+        // Continue with the freshly acquired claim.
+      } else {
       return {
         success: false,
         error:
@@ -620,6 +634,7 @@ export async function resolveLinkSuggestionForWorkForUser(
             ? { code: "CONCURRENT_UPDATE", message: "다른 처리에서 이미 제안을 반영 중입니다." }
             : { code: "ALREADY_RESOLVED", message: "이미 처리된 제안입니다." },
       };
+    }
     }
     shouldReleaseClaim = true;
 

@@ -257,14 +257,21 @@ async function claimPendingSuggestionForResolution(
     };
   }
 
-  if (current.status === "resolving") {
-    return {
-      success: false as const,
-      error: { code: "CONCURRENT_UPDATE", message: "다른 처리에서 이미 제안을 반영 중입니다." },
-    };
+  if (current.status === "pending") {
+    const retriedClaim = await context.suggestionsRepository.claimResolution(
+      context.supabaseClient,
+      input.workId,
+      input.suggestionId,
+    );
+    if (retriedClaim) {
+      return {
+        success: true as const,
+        data: retriedClaim,
+      };
+    }
   }
 
-  if (current.status === "pending") {
+  if (current.status === "resolving" || current.status === "pending") {
     return {
       success: false as const,
       error: { code: "CONCURRENT_UPDATE", message: "다른 처리에서 이미 제안을 반영 중입니다." },

@@ -342,7 +342,7 @@ describe("resolveLinkSuggestionForWorkForUser", () => {
     });
   });
 
-  it("returns CONCURRENT_UPDATE when a failed relation claim is re-read as pending after another resolver releases it", async () => {
+  it("retries the relation claim when a failed claim is re-read as pending after another resolver releases it", async () => {
     const suggestion = createSuggestion();
     const codexRepository = {
       getCodexEntryByIdForWork: vi.fn(),
@@ -362,13 +362,16 @@ describe("resolveLinkSuggestionForWorkForUser", () => {
         .mockResolvedValueOnce({ ...suggestion, status: "pending" }),
       listPendingForWork: vi.fn(),
       updateStatus: vi.fn(),
-      claimResolution: vi.fn().mockResolvedValue(null),
-      completeResolution: vi.fn(),
+      claimResolution: vi
+        .fn()
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ ...suggestion, status: "resolving" }),
+      completeResolution: vi.fn().mockResolvedValue({ ...suggestion, status: "rejected" }),
       releaseResolution: vi.fn(),
     };
 
     const result = await resolveLinkSuggestionForWorkForUser(
-      { workId: WORK_ID, suggestionId: suggestion.id, resolution: "approved" },
+      { workId: WORK_ID, suggestionId: suggestion.id, resolution: "rejected" },
       {
         supabaseClient: {} as never,
         user: USER,
@@ -378,12 +381,15 @@ describe("resolveLinkSuggestionForWorkForUser", () => {
       },
     );
 
+    expect(suggestionsRepository.claimResolution).toHaveBeenCalledTimes(2);
     expect(suggestionsRepository.releaseResolution).not.toHaveBeenCalled();
     expect(result).toEqual({
-      success: false,
-      error: {
-        code: "CONCURRENT_UPDATE",
-        message: "다른 처리에서 이미 제안을 반영 중입니다.",
+      success: true,
+      data: {
+        suggestion: expect.objectContaining({
+          id: suggestion.id,
+          status: "rejected",
+        }),
       },
     });
   });

@@ -297,7 +297,7 @@ describe("resolveSuggestionForWorkForUser", () => {
     });
   });
 
-  it("returns CONCURRENT_UPDATE when a failed claim is re-read as pending after another resolver releases it", async () => {
+  it("retries the claim when a failed claim is re-read as pending after another resolver releases it", async () => {
     const payload: ExtractSettingsUpdateEntrySuggestionPayload = {
       description: "경합 중",
       sourceParagraphs: [{ paragraphIndex: 0, excerpt: "다른 처리에서 먼저 잡았다가 놓음" }],
@@ -313,24 +313,37 @@ describe("resolveSuggestionForWorkForUser", () => {
         ...suggestion,
         status: "pending",
       });
-    suggestionsRepository.claimResolution.mockResolvedValue(null);
+    suggestionsRepository.claimResolution
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({
+        ...suggestion,
+        status: "resolving",
+      });
+    suggestionsRepository.completeResolution.mockResolvedValue({
+      ...suggestion,
+      status: "rejected",
+      resolvedAt: "2026-03-07T00:02:00.000Z",
+    });
 
     const result = await resolveSuggestionForWorkForUser(
       {
         workId: WORK_ID,
         suggestionId: suggestion.id,
-        resolution: "approved",
+        resolution: "rejected",
       },
       {
         ...createContext(),
       },
     );
 
+    expect(suggestionsRepository.claimResolution).toHaveBeenCalledTimes(2);
     expect(result).toEqual({
-      success: false,
-      error: {
-        code: "CONCURRENT_UPDATE",
-        message: "다른 처리에서 이미 제안을 반영 중입니다.",
+      success: true,
+      data: {
+        suggestion: expect.objectContaining({
+          id: suggestion.id,
+          status: "rejected",
+        }),
       },
     });
     expect(suggestionsRepository.releaseResolution).not.toHaveBeenCalled();
