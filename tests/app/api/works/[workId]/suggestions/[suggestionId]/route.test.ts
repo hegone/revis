@@ -82,6 +82,39 @@ describe("POST/PATCH /api/works/:workId/suggestions/:suggestionId", () => {
     expect(body.data.suggestion.status).toBe("approved");
   });
 
+  it("returns 409 when the suggestion is already resolved", async () => {
+    vi.mocked(resolveSuggestionAction).mockResolvedValue({
+      success: false,
+      error: {
+        code: "ALREADY_RESOLVED",
+        message: "이미 처리된 제안입니다.",
+      },
+    });
+
+    const response = await POST(
+      new Request("http://localhost:3000/api/works/w/suggestions/s", {
+        method: "POST",
+        body: JSON.stringify({ resolution: "approved" }),
+        headers: { "content-type": "application/json" },
+      }) as unknown as NextRequest,
+      {
+        params: Promise.resolve({
+          workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+          suggestionId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+        }),
+      },
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(409);
+    expect(body).toEqual({
+      error: {
+        code: "ALREADY_RESOLVED",
+        message: "이미 처리된 제안입니다.",
+      },
+    });
+  });
+
   it("resolves modify requests through resolveSuggestionAction", async () => {
     vi.mocked(resolveSuggestionAction).mockResolvedValue({
       success: true,
