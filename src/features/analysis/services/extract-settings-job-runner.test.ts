@@ -354,4 +354,51 @@ describe("runExtractSettingsJob", () => {
       },
     });
   });
+
+  it("keeps RPC contract failures permanent instead of retrying them", async () => {
+    const result = await runExtractSettingsJob(baseJob, {
+      supabaseClient: {} as never,
+      readEpisode: vi.fn().mockResolvedValue({
+        id: baseJob.episodeId,
+        workId: baseJob.workId,
+        episodeNumber: 12,
+        contentText: "김도현은 검을 뽑았다.",
+      }),
+      extractSuggestions: vi.fn().mockResolvedValue({
+        suggestions: [],
+        skippedCount: 0,
+        model: null,
+        tokenUsage: null,
+      }),
+      suggestionsRepository: {
+        replacePendingExtractSettingsSuggestionsForEpisode: vi
+          .fn()
+          .mockRejectedValue(
+            new RepositoryError(
+              "SUGGESTIONS_REPLACE_FOR_EPISODE_FAILED",
+              "같은 회차의 추출 제안을 교체하지 못했습니다.",
+              "22023",
+              {
+                hint: "extract_settings_suggestions_invalid_payload",
+              },
+            ),
+          ),
+      },
+    });
+
+    expect(result).toEqual({
+      success: false,
+      failure: {
+        code: "SUGGESTIONS_REPLACE_FOR_EPISODE_FAILED",
+        message: "같은 회차의 추출 제안을 교체하지 못했습니다.",
+        category: "permanent",
+        retryable: false,
+        details: {
+          repositoryCode: "SUGGESTIONS_REPLACE_FOR_EPISODE_FAILED",
+          dbCode: "22023",
+          hint: "extract_settings_suggestions_invalid_payload",
+        },
+      },
+    });
+  });
 });

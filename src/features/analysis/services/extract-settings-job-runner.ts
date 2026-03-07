@@ -61,9 +61,14 @@ function createInvalidInputFailure() {
 
 function createRepositoryFailure(error: RepositoryError) {
   const isParseFailure = error.code.endsWith("_PARSE_FAILED");
-  const category: "permanent" | "transient" = isParseFailure
-    ? "permanent"
-    : "transient";
+  const isContractFailure =
+    error.dbCode === "22023" ||
+    error.dbCode === "P0001" ||
+    error.details?.hint === "extract_settings_suggestions_invalid_payload" ||
+    error.details?.hint === "analysis_job_not_found_or_invalid" ||
+    error.details?.hint === "episode_not_found";
+  const category: "permanent" | "transient" =
+    isParseFailure || isContractFailure ? "permanent" : "transient";
 
   return {
     success: false as const,
@@ -71,10 +76,13 @@ function createRepositoryFailure(error: RepositoryError) {
       code: error.code,
       message: error.message,
       category,
-      retryable: !isParseFailure,
+      retryable: !(isParseFailure || isContractFailure),
       details: {
         repositoryCode: error.code,
         ...(error.dbCode ? { dbCode: error.dbCode } : {}),
+        ...(typeof error.details?.hint === "string"
+          ? { hint: error.details.hint }
+          : {}),
       },
     },
   };
