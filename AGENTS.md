@@ -63,6 +63,14 @@ pnpm db:generate      # Generate Supabase types
 3. `pnpm test` — all pass
 4. No GOLDEN_PRINCIPLES.md violations
 
+**Validation output discipline:**
+
+- Keep the required validation commands unchanged: `pnpm typecheck`, `pnpm lint`, `pnpm test`.
+- Prefer exit codes plus concise summaries over reading full success logs on every run; store verbose output to a log file when helpful.
+- On success, inspect only the final summary / last few lines needed to confirm the command completed cleanly.
+- On failure, surface the smallest useful slice first (for example `tail`, `rg -n "error|failed|warning"`, or the failing test summary), then expand to the full log only if needed for diagnosis.
+- Do not rely on brittle success-word greps alone; different tools phrase success differently, but exit codes remain authoritative.
+
 ---
 
 ## Anti-Bloat Rules
