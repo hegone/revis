@@ -30,6 +30,7 @@ export async function createCodexEntryForWorkForUser(
     status?: CodexEntry["status"];
     firstEpisode?: number;
     lastEpisode?: number;
+    confirmedByAuthor?: boolean;
   },
   context: CodexServiceContext,
 ): Promise<ActionResult<{ entry: CodexEntry }>> {
@@ -83,6 +84,7 @@ export async function createCodexEntryForWorkForUser(
         fieldName: null,
         oldValue: null,
         newValue: entry,
+        confirmedByAuthor: input.confirmedByAuthor,
       },
       {
         supabaseClient: context.supabaseClient,
@@ -151,12 +153,13 @@ export async function updateCodexEntryForWorkForUser(
     workId: string;
     entryId: string;
     name?: string;
-    description?: string;
+    description?: string | null;
     attributes?: Record<string, unknown>;
     speechSamples?: string[];
     status?: CodexEntry["status"];
     firstEpisode?: number | null;
     lastEpisode?: number | null;
+    confirmedByAuthor?: boolean;
   },
   context: Omit<CodexServiceContext, "usersRepository">,
 ): Promise<ActionResult<{ entry: CodexEntry }>> {
@@ -207,7 +210,7 @@ export async function updateCodexEntryForWorkForUser(
 
     const nameChanged = input.name !== undefined && input.name !== current.name;
     const descriptionChanged =
-      input.description !== undefined && input.description !== (current.description ?? undefined);
+      input.description !== undefined && input.description !== current.description;
     const attributesChanged =
       input.attributes !== undefined && !isJsonEquivalent(input.attributes, current.attributes);
     const speechSamplesChanged =
@@ -316,6 +319,7 @@ export async function updateCodexEntryForWorkForUser(
           fieldName: change.fieldName,
           oldValue: change.oldValue,
           newValue: change.newValue,
+          confirmedByAuthor: input.confirmedByAuthor,
         },
         {
           supabaseClient: context.supabaseClient,

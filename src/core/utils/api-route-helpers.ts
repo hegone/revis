@@ -41,7 +41,11 @@ export function mapServiceErrorToStatus(code: string): number {
     return 404;
   }
 
-  if (code === "CONCURRENT_UPDATE" || code === "STATUS_TRANSITION_CONFLICT") {
+  if (
+    code === "ALREADY_RESOLVED" ||
+    code === "CONCURRENT_UPDATE" ||
+    code === "STATUS_TRANSITION_CONFLICT"
+  ) {
     return 409;
   }
 

@@ -93,6 +93,25 @@ type SuggestionsRepository = {
     suggestionId: string,
     status: "approved" | "rejected" | "modified",
   ) => Promise<CodexSuggestion | null>;
+  claimResolution: (
+    supabaseClient: ServerSupabaseClient,
+    workId: string,
+    suggestionId: string,
+  ) => Promise<CodexSuggestion | null>;
+  completeResolution: (
+    supabaseClient: ServerSupabaseClient,
+    workId: string,
+    suggestionId: string,
+    status: "approved" | "rejected" | "modified",
+    options?: {
+      targetEntryId?: string;
+    },
+  ) => Promise<CodexSuggestion | null>;
+  releaseResolution: (
+    supabaseClient: ServerSupabaseClient,
+    workId: string,
+    suggestionId: string,
+  ) => Promise<CodexSuggestion | null>;
 };
 
 type EmbeddingsWriteRepository = {
@@ -143,6 +162,17 @@ function createUnexpectedError(): ApiError {
   };
 }
 
+function requireCompletedSuggestion(
+  suggestion: CodexSuggestion | null,
+  resolution: "approved" | "rejected" | "modified",
+): CodexSuggestion {
+  if (suggestion) {
+    return suggestion;
+  }
+
+  throw new Error(`codex_link_suggestion_completion_missing:${resolution}`);
+}
+
 /**
  * Triggers background embedding refresh for both sides of a link.
  * Silently skips if embedding dependencies are not provided.
@@ -172,6 +202,28 @@ function refreshEmbeddingsForLinkEntries(
     { workId, entryId: toEntryId },
     embeddingContext,
   );
+}
+
+async function releaseSuggestionResolutionSafely(
+  input: { workId: string; suggestionId: string },
+  context: Pick<
+    CodexLinkServiceContext,
+    "supabaseClient" | "user" | "suggestionsRepository"
+  >,
+) {
+  try {
+    await context.suggestionsRepository.releaseResolution(
+      context.supabaseClient,
+      input.workId,
+      input.suggestionId,
+    );
+  } catch (error: unknown) {
+    logger.warn(
+      "codex_link_service.release_resolution.failed",
+      { userId: context.user.id, workId: input.workId, suggestionId: input.suggestionId },
+      error,
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -509,6 +561,8 @@ export async function resolveLinkSuggestionForWorkForUser(
   },
   context: CodexLinkServiceContext,
 ): Promise<ActionResult<{ suggestion: CodexSuggestion; link?: CodexEntryLink }>> {
+  let shouldReleaseClaim = false;
+
   try {
     const suggestion = await context.suggestionsRepository.getByIdForWork(
       context.supabaseClient,
@@ -526,7 +580,10 @@ export async function resolveLinkSuggestionForWorkForUser(
     if (suggestion.status !== "pending") {
       return {
         success: false,
-        error: { code: "ALREADY_RESOLVED", message: "이미 처리된 제안입니다." },
+        error:
+          suggestion.status === "resolving"
+            ? { code: "CONCURRENT_UPDATE", message: "다른 처리에서 이미 제안을 반영 중입니다." }
+            : { code: "ALREADY_RESOLVED", message: "이미 처리된 제안입니다." },
       };
     }
 
@@ -537,15 +594,62 @@ export async function resolveLinkSuggestionForWorkForUser(
       };
     }
 
-    // Reject: just update status
-    if (input.resolution === "rejected") {
-      const updated = await context.suggestionsRepository.updateStatus(
+    let claimedSuggestion = await context.suggestionsRepository.claimResolution(
+      context.supabaseClient,
+      input.workId,
+      input.suggestionId,
+    );
+    if (!claimedSuggestion) {
+      const currentSuggestion = await context.suggestionsRepository.getByIdForWork(
         context.supabaseClient,
         input.workId,
         input.suggestionId,
+      );
+      if (!currentSuggestion) {
+        return {
+          success: false,
+          error: { code: "NOT_FOUND", message: "제안을 찾을 수 없습니다." },
+        };
+      }
+
+      if (currentSuggestion.status === "pending") {
+        claimedSuggestion = await context.suggestionsRepository.claimResolution(
+          context.supabaseClient,
+          input.workId,
+          input.suggestionId,
+        );
+        if (claimedSuggestion) {
+          shouldReleaseClaim = true;
+        }
+      }
+
+      if (claimedSuggestion) {
+        // Continue with the freshly acquired claim.
+      } else {
+      return {
+        success: false,
+        error:
+          currentSuggestion.status === "resolving"
+            || currentSuggestion.status === "pending"
+            ? { code: "CONCURRENT_UPDATE", message: "다른 처리에서 이미 제안을 반영 중입니다." }
+            : { code: "ALREADY_RESOLVED", message: "이미 처리된 제안입니다." },
+      };
+    }
+    }
+    shouldReleaseClaim = true;
+
+    // Reject: just update status
+    if (input.resolution === "rejected") {
+      const updated = requireCompletedSuggestion(
+        await context.suggestionsRepository.completeResolution(
+          context.supabaseClient,
+          input.workId,
+          input.suggestionId,
+          "rejected",
+        ),
         "rejected",
       );
-      return { success: true, data: { suggestion: updated ?? suggestion } };
+      return { success: true, data: { suggestion: updated } };
     }
 
     // Approve or modify: validate payload, create link, then update status
@@ -555,6 +659,7 @@ export async function resolveLinkSuggestionForWorkForUser(
         : linkSuggestionPayloadSchema.safeParse(suggestion.suggestedData);
 
     if (!payloadResult.success) {
+      await releaseSuggestionResolutionSafely(input, context);
       logger.warn(
         "codex_link_service.resolve_suggestion.invalid_payload",
         { userId: context.user.id, workId: input.workId, suggestionId: input.suggestionId },
@@ -570,6 +675,7 @@ export async function resolveLinkSuggestionForWorkForUser(
 
     const fromEntryId = suggestion.targetEntryId;
     if (!fromEntryId) {
+      await releaseSuggestionResolutionSafely(input, context);
       return {
         success: false,
         error: { code: "INVALID_SUGGESTION", message: "제안에 시작 항목이 지정되지 않았습니다." },
@@ -593,6 +699,7 @@ export async function resolveLinkSuggestionForWorkForUser(
     ]);
 
     if (!fromEntry || !toEntry) {
+      await releaseSuggestionResolutionSafely(input, context);
       return {
         success: false,
         error: { code: "NOT_FOUND", message: "연결할 항목을 찾을 수 없습니다." },
@@ -600,6 +707,7 @@ export async function resolveLinkSuggestionForWorkForUser(
     }
 
     if (!preset.fromCategories.includes(fromEntry.category) || !preset.toCategories.includes(toEntry.category)) {
+      await releaseSuggestionResolutionSafely(input, context);
       return {
         success: false,
         error: { code: "VALIDATION_ERROR", message: "허용되지 않는 관계입니다." },
@@ -611,6 +719,7 @@ export async function resolveLinkSuggestionForWorkForUser(
       payload.properties ?? {},
     );
     if (!propertiesValidation.valid) {
+      await releaseSuggestionResolutionSafely(input, context);
       return {
         success: false,
         error: { code: "VALIDATION_ERROR", message: propertiesValidation.error },
@@ -632,19 +741,26 @@ export async function resolveLinkSuggestionForWorkForUser(
         suggestionId: input.suggestionId,
       },
     );
+    shouldReleaseClaim = false;
 
     const resolvedStatus = input.resolution === "modified" ? "modified" : "approved";
-    const updated = await context.suggestionsRepository.updateStatus(
-      context.supabaseClient,
-      input.workId,
-      input.suggestionId,
+    const updated = requireCompletedSuggestion(
+      await context.suggestionsRepository.completeResolution(
+        context.supabaseClient,
+        input.workId,
+        input.suggestionId,
+        resolvedStatus,
+      ),
       resolvedStatus,
     );
 
     refreshEmbeddingsForLinkEntries(input.workId, fromEntryId, payload.toEntryId, context);
 
-    return { success: true, data: { suggestion: updated ?? suggestion, link } };
+    return { success: true, data: { suggestion: updated, link } };
   } catch (error: unknown) {
+    if (shouldReleaseClaim) {
+      await releaseSuggestionResolutionSafely(input, context);
+    }
     logger.error(
       "codex_link_service.resolve_suggestion.failed",
       { userId: context.user.id, workId: input.workId, suggestionId: input.suggestionId },

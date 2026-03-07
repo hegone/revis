@@ -6,8 +6,10 @@ import {
   getCodexChangelogAction,
   getCodexEntryAction,
   getRecentCodexChangesAction,
+  listPendingSuggestionsAction,
   listCodexEntriesAction,
   refreshCodexEmbeddingsAction,
+  resolveSuggestionAction,
   semanticSearchCodexAction,
   searchCodexEntriesAction,
   updateCodexEntryAction,
@@ -26,6 +28,10 @@ import {
   refreshCodexEmbeddingsForWorkForUser as refreshCodexEmbeddingsForWorkForUserFromSearchService,
   semanticSearchCodexForWorkForUser as semanticSearchCodexForWorkForUserFromSearchService,
 } from "@/features/codex/services/codex-search-service";
+import {
+  listPendingSuggestionsForWorkForUser,
+  resolveSuggestionForWorkForUser,
+} from "@/features/codex/services/codex-suggestion-service";
 
 vi.mock("@/core/auth/auth-session", () => ({
   requireAuthWithClient: vi.fn(),
@@ -55,6 +61,11 @@ vi.mock("@/features/codex/services/codex-service", () => ({
 vi.mock("@/features/codex/services/codex-search-service", () => ({
   semanticSearchCodexForWorkForUser: vi.fn(),
   refreshCodexEmbeddingsForWorkForUser: vi.fn(),
+}));
+
+vi.mock("@/features/codex/services/codex-suggestion-service", () => ({
+  listPendingSuggestionsForWorkForUser: vi.fn(),
+  resolveSuggestionForWorkForUser: vi.fn(),
 }));
 
 vi.mock("@/core/utils/logger", () => ({
@@ -94,6 +105,33 @@ describe("codex actions", () => {
       { action: searchCodexEntriesAction, invalidInput: { workId: WORK_ID, query: "   " } },
       { action: getCodexChangelogAction, invalidInput: { workId: WORK_ID, entryId: "invalid-uuid" } },
       { action: getRecentCodexChangesAction, invalidInput: { workId: WORK_ID, limit: 0 } },
+      { action: listPendingSuggestionsAction, invalidInput: { workId: "invalid-uuid" } },
+      {
+        action: resolveSuggestionAction,
+        invalidInput: {
+          workId: WORK_ID,
+          suggestionId: ENTRY_ID,
+          resolution: "modified",
+          modifiedPayload: "invalid",
+        },
+      },
+      {
+        action: resolveSuggestionAction,
+        invalidInput: {
+          workId: WORK_ID,
+          suggestionId: ENTRY_ID,
+          resolution: "modified",
+        },
+      },
+      {
+        action: resolveSuggestionAction,
+        invalidInput: {
+          workId: WORK_ID,
+          suggestionId: ENTRY_ID,
+          resolution: "approved",
+          modifiedPayload: { name: "불필요한 페이로드" },
+        },
+      },
       { action: semanticSearchCodexAction, invalidInput: { workId: WORK_ID, query: "   " } },
       { action: refreshCodexEmbeddingsAction, invalidInput: { workId: "invalid-uuid" } },
     ];
@@ -124,6 +162,15 @@ describe("codex actions", () => {
       { action: searchCodexEntriesAction, validInput: { workId: WORK_ID, query: "주인" } },
       { action: getCodexChangelogAction, validInput: { workId: WORK_ID, entryId: ENTRY_ID } },
       { action: getRecentCodexChangesAction, validInput: { workId: WORK_ID, limit: 10 } },
+      { action: listPendingSuggestionsAction, validInput: { workId: WORK_ID } },
+      {
+        action: resolveSuggestionAction,
+        validInput: {
+          workId: WORK_ID,
+          suggestionId: ENTRY_ID,
+          resolution: "approved",
+        },
+      },
       {
         action: semanticSearchCodexAction,
         validInput: {
@@ -186,6 +233,14 @@ describe("codex actions", () => {
       success: true,
       data: { changelog: [{ id: "log-2" }] },
     } as never);
+    vi.mocked(listPendingSuggestionsForWorkForUser).mockResolvedValue({
+      success: true,
+      data: { suggestions: [{ id: "suggestion-1" }] },
+    } as never);
+    vi.mocked(resolveSuggestionForWorkForUser).mockResolvedValue({
+      success: true,
+      data: { suggestion: { id: "suggestion-1" } },
+    } as never);
     vi.mocked(semanticSearchCodexForWorkForUserFromSearchService).mockResolvedValue({
       success: true,
       data: {
@@ -207,6 +262,8 @@ describe("codex actions", () => {
     await searchCodexEntriesAction({ workId: WORK_ID, query: "주인" });
     await getCodexChangelogAction({ workId: WORK_ID, entryId: ENTRY_ID });
     await getRecentCodexChangesAction({ workId: WORK_ID, limit: 10 });
+    await listPendingSuggestionsAction({ workId: WORK_ID });
+    await resolveSuggestionAction({ workId: WORK_ID, suggestionId: ENTRY_ID, resolution: "approved" });
     await semanticSearchCodexAction({ workId: WORK_ID, query: "주인" });
     await refreshCodexEmbeddingsAction({ workId: WORK_ID });
 
@@ -218,6 +275,8 @@ describe("codex actions", () => {
     expect(searchCodexEntriesForWorkForUser).toHaveBeenCalledOnce();
     expect(getCodexChangelogForEntryForWorkForUser).toHaveBeenCalledOnce();
     expect(getRecentCodexChangesForWorkForUser).toHaveBeenCalledOnce();
+    expect(listPendingSuggestionsForWorkForUser).toHaveBeenCalledOnce();
+    expect(resolveSuggestionForWorkForUser).toHaveBeenCalledOnce();
     expect(semanticSearchCodexForWorkForUserFromSearchService).toHaveBeenCalledOnce();
     expect(refreshCodexEmbeddingsForWorkForUserFromSearchService).toHaveBeenCalledOnce();
   });

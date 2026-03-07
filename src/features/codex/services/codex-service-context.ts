@@ -53,7 +53,7 @@ export type CodexRepository = {
     entryId: string,
     input: {
       name?: string;
-      description?: string;
+      description?: string | null;
       attributes?: Record<string, unknown>;
       speechSamples?: string[];
       status?: CodexEntry["status"];
