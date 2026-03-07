@@ -350,6 +350,61 @@ describe("analysis job service", () => {
     });
   });
 
+  it("requeues jobs when completion storage fails but retry budget remains", async () => {
+    vi.mocked(analysisJobsRepository.reserveAnalysisJobs).mockResolvedValue([
+      baseJob,
+    ]);
+    vi.mocked(
+      analysisJobsRepository.completeReservedAnalysisJob,
+    ).mockRejectedValueOnce(new Error("db unavailable"));
+    vi.mocked(
+      analysisJobsRepository.failReservedAnalysisJob,
+    ).mockResolvedValueOnce({
+      ...baseJob,
+      status: "pending",
+      retryCount: 1,
+      startedAt: null,
+      error: {
+        code: "ANALYSIS_JOB_FINALIZATION_FAILED",
+        message: "분석 잡 완료 상태를 저장하지 못했습니다.",
+        category: "transient",
+        retryable: true,
+      },
+    });
+
+    const result = await runAnalysisWorkerBatch(
+      { batchSize: 1 },
+      {
+        supabaseClient: {} as never,
+        analysisJobsRepository,
+        dispatchAnalysisJob: vi.fn().mockResolvedValue({
+          success: true,
+          completion: {
+            resultSummary: { suggestions: 3 },
+          },
+        }),
+      },
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: {
+        reservedCount: 1,
+        completedCount: 0,
+        failedCount: 0,
+        retriedCount: 1,
+        jobs: [
+          {
+            jobId: baseJob.id,
+            type: baseJob.type,
+            status: "pending",
+            errorCode: "ANALYSIS_JOB_FINALIZATION_FAILED",
+          },
+        ],
+      },
+    });
+  });
+
   it("treats OPENAI_API_ERROR_408 failures as retryable transient errors", () => {
     expect(
       classifyAnalysisJobFailure(

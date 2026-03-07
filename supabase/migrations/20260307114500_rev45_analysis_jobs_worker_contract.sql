@@ -92,7 +92,8 @@ BEGIN
     'pending',
     COALESCE(p_input_params, '{}'::jsonb),
     p_input_hash,
-    GREATEST(0, COALESCE(p_max_retries, 2))
+    -- Keep "2" in sync with ANALYSIS_JOB_DEFAULT_MAX_RETRIES in src/core/types/analysis-job.ts.
+    LEAST(GREATEST(0, COALESCE(p_max_retries, 2)), 2)
   )
   RETURNING *
   INTO created_job;

@@ -521,8 +521,8 @@ export async function runAnalysisWorkerBatch(
           const finalizationFailure = {
             code: "ANALYSIS_JOB_FINALIZATION_FAILED",
             message: "분석 잡 완료 상태를 저장하지 못했습니다.",
-            category: "permanent" as const,
-            retryable: false,
+            category: "transient" as const,
+            retryable: true,
           };
 
           const failedJobResult = await failReservedAnalysisJobSafely(
@@ -531,7 +531,7 @@ export async function runAnalysisWorkerBatch(
             {
               job,
               error: finalizationFailure,
-              retryable: false,
+              retryable: finalizationFailure.retryable,
             },
           );
 
@@ -578,7 +578,11 @@ export async function runAnalysisWorkerBatch(
             });
           }
 
-          failedCount += 1;
+          if (failedJob?.status === "pending") {
+            retriedCount += 1;
+          } else {
+            failedCount += 1;
+          }
           continue;
         }
 
