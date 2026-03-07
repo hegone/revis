@@ -7,6 +7,7 @@ import {
   parseExtractSettingsJobInput,
 } from "@/core/types/analysis-job";
 import type {
+  CodexSuggestion,
   CodexCategory,
   ExtractSettingsNewEntrySuggestionPayload,
   ExtractSettingsUpdateEntrySuggestionPayload,
@@ -90,7 +91,7 @@ export async function runExtractSettingsJob(
             reasoning: string | null;
           }>;
         },
-      ) => Promise<unknown>;
+      ) => Promise<CodexSuggestion[]>;
     };
   },
 ): Promise<
@@ -164,7 +165,8 @@ export async function runExtractSettingsJob(
     contentText: episode.contentText,
   });
 
-  await context.suggestionsRepository.replacePendingExtractSettingsSuggestionsForEpisode(
+  const persistedSuggestions =
+    await context.suggestionsRepository.replacePendingExtractSettingsSuggestionsForEpisode(
     context.supabaseClient,
     {
       workId: parsedInput.data.workId,
@@ -181,11 +183,11 @@ export async function runExtractSettingsJob(
   );
 
   const resultSummary = extractSettingsJobResultSummarySchema.parse({
-    suggestionCount: extractionResult.suggestions.length,
-    newEntryCount: extractionResult.suggestions.filter(
+    suggestionCount: persistedSuggestions.length,
+    newEntryCount: persistedSuggestions.filter(
       (suggestion) => suggestion.suggestionType === "new_entry",
     ).length,
-    updateEntryCount: extractionResult.suggestions.filter(
+    updateEntryCount: persistedSuggestions.filter(
       (suggestion) => suggestion.suggestionType === "update_entry",
     ).length,
     skippedCount: extractionResult.skippedCount,

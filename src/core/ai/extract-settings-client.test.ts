@@ -136,6 +136,34 @@ describe("classifyExtractSettingsCandidateWithLlm", () => {
     ).rejects.toThrow("OPENAI_RATE_LIMIT");
   });
 
+  it("preserves upstream 5xx classification when the error body is not json", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response("upstream exploded", {
+        status: 503,
+        headers: { "Content-Type": "text/plain" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      classifyExtractSettingsCandidateWithLlm({
+        jobId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+        systemPrompt: "system prompt",
+        userPrompt: "user prompt",
+        promptCacheKey: "extract-settings:test-cache-key",
+        narrowedCandidates: [
+          {
+            id: "11111111-1111-4111-8111-111111111111",
+            category: "character",
+            name: "김도현",
+            description: null,
+            relevanceScore: 0.72,
+          },
+        ],
+      }),
+    ).rejects.toThrow("OPENAI_API_ERROR_503");
+  });
+
   it("throws a permanent invalid-response error when the structured output is unusable", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       createResponsesApiResponse({

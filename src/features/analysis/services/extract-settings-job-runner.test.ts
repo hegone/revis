@@ -72,7 +72,30 @@ describe("runExtractSettingsJob", () => {
   it("persists generated suggestions and rejects jobs without episode ids", async () => {
     const replacePendingExtractSettingsSuggestionsForEpisode = vi
       .fn()
-      .mockResolvedValue([]);
+      .mockResolvedValue([
+        {
+          id: "2e37ce31-f1b5-418f-a2a8-1f1b4b7c4a77",
+          workId: baseJob.workId,
+          jobId: baseJob.id,
+          episodeId: baseJob.episodeId,
+          suggestionType: "update_entry",
+          category: "character",
+          targetEntryId: "11111111-1111-4111-8111-111111111111",
+          suggestedData: {
+            lastEpisode: 12,
+            sourceParagraphs: [
+              {
+                paragraphIndex: 0,
+                excerpt: "김도현은 검을 뽑았다.",
+              },
+            ],
+          },
+          reasoning: "기존 캐릭터 재등장",
+          status: "pending",
+          resolvedAt: null,
+          createdAt: "2026-03-07T00:00:10.000Z",
+        },
+      ]);
 
     const successResult = await runExtractSettingsJob(baseJob, {
       supabaseClient: {} as never,
@@ -185,6 +208,59 @@ describe("runExtractSettingsJob", () => {
         retryable: false,
         details: {
           type: "extract_settings",
+        },
+      },
+    });
+  });
+
+  it("derives completed counts from persisted replacement rows when stale jobs no-op", async () => {
+    const replacePendingExtractSettingsSuggestionsForEpisode = vi
+      .fn()
+      .mockResolvedValue([]);
+
+    const result = await runExtractSettingsJob(baseJob, {
+      supabaseClient: {} as never,
+      readEpisode: vi.fn().mockResolvedValue({
+        id: baseJob.episodeId,
+        workId: baseJob.workId,
+        episodeNumber: 12,
+        contentText: "김도현은 검을 뽑았다.",
+      }),
+      extractSuggestions: vi.fn().mockResolvedValue({
+        suggestions: [
+          {
+            suggestionType: "update_entry",
+            category: "character",
+            targetEntryId: "11111111-1111-4111-8111-111111111111",
+            payload: {
+              lastEpisode: 12,
+              sourceParagraphs: [
+                {
+                  paragraphIndex: 0,
+                  excerpt: "김도현은 검을 뽑았다.",
+                },
+              ],
+            },
+            reasoning: "기존 캐릭터 재등장",
+          },
+        ],
+        skippedCount: 0,
+        model: null,
+        tokenUsage: null,
+      }),
+      suggestionsRepository: {
+        replacePendingExtractSettingsSuggestionsForEpisode,
+      },
+    });
+
+    expect(result).toMatchObject({
+      success: true,
+      completion: {
+        resultSummary: {
+          suggestionCount: 0,
+          newEntryCount: 0,
+          updateEntryCount: 0,
+          skippedCount: 0,
         },
       },
     });

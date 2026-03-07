@@ -143,6 +143,16 @@ export class ExtractSettingsLlmTerminalError extends Error {
   }
 }
 
+function isAbortError(error: unknown) {
+  return (
+    (error instanceof Error && error.name === "AbortError") ||
+    (typeof error === "object" &&
+      error !== null &&
+      "name" in error &&
+      error.name === "AbortError")
+  );
+}
+
 function toAnalysisJobTokenUsage(
   usage: z.infer<typeof responsesUsageSchema>,
 ): AnalysisJobTokenUsage | null {
@@ -262,39 +272,37 @@ export async function classifyExtractSettingsCandidateWithLlm(
           signal: abortController.signal,
         });
       } catch (error: unknown) {
-        const isAbortError =
-          (error instanceof Error && error.name === "AbortError") ||
-          (typeof error === "object" &&
-            error !== null &&
-            "name" in error &&
-            error.name === "AbortError");
-
-        if (isAbortError) {
+        if (isAbortError(error)) {
           throw new Error("OPENAI_TIMEOUT");
         }
 
         throw new Error("OPENAI_REQUEST_FAILED");
       }
 
-      try {
-        responseBody = await response.json();
-      } catch (parseError: unknown) {
-        const isAbortError =
-          (parseError instanceof Error && parseError.name === "AbortError") ||
-          (typeof parseError === "object" &&
-            parseError !== null &&
-            "name" in parseError &&
-            parseError.name === "AbortError");
+      if (!response.ok) {
+        try {
+          responseBody = await response.json();
+        } catch (parseError: unknown) {
+          if (isAbortError(parseError)) {
+            throw new Error("OPENAI_TIMEOUT");
+          }
 
-        if (isAbortError) {
-          throw new Error("OPENAI_TIMEOUT");
+          responseBody = null;
         }
+      } else {
+        try {
+          responseBody = await response.json();
+        } catch (parseError: unknown) {
+          if (isAbortError(parseError)) {
+            throw new Error("OPENAI_TIMEOUT");
+          }
 
-        const parseErrorMessage =
-          parseError instanceof Error
-            ? parseError.message
-            : "unknown parse error";
-        throw new Error(`OPENAI_RESPONSE_INVALID_JSON: ${parseErrorMessage}`);
+          const parseErrorMessage =
+            parseError instanceof Error
+              ? parseError.message
+              : "unknown parse error";
+          throw new Error(`OPENAI_RESPONSE_INVALID_JSON: ${parseErrorMessage}`);
+        }
       }
     } finally {
       clearTimeout(timeoutId);
