@@ -56,6 +56,14 @@ BEGIN
       HINT = 'ANALYSIS_JOB_TYPE_NOT_ENABLED';
   END IF;
 
+  -- Serialize extract_settings enqueue ordering with episode-scoped replacement writes so
+  -- "latest enqueued job wins" cannot race against a stale replace transaction.
+  IF p_type = 'extract_settings' AND p_episode_id IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(
+      hashtextextended(format('extract_settings_episode:%s:%s', p_work_id, p_episode_id), 0)
+    );
+  END IF;
+
   -- Serialize per-user enqueue decisions so the active-job limit cannot race.
   PERFORM pg_advisory_xact_lock(hashtextextended(p_user_id::text, 0));
 

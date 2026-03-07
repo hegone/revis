@@ -166,6 +166,7 @@
 | 2026-03-07 | rerun 시 같은 episode의 pending extract_settings suggestion은 새 run 결과로 교체한다 | polling/UI에서 중복 pending suggestion이 누적되지 않도록 하기 위함 |
 | 2026-03-07 | rerun 교체는 delete+insert 순차 호출이 아니라 episode-scoped atomic replace RPC로 고정한다 | 중간 failure에서도 이전 pending suggestion set을 잃지 않기 위함 |
 | 2026-03-07 | overlapping rerun이 있을 때는 latest enqueued extract_settings job만 episode pending suggestion set을 쓸 수 있다 | older job이 늦게 끝나도 최신 rerun 결과를 되살아난 stale suggestion으로 덮어쓰지 않도록 하기 위함 |
+| 2026-03-07 | latest-enqueued contract는 enqueue RPC와 replace RPC가 같은 episode advisory lock을 공유해 보장한다 | stale-check 이후에 newer rerun이 enqueue되는 race window를 SQL transaction ordering으로 닫기 위해서다 |
 
 ## Risks & Open Questions
 

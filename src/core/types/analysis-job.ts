@@ -90,6 +90,13 @@ export const analysisJobRecordSchema = z.object({
 });
 
 /**
+ * Parses `extract_settings`-specific optional job params.
+ */
+export const extractSettingsJobParamsSchema = z.object({
+  forceRefresh: z.boolean().optional(),
+});
+
+/**
  * Parses the public create-job request payload.
  */
 export const enqueueAnalysisJobInputSchema = z
@@ -108,6 +115,30 @@ export const enqueueAnalysisJobInputSchema = z
         message: "extract_settings 작업에는 회차 ID가 필요합니다.",
       });
     }
+
+    if (value.type !== "extract_settings") {
+      return;
+    }
+
+    const paramsResult = extractSettingsJobParamsSchema.safeParse(
+      value.params ?? {},
+    );
+    if (paramsResult.success) {
+      return;
+    }
+
+    const forceRefreshIssue = paramsResult.error.issues.find(
+      (issue) => issue.path[0] === "forceRefresh",
+    );
+
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["params", "forceRefresh"],
+      message:
+        forceRefreshIssue !== undefined
+          ? "forceRefresh는 불리언이어야 합니다."
+          : "extract_settings 작업 params 형식이 올바르지 않습니다.",
+    });
   });
 
 /**
@@ -152,14 +183,6 @@ export const failAnalysisJobUpdateSchema = z.object({
   retryable: z.boolean(),
   details: recordOfUnknownSchema.optional(),
 });
-
-/**
- * Parses `extract_settings`-specific optional job params.
- */
-export const extractSettingsJobParamsSchema = z
-  .object({
-    forceRefresh: z.boolean().optional(),
-  });
 
 /**
  * Normalizes the resolved worker input for `extract_settings`.

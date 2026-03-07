@@ -19,6 +19,12 @@ BEGIN
       MESSAGE = 'extract_settings_suggestions_invalid_payload';
   END IF;
 
+  -- Serialize extract_settings enqueue/replace decisions per episode so the latest-job
+  -- predicate and the subsequent delete/insert share one episode-local ordering.
+  PERFORM pg_advisory_xact_lock(
+    hashtextextended(format('extract_settings_episode:%s:%s', p_work_id, p_episode_id), 0)
+  );
+
   -- Serialize replace runs per episode so reruns cannot interleave delete/insert.
   PERFORM 1
     FROM public.episodes

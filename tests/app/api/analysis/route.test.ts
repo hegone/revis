@@ -60,6 +60,33 @@ describe("POST /api/analysis", () => {
     expect(enqueueAnalysisJobForUser).not.toHaveBeenCalled();
   });
 
+  it("rejects extract_settings requests with malformed params before enqueue", async () => {
+    const response = await POST(
+      new Request("http://localhost:3000/api/analysis", {
+        method: "POST",
+        body: JSON.stringify({
+          workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+          episodeId: "8d7d7c52-ae97-4c73-9d3a-7759ed600b31",
+          type: "extract_settings",
+          params: {
+            forceRefresh: "true",
+          },
+        }),
+        headers: { "content-type": "application/json" },
+      }) as unknown as NextRequest,
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body).toEqual({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "forceRefresh는 불리언이어야 합니다.",
+      },
+    });
+    expect(enqueueAnalysisJobForUser).not.toHaveBeenCalled();
+  });
+
   it("returns job id and initial status on success", async () => {
     vi.mocked(requireAuthWithClient).mockResolvedValue({
       supabaseClient: {} as never,

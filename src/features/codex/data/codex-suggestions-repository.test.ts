@@ -1,5 +1,18 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { codexSuggestionsRepository } from "./codex-suggestions-repository";
+
+const ANALYSIS_JOBS_WORKER_CONTRACT_MIGRATION_PATH = resolve(
+  process.cwd(),
+  "supabase/migrations/20260307114500_rev45_analysis_jobs_worker_contract.sql",
+);
+const EXTRACT_SETTINGS_REPLACE_MIGRATION_PATH = resolve(
+  process.cwd(),
+  "supabase/migrations/20260307143000_rev46_atomic_extract_settings_suggestion_replace.sql",
+);
+const EXTRACT_SETTINGS_EPISODE_LOCK_PATTERN =
+  /pg_advisory_xact_lock\(\s*hashtextextended\(format\('extract_settings_episode:%s:%s', p_work_id, p_episode_id\), 0\)\s*\)/;
 
 const BASE_ROW = {
   id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
@@ -25,6 +38,20 @@ const BASE_ROW = {
 } as const;
 
 describe("codexSuggestionsRepository.replacePendingExtractSettingsSuggestionsForEpisode", () => {
+  it("keeps enqueue and replace migrations on the same episode advisory lock key", () => {
+    const enqueueSql = readFileSync(
+      ANALYSIS_JOBS_WORKER_CONTRACT_MIGRATION_PATH,
+      "utf8",
+    );
+    const replaceSql = readFileSync(
+      EXTRACT_SETTINGS_REPLACE_MIGRATION_PATH,
+      "utf8",
+    );
+
+    expect(enqueueSql).toMatch(EXTRACT_SETTINGS_EPISODE_LOCK_PATTERN);
+    expect(replaceSql).toMatch(EXTRACT_SETTINGS_EPISODE_LOCK_PATTERN);
+  });
+
   it("replaces pending extract-settings suggestions through one RPC call", async () => {
     const rpc = vi.fn().mockResolvedValue({
       data: [BASE_ROW],
