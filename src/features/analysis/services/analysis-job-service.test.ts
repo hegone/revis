@@ -16,7 +16,7 @@ const baseJob = {
   id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
   workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
   userId: user.id,
-  episodeId: null,
+  episodeId: "8d7d7c52-ae97-4c73-9d3a-7759ed600b31",
   type: "extract_settings",
   status: "running",
   inputParams: {},
@@ -252,6 +252,55 @@ describe("analysis job service", () => {
       error: {
         code: "NOT_FOUND",
         message: "회차를 찾을 수 없습니다.",
+      },
+    });
+  });
+
+  it("forwards episodeId when enqueueing extract_settings jobs", async () => {
+    vi.mocked(
+      analysisJobsRepository.countActiveAnalysisJobsForUser,
+    ).mockResolvedValue(0);
+    vi.mocked(analysisJobsRepository.enqueueAnalysisJobForUser).mockResolvedValue(
+      {
+        ...baseJob,
+        status: "pending",
+        startedAt: null,
+      },
+    );
+
+    const result = await enqueueAnalysisJobForUser(
+      {
+        workId: baseJob.workId,
+        episodeId: baseJob.episodeId,
+        type: "extract_settings",
+      },
+      {
+        supabaseClient: {} as never,
+        user,
+        analysisJobsRepository,
+        handlers,
+      },
+    );
+
+    expect(analysisJobsRepository.enqueueAnalysisJobForUser).toHaveBeenCalledWith(
+      {} as never,
+      {
+        userId: user.id,
+        workId: baseJob.workId,
+        episodeId: baseJob.episodeId,
+        type: "extract_settings",
+        inputParams: undefined,
+        inputHash: undefined,
+      },
+    );
+    expect(result).toEqual({
+      success: true,
+      data: {
+        job: {
+          ...baseJob,
+          status: "pending",
+          startedAt: null,
+        },
       },
     });
   });

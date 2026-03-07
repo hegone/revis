@@ -102,7 +102,7 @@ describe("POST /api/analysis", () => {
           id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
           workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
           userId: "user-1",
-          episodeId: null,
+          episodeId: "8d7d7c52-ae97-4c73-9d3a-7759ed600b31",
           type: "extract_settings",
           status: "pending",
           inputParams: {},

@@ -12,7 +12,7 @@ const BASE_ROW = {
   id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
   work_id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
   user_id: "3f8608dc-17ce-4219-974f-d5cb74e6f55e",
-  episode_id: null,
+  episode_id: "8d7d7c52-ae97-4c73-9d3a-7759ed600b31",
   type: "extract_settings",
   status: "pending",
   input_params: {},
@@ -122,6 +122,7 @@ describe("analysisJobsRepository.enqueueAnalysisJobForUser", () => {
       {
         userId: BASE_ROW.user_id,
         workId: BASE_ROW.work_id,
+        episodeId: BASE_ROW.episode_id,
         type: "extract_settings",
       },
     );
@@ -129,7 +130,7 @@ describe("analysisJobsRepository.enqueueAnalysisJobForUser", () => {
     expect(rpc).toHaveBeenCalledWith("enqueue_analysis_job", {
       p_user_id: BASE_ROW.user_id,
       p_work_id: BASE_ROW.work_id,
-      p_episode_id: null,
+      p_episode_id: BASE_ROW.episode_id,
       p_type: "extract_settings",
       p_input_params: {},
       p_input_hash: null,
