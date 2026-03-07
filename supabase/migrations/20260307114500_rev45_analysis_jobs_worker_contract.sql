@@ -65,6 +65,7 @@ BEGIN
   WHERE user_id = p_user_id
     AND status = 'running';
 
+  -- Keep "2" in sync with ANALYSIS_JOB_ACTIVE_LIMIT in src/core/types/analysis-job.ts.
   IF active_job_count >= 2 THEN
     RAISE EXCEPTION USING
       ERRCODE = 'P0001',
@@ -162,6 +163,7 @@ BEGIN
     FROM public.analysis_jobs AS job
     INNER JOIN ranked_pending_jobs
       ON ranked_pending_jobs.id = job.id
+    -- Keep "2" in sync with ANALYSIS_JOB_ACTIVE_LIMIT in src/core/types/analysis-job.ts.
     WHERE ranked_pending_jobs.running_count + ranked_pending_jobs.pending_rank <= 2
     ORDER BY ranked_pending_jobs.created_at ASC, ranked_pending_jobs.id ASC
     LIMIT normalized_batch_size

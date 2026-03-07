@@ -6,6 +6,7 @@ import {
   analysisJobRecordSchema,
   mapAnalysisJobRecord,
   type AnalysisJob,
+  type AnalysisJobError,
   type AnalysisJobResultSummary,
   type AnalysisJobTokenUsage,
   type AnalysisJobType,
@@ -43,7 +44,7 @@ export interface AnalysisJobsRepository {
       workId: string;
       episodeId?: string;
       type: AnalysisJobType;
-      inputParams?: AnalysisJobResultSummary;
+      inputParams?: Record<string, unknown>;
       inputHash?: string;
       maxRetries?: number;
     },
@@ -72,7 +73,7 @@ export interface AnalysisJobsRepository {
     input: {
       jobId: string;
       startedAt: string;
-      error: AnalysisJobResultSummary;
+      error: AnalysisJobError;
       retryable: boolean;
     },
   ) => Promise<AnalysisJob | null>;
@@ -81,7 +82,7 @@ export interface AnalysisJobsRepository {
     input: {
       jobId: string;
       startedAt: string;
-      error: AnalysisJobResultSummary;
+      error: AnalysisJobError;
     },
   ) => Promise<AnalysisJob | null>;
 }

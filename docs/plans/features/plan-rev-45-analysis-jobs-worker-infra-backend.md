@@ -1,6 +1,6 @@
 # REV-45 분석 잡 워커 인프라 (DB-큐 패턴) Backend
 
-**Status:** Draft
+**Status:** Implemented
 **Author:** Agent
 **Created:** 2026-03-07
 **Last Updated:** 2026-03-07
@@ -50,7 +50,7 @@
 
 ## Steps
 
-### 1. [ ] 공통 analysis job 타입과 경계 스키마 정의
+### 1. [x] 공통 analysis job 타입과 경계 스키마 정의
 
 - **Affected files/packages:**
   - Create: `src/core/types/analysis-job.ts`
@@ -62,9 +62,9 @@
 - **Acceptance:**
   - `analysis_jobs` row를 unsafe cast 없이 parse할 수 있다
   - enqueue/worker input 경계가 Zod로 고정된다
-  - Completed:
+  - Completed: 2026-03-07
 
-### 2. [ ] repository + reservation RPC/SQL contract 잠금
+### 2. [x] repository + reservation RPC/SQL contract 잠금
 
 - **Affected files/packages:**
   - Create: `src/features/analysis/data/analysis-jobs-repository.ts`
@@ -80,9 +80,9 @@
   - one logical migration only
   - concurrent workers가 같은 job을 동시에 집지 못한다
   - retry/timeout 판단에 필요한 필드가 명확하다
-  - Completed:
+  - Completed: 2026-03-07
 
-### 3. [ ] analysis job service + dispatch shell 구현
+### 3. [x] analysis job service + dispatch shell 구현
 
 - **Affected files/packages:**
   - Create: `src/features/analysis/services/analysis-job-service.ts`
@@ -98,9 +98,9 @@
 - **Acceptance:**
   - 사용자 active job 2개 상한이 서비스 경로에서 명시되고 DB 경합에도 깨지지 않는다
   - timeout/retry 정책이 문서와 일치한다
-  - Completed:
+  - Completed: 2026-03-07
 
-### 4. [ ] boundary 구현: job create + worker trigger
+### 4. [x] boundary 구현: job create + worker trigger
 
 - **Affected files/packages:**
   - Create: `app/api/analysis/route.ts`
@@ -115,9 +115,9 @@
   - create 요청은 `jobId`와 초기 status만 반환한다
   - status 조회 요청은 polling UI가 소비할 최소 상태/요약 데이터를 반환한다
   - worker entrypoint는 batch size와 execution guard를 가진다
-  - Completed:
+  - Completed: 2026-03-07
 
-### 5. [ ] 테스트 + 운영 가드 + verification
+### 5. [x] 테스트 + 운영 가드 + verification
 
 - **Affected files/packages:**
   - Create: `src/features/analysis/data/analysis-jobs-repository.test.ts`
@@ -135,16 +135,16 @@
   - `pnpm typecheck`
   - `pnpm lint`
   - `pnpm test`
-  - Completed:
+  - Completed: 2026-03-07
 
 ## Acceptance Criteria (Overall)
 
-- [ ] `analysis_jobs` enqueue/pickup/complete/fail/retry contract가 코드와 migration으로 고정된다.
-- [ ] `POST /api/analysis` + `GET /api/analysis/:jobId` polling contract가 고정된다.
-- [ ] worker pickup은 `SKIP LOCKED` 또는 동등한 row-lock 보호를 사용한다.
-- [ ] 사용자당 동시 실행 2개 제한이 보장된다.
-- [ ] timeout/retry 정책이 `docs/RELIABILITY.md`와 일치한다.
-- [ ] `pnpm typecheck`, `pnpm lint`, `pnpm test`가 통과한다.
+- [x] `analysis_jobs` enqueue/pickup/complete/fail/retry contract가 코드와 migration으로 고정된다.
+- [x] `POST /api/analysis` + `GET /api/analysis/:jobId` polling contract가 고정된다.
+- [x] worker pickup은 `SKIP LOCKED` 또는 동등한 row-lock 보호를 사용한다.
+- [x] 사용자당 동시 실행 2개 제한이 보장된다.
+- [x] timeout/retry 정책이 `docs/RELIABILITY.md`와 일치한다.
+- [x] `pnpm typecheck`, `pnpm lint`, `pnpm test`가 통과한다.
 
 ## Decision Log
 
