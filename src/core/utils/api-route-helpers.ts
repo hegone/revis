@@ -20,7 +20,12 @@ export function createTypedErrorResponse(
 }
 
 export function mapServiceErrorToStatus(code: string): number {
-  if (code === "VALIDATION_ERROR" || code === "INVALID_EPISODE_STATUS" || code === "INVALID_EPISODE_CONTENT") {
+  if (
+    code === "VALIDATION_ERROR" ||
+    code === "INVALID_EPISODE_STATUS" ||
+    code === "INVALID_EPISODE_CONTENT" ||
+    code === "UNSUPPORTED_ANALYSIS_JOB_TYPE"
+  ) {
     return 400;
   }
 
@@ -38,6 +43,10 @@ export function mapServiceErrorToStatus(code: string): number {
 
   if (code === "CONCURRENT_UPDATE" || code === "STATUS_TRANSITION_CONFLICT") {
     return 409;
+  }
+
+  if (code === "ACTIVE_JOB_LIMIT_EXCEEDED") {
+    return 429;
   }
 
   return 500;

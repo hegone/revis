@@ -12,6 +12,31 @@ export type Database = {
   __InternalSupabase: {
     PostgrestVersion: "14.4"
   }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
   public: {
     Tables: {
       analysis_jobs: {
@@ -759,6 +784,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      array_to_string_immutable: {
+        Args: { arr: string[]; sep: string }
+        Returns: string
+      }
       autosave_episode_for_work: {
         Args: {
           p_char_count: number
@@ -772,9 +801,134 @@ export type Database = {
         }
         Returns: {
           result_code: string
-          saved_at: string | null
-          version: number | null
+          saved_at: string
+          version: number
         }[]
+      }
+      complete_analysis_job: {
+        Args: {
+          p_estimated_cost_krw?: number
+          p_job_id: string
+          p_model?: string
+          p_result?: Json
+          p_started_at: string
+          p_token_usage?: Json
+        }
+        Returns: {
+          created_at: string
+          episode_id: string | null
+          error: Json | null
+          estimated_cost_krw: number | null
+          finished_at: string | null
+          id: string
+          input_hash: string | null
+          input_params: Json | null
+          max_retries: number
+          model: string | null
+          result: Json | null
+          retry_count: number
+          started_at: string | null
+          status: string
+          token_usage: Json | null
+          type: string
+          user_id: string
+          work_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "analysis_jobs"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      delete_episode_and_reorder_work_episodes: {
+        Args: { p_episode_id: string; p_work_id: string }
+        Returns: {
+          char_count: number
+          char_count_with_spaces: number
+          created_at: string
+          episode_number: number
+          episode_type: string
+          id: string
+          last_snapshot_at: string
+          status: string
+          title: string
+          updated_at: string
+          version: number
+          work_id: string
+          writing_time_seconds: number
+        }[]
+      }
+      enqueue_analysis_job: {
+        Args: {
+          p_episode_id?: string
+          p_input_hash?: string
+          p_input_params?: Json
+          p_max_retries?: number
+          p_type?: string
+          p_user_id: string
+          p_work_id: string
+        }
+        Returns: {
+          created_at: string
+          episode_id: string | null
+          error: Json | null
+          estimated_cost_krw: number | null
+          finished_at: string | null
+          id: string
+          input_hash: string | null
+          input_params: Json | null
+          max_retries: number
+          model: string | null
+          result: Json | null
+          retry_count: number
+          started_at: string | null
+          status: string
+          token_usage: Json | null
+          type: string
+          user_id: string
+          work_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "analysis_jobs"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      fail_analysis_job: {
+        Args: {
+          p_error: Json
+          p_job_id: string
+          p_retryable?: boolean
+          p_started_at: string
+        }
+        Returns: {
+          created_at: string
+          episode_id: string | null
+          error: Json | null
+          estimated_cost_krw: number | null
+          finished_at: string | null
+          id: string
+          input_hash: string | null
+          input_params: Json | null
+          max_retries: number
+          model: string | null
+          result: Json | null
+          retry_count: number
+          started_at: string | null
+          status: string
+          token_usage: Json | null
+          type: string
+          user_id: string
+          work_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "analysis_jobs"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       get_episode_stats_by_work_ids: {
         Args: { input_work_ids: string[] }
@@ -792,6 +946,7 @@ export type Database = {
           work_id: string
         }[]
       }
+      jsonb_to_text_immutable: { Args: { val: Json }; Returns: string }
       reorder_work_episodes: {
         Args: { p_episode_ids: string[]; p_work_id: string }
         Returns: {
@@ -814,6 +969,35 @@ export type Database = {
         SetofOptions: {
           from: "*"
           to: "episodes"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      reserve_analysis_jobs: {
+        Args: { p_batch_size?: number; p_timeout_seconds?: number }
+        Returns: {
+          created_at: string
+          episode_id: string | null
+          error: Json | null
+          estimated_cost_krw: number | null
+          finished_at: string | null
+          id: string
+          input_hash: string | null
+          input_params: Json | null
+          max_retries: number
+          model: string | null
+          result: Json | null
+          retry_count: number
+          started_at: string | null
+          status: string
+          token_usage: Json | null
+          type: string
+          user_id: string
+          work_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "analysis_jobs"
           isOneToOne: false
           isSetofReturn: true
         }
@@ -902,6 +1086,8 @@ export type Database = {
           work_id: string
         }[]
       }
+      show_limit: { Args: never; Returns: number }
+      show_trgm: { Args: { "": string }; Returns: string[] }
       upsert_codex_embedding_for_entry_if_fresh: {
         Args: {
           input_codex_entry_id: string
@@ -1040,6 +1226,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {},
   },

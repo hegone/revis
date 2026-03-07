@@ -1,0 +1,128 @@
+import { describe, expect, it, vi } from "vitest";
+import { analysisJobsRepository } from "./analysis-jobs-repository";
+
+const BASE_ROW = {
+  id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+  work_id: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+  user_id: "3f8608dc-17ce-4219-974f-d5cb74e6f55e",
+  episode_id: null,
+  type: "extract_settings",
+  status: "pending",
+  input_params: {},
+  input_hash: null,
+  result: null,
+  model: null,
+  token_usage: null,
+  error: null,
+  retry_count: 0,
+  max_retries: 2,
+  created_at: "2026-03-07T00:00:00.000Z",
+  started_at: null,
+  finished_at: null,
+  estimated_cost_krw: null,
+} as const;
+
+describe("analysisJobsRepository.countActiveAnalysisJobsForUser", () => {
+  it("counts running jobs via exact head query", async () => {
+    const statusEqFn = vi.fn().mockResolvedValue({ count: 2, error: null });
+    const userEqFn = vi.fn().mockReturnValue({ eq: statusEqFn });
+    const selectFn = vi.fn().mockReturnValue({ eq: userEqFn });
+    const fromFn = vi.fn().mockReturnValue({ select: selectFn });
+
+    const fakeSupabaseClient = {
+      from: fromFn,
+    } as unknown as Parameters<
+      typeof analysisJobsRepository.countActiveAnalysisJobsForUser
+    >[0];
+
+    const count = await analysisJobsRepository.countActiveAnalysisJobsForUser(
+      fakeSupabaseClient,
+      BASE_ROW.user_id,
+    );
+
+    expect(fromFn).toHaveBeenCalledWith("analysis_jobs");
+    expect(selectFn).toHaveBeenCalledWith("id", {
+      count: "exact",
+      head: true,
+    });
+    expect(userEqFn).toHaveBeenCalledWith("user_id", BASE_ROW.user_id);
+    expect(statusEqFn).toHaveBeenCalledWith("status", "running");
+    expect(count).toBe(2);
+  });
+});
+
+describe("analysisJobsRepository.enqueueAnalysisJobForUser", () => {
+  it("creates pending jobs through the enqueue RPC", async () => {
+    const single = vi.fn().mockResolvedValue({ data: BASE_ROW, error: null });
+    const rpc = vi.fn().mockReturnValue({ single });
+
+    const fakeSupabaseClient = {
+      rpc,
+    } as unknown as Parameters<
+      typeof analysisJobsRepository.enqueueAnalysisJobForUser
+    >[0];
+
+    const job = await analysisJobsRepository.enqueueAnalysisJobForUser(
+      fakeSupabaseClient,
+      {
+        userId: BASE_ROW.user_id,
+        workId: BASE_ROW.work_id,
+        type: "extract_settings",
+      },
+    );
+
+    expect(rpc).toHaveBeenCalledWith("enqueue_analysis_job", {
+      p_user_id: BASE_ROW.user_id,
+      p_work_id: BASE_ROW.work_id,
+      p_episode_id: null,
+      p_type: "extract_settings",
+      p_input_params: {},
+      p_input_hash: null,
+      p_max_retries: 2,
+    });
+    expect(job).toMatchObject({
+      id: BASE_ROW.id,
+      workId: BASE_ROW.work_id,
+      status: "pending",
+    });
+  });
+});
+
+describe("analysisJobsRepository.reserveAnalysisJobs", () => {
+  it("reserves jobs through the worker RPC", async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: [
+        {
+          ...BASE_ROW,
+          status: "running",
+          started_at: "2026-03-07T00:00:01.000Z",
+        },
+      ],
+      error: null,
+    });
+
+    const fakeSupabaseClient = {
+      rpc,
+    } as unknown as Parameters<
+      typeof analysisJobsRepository.reserveAnalysisJobs
+    >[0];
+
+    const jobs = await analysisJobsRepository.reserveAnalysisJobs(
+      fakeSupabaseClient,
+      {
+        batchSize: 1,
+        timeoutSeconds: 120,
+      },
+    );
+
+    expect(rpc).toHaveBeenCalledWith("reserve_analysis_jobs", {
+      p_batch_size: 1,
+      p_timeout_seconds: 120,
+    });
+    expect(jobs).toHaveLength(1);
+    expect(jobs[0]).toMatchObject({
+      id: BASE_ROW.id,
+      status: "running",
+    });
+  });
+});
