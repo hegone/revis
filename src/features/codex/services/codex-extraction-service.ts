@@ -32,6 +32,17 @@ const HYBRID_MATCH_UPDATE_THRESHOLD = 0.9;
 const EXTRACT_SETTINGS_JOB_TIME_BUDGET_MS =
   ANALYSIS_JOB_TIMEOUT_SECONDS * 1000 - 5_000;
 
+function mergeOptionalTokenCount(
+  currentValue: number | undefined,
+  nextValue: number | undefined,
+) {
+  if (currentValue === undefined && nextValue === undefined) {
+    return undefined;
+  }
+
+  return (currentValue ?? 0) + (nextValue ?? 0);
+}
+
 function mergeTokenUsage(
   currentUsage: ExtractSettingsSuggestionResult["tokenUsage"],
   nextUsage: ExtractSettingsSuggestionResult["tokenUsage"],
@@ -45,11 +56,22 @@ function mergeTokenUsage(
   }
 
   return {
-    promptTokens: (currentUsage.promptTokens ?? 0) + (nextUsage.promptTokens ?? 0),
-    completionTokens:
-      (currentUsage.completionTokens ?? 0) + (nextUsage.completionTokens ?? 0),
-    cachedTokens: (currentUsage.cachedTokens ?? 0) + (nextUsage.cachedTokens ?? 0),
-    totalTokens: (currentUsage.totalTokens ?? 0) + (nextUsage.totalTokens ?? 0),
+    promptTokens: mergeOptionalTokenCount(
+      currentUsage.promptTokens,
+      nextUsage.promptTokens,
+    ),
+    completionTokens: mergeOptionalTokenCount(
+      currentUsage.completionTokens,
+      nextUsage.completionTokens,
+    ),
+    cachedTokens: mergeOptionalTokenCount(
+      currentUsage.cachedTokens,
+      nextUsage.cachedTokens,
+    ),
+    totalTokens: mergeOptionalTokenCount(
+      currentUsage.totalTokens,
+      nextUsage.totalTokens,
+    ),
   };
 }
 

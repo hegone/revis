@@ -211,6 +211,76 @@ describe("extractSettingsSuggestionsFromEpisode", () => {
     });
   });
 
+  it("preserves unknown token usage fields when merging multiple llm assist results", async () => {
+    const assistCandidate = vi
+      .fn()
+      .mockResolvedValueOnce({
+        decision: "update_entry",
+        matchedEntryId: "22222222-2222-4222-8222-222222222222",
+        normalizedName: null,
+        reasoning: "첫 번째 후보와 정확히 대응합니다.",
+        model: "gpt-5-nano",
+        tokenUsage: {
+          promptTokens: 100,
+          completionTokens: 10,
+        },
+      })
+      .mockResolvedValueOnce({
+        decision: "update_entry",
+        matchedEntryId: "33333333-3333-4333-8333-333333333333",
+        normalizedName: null,
+        reasoning: "두 번째 후보와 정확히 대응합니다.",
+        model: "gpt-5-nano",
+        tokenUsage: {
+          promptTokens: 90,
+          completionTokens: 12,
+        },
+      });
+
+    const lookupCandidate = vi
+      .fn()
+      .mockResolvedValueOnce({
+        exactMatches: [],
+        hybridMatches: [
+          createCodexSearchResult({
+            id: "22222222-2222-4222-8222-222222222222",
+            name: "흑요성",
+            category: "place",
+            relevanceScore: 0.61,
+          }),
+        ],
+      })
+      .mockResolvedValueOnce({
+        exactMatches: [],
+        hybridMatches: [
+          createCodexSearchResult({
+            id: "33333333-3333-4333-8333-333333333333",
+            name: "검은 첨탑",
+            category: "place",
+            relevanceScore: 0.62,
+          }),
+        ],
+      });
+
+    const result = await extractSettingsSuggestionsFromEpisode(
+      {
+        jobId: "0f92a7cf-665d-4b36-b737-6df4c7199b6e",
+        workId: WORK_ID,
+        episodeId: EPISODE_ID,
+        episodeNumber: 9,
+        contentText: "흑요성은 오래된 성채였다.\n검은 첨탑은 무너지지 않았다.",
+      },
+      { lookupCandidate, assistCandidate },
+    );
+
+    expect(result.tokenUsage).toEqual({
+      promptTokens: 190,
+      completionTokens: 22,
+      cachedTokens: undefined,
+      totalTokens: undefined,
+    });
+  });
+
   it("skips the candidate when llm assist returns an invalid structured response", async () => {
     const result = await extractSettingsSuggestionsFromEpisode(
       {
