@@ -9,6 +9,7 @@ import {
   createValidationErrorResponse,
   mapServiceErrorToStatus,
 } from "@/core/utils/api-route-helpers";
+import { supportedAnalysisJobHandlers } from "@/features/analysis/services/analysis-job-handlers";
 import { enqueueAnalysisJobForUser } from "@/features/analysis/services/analysis-job-service";
 
 async function createContext() {
@@ -37,7 +38,10 @@ export async function POST(request: NextRequest) {
     const serviceContext = await createContext();
     const result = await enqueueAnalysisJobForUser(
       parsedBody.data,
-      serviceContext,
+      {
+        ...serviceContext,
+        handlers: supportedAnalysisJobHandlers,
+      },
     );
 
     if (!result.success) {

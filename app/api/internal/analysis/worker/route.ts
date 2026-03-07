@@ -8,7 +8,16 @@ import {
   createTypedErrorResponse,
   mapServiceErrorToStatus,
 } from "@/core/utils/api-route-helpers";
+import { generateEmbedding } from "@/core/ai/embedding-client";
+import { classifyExtractSettingsCandidateWithLlm } from "@/core/ai/extract-settings-client";
 import { runAnalysisWorkerBatch } from "@/features/analysis/services/analysis-job-service";
+import { createAnalysisJobHandlers } from "@/features/analysis/services/analysis-job-handlers";
+import { codexEmbeddingsRepository } from "@/features/codex/data/codex-embeddings-repository";
+import { codexRepository } from "@/features/codex/data/codex-repository";
+import { codexSuggestionsRepository } from "@/features/codex/data/codex-suggestions-repository";
+import { extractSettingsSuggestionsFromEpisode } from "@/features/codex/services/codex-extraction-service";
+import { normalizeExtractSettingsCandidateName } from "@/features/codex/services/codex-extraction-rules";
+import { episodesRepository } from "@/features/works/data/episodes-repository";
 
 const ANALYSIS_WORKER_SECRET_HEADER = "x-revis-analysis-worker-secret";
 
@@ -93,8 +102,76 @@ export async function POST(request: NextRequest) {
 
   try {
     const supabaseClient = createServiceRoleSupabaseClient();
+    const handlers = createAnalysisJobHandlers({
+      extractSettingsContext: {
+        supabaseClient,
+        readEpisode: async (client, input) => {
+          const episode = await episodesRepository.getEpisodeByIdForWork(
+            client,
+            input,
+          );
+
+          if (!episode) {
+            return null;
+          }
+
+          return {
+            id: episode.id,
+            workId: episode.workId,
+            episodeNumber: episode.episodeNumber,
+            contentText: episode.contentText ?? "",
+          };
+        },
+        extractSuggestions: (input) =>
+          extractSettingsSuggestionsFromEpisode(input, {
+            lookupCandidate: async ({
+              workId,
+              candidateName,
+            }) => {
+              const exactCandidates =
+                await codexRepository.searchCodexEntriesByKeyword(
+                  supabaseClient,
+                  workId,
+                  candidateName,
+                  { status: "confirmed" },
+                );
+
+              const exactMatches = exactCandidates.filter(
+                (entry) =>
+                  normalizeExtractSettingsCandidateName(entry.name) ===
+                  normalizeExtractSettingsCandidateName(candidateName),
+              );
+
+              if (exactMatches.length > 0) {
+                return {
+                  exactMatches,
+                  hybridMatches: [],
+                };
+              }
+
+              const queryEmbedding = await generateEmbedding(candidateName);
+              const hybridMatches =
+                await codexEmbeddingsRepository.hybridSearchForWork(
+                  supabaseClient,
+                  workId,
+                  queryEmbedding,
+                  candidateName,
+                  { status: "confirmed", limit: 5, threshold: 0.3 },
+                );
+
+              return {
+                exactMatches: [],
+                hybridMatches,
+              };
+            },
+            assistCandidate: classifyExtractSettingsCandidateWithLlm,
+          }),
+        suggestionsRepository: codexSuggestionsRepository,
+      },
+    });
     const result = await runAnalysisWorkerBatch(parsedBody.data, {
       supabaseClient,
+      handlers,
     });
 
     if (!result.success) {

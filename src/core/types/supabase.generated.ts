@@ -896,6 +896,34 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      replace_pending_extract_settings_suggestions_for_episode: {
+        Args: {
+          p_episode_id: string
+          p_job_id: string
+          p_suggestions?: Json
+          p_work_id: string
+        }
+        Returns: {
+          category: string | null
+          created_at: string
+          episode_id: string | null
+          id: string
+          job_id: string | null
+          reasoning: string | null
+          resolved_at: string | null
+          status: string
+          suggested_data: Json
+          suggestion_type: string
+          target_entry_id: string | null
+          work_id: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "codex_suggestions"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       fail_analysis_job: {
         Args: {
           p_error: Json
