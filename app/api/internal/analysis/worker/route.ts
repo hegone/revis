@@ -149,7 +149,10 @@ export async function POST(request: NextRequest) {
                 };
               }
 
-              const queryEmbedding = await generateEmbedding(candidateName);
+              const queryEmbedding = await generateEmbedding(candidateName, {
+                jobId: input.jobId,
+                type: "extract_settings",
+              });
               const hybridMatches =
                 await codexEmbeddingsRepository.hybridSearchForWork(
                   supabaseClient,

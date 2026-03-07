@@ -30,6 +30,31 @@ const embeddingResponseSchema = z.object({
     .optional(),
 });
 
+interface EmbeddingTraceMetadata {
+  jobId?: string;
+  type?: string;
+}
+
+function logEmbeddingFailure(
+  error: unknown,
+  metadata: EmbeddingTraceMetadata | undefined,
+  inputCount: number,
+  startedAtMs: number,
+) {
+  logger.warn(
+    "embedding_client.generate_embeddings.failed",
+    {
+      ...metadata,
+      model: OPENAI_EMBEDDING_MODEL,
+      inputCount,
+      promptTokens: null,
+      totalTokens: null,
+      durationMs: Date.now() - startedAtMs,
+    },
+    error,
+  );
+}
+
 function truncateForEmbeddingInput(text: string): string {
   if (text.length <= MAX_EMBEDDING_INPUT_CHARACTERS) {
     return text;
@@ -40,15 +65,21 @@ function truncateForEmbeddingInput(text: string): string {
 /**
  * Generates one embedding vector with OpenAI `text-embedding-3-small`.
  */
-export async function generateEmbedding(text: string): Promise<number[]> {
-  const embeddings = await generateEmbeddings([text]);
+export async function generateEmbedding(
+  text: string,
+  metadata?: EmbeddingTraceMetadata,
+): Promise<number[]> {
+  const embeddings = await generateEmbeddings([text], metadata);
   return embeddings[0];
 }
 
 /**
  * Generates embedding vectors for one batch of texts.
  */
-export async function generateEmbeddings(texts: string[]): Promise<number[][]> {
+export async function generateEmbeddings(
+  texts: string[],
+  metadata?: EmbeddingTraceMetadata,
+): Promise<number[][]> {
   if (texts.length === 0) {
     throw new Error("EMBEDDING_INPUT_EMPTY");
   }
@@ -77,105 +108,111 @@ export async function generateEmbeddings(texts: string[]): Promise<number[][]> {
 
   try {
     try {
-      response = await fetch(OPENAI_EMBEDDING_ENDPOINT, {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${OPENAI_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          model: OPENAI_EMBEDDING_MODEL,
-          dimensions: OPENAI_EMBEDDING_DIMENSIONS,
-          input: preparedTexts,
-          encoding_format: "float",
-        }),
-        signal: abortController.signal,
+      try {
+        response = await fetch(OPENAI_EMBEDDING_ENDPOINT, {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${OPENAI_API_KEY}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: OPENAI_EMBEDDING_MODEL,
+            dimensions: OPENAI_EMBEDDING_DIMENSIONS,
+            input: preparedTexts,
+            encoding_format: "float",
+          }),
+          signal: abortController.signal,
+        });
+      } catch (error: unknown) {
+        const isAbortError =
+          (error instanceof Error && error.name === "AbortError") ||
+          (typeof error === "object" &&
+            error !== null &&
+            "name" in error &&
+            error.name === "AbortError");
+        if (isAbortError) {
+          throw new Error("OPENAI_TIMEOUT");
+        }
+        throw new Error("OPENAI_REQUEST_FAILED");
+      }
+
+      try {
+        responseBody = await response.json();
+      } catch (parseError: unknown) {
+        const isAbortError =
+          (parseError instanceof Error && parseError.name === "AbortError") ||
+          (typeof parseError === "object" &&
+            parseError !== null &&
+            "name" in parseError &&
+            parseError.name === "AbortError");
+        if (isAbortError) {
+          throw new Error("OPENAI_TIMEOUT");
+        }
+
+        const parseErrorMessage =
+          parseError instanceof Error ? parseError.message : "unknown parse error";
+        throw new Error(`OPENAI_RESPONSE_INVALID_JSON: ${parseErrorMessage}`);
+      }
+
+      if (!response.ok) {
+        const apiErrorMessage =
+          typeof responseBody === "object" &&
+          responseBody !== null &&
+          "error" in responseBody &&
+          typeof responseBody.error === "object" &&
+          responseBody.error !== null &&
+          "message" in responseBody.error &&
+          typeof responseBody.error.message === "string"
+            ? responseBody.error.message
+            : "OpenAI embedding request failed";
+
+        if (response.status === 429) {
+          throw new Error(`OPENAI_RATE_LIMIT: ${apiErrorMessage}`);
+        }
+
+        throw new Error(`OPENAI_API_ERROR_${response.status}: ${apiErrorMessage}`);
+      }
+
+      const parsedResponse = embeddingResponseSchema.safeParse(responseBody);
+      if (!parsedResponse.success) {
+        throw new Error("OPENAI_RESPONSE_PARSE_FAILED");
+      }
+
+      const orderedEmbeddings = Array.from({ length: preparedTexts.length }, () => null as number[] | null);
+      for (const embeddingData of parsedResponse.data.data) {
+        if (embeddingData.index < 0 || embeddingData.index >= preparedTexts.length) {
+          throw new Error("OPENAI_EMBEDDING_INDEX_OUT_OF_RANGE");
+        }
+
+        if (orderedEmbeddings[embeddingData.index] !== null) {
+          throw new Error("OPENAI_EMBEDDING_INDEX_DUPLICATE");
+        }
+
+        if (embeddingData.embedding.length !== OPENAI_EMBEDDING_DIMENSIONS) {
+          throw new Error("OPENAI_EMBEDDING_DIMENSION_MISMATCH");
+        }
+        orderedEmbeddings[embeddingData.index] = embeddingData.embedding;
+      }
+
+      if (orderedEmbeddings.some((embeddingValue) => embeddingValue === null)) {
+        throw new Error("OPENAI_EMBEDDING_RESPONSE_INCOMPLETE");
+      }
+
+      logger.info("embedding_client.generate_embeddings.completed", {
+        ...metadata,
+        model: OPENAI_EMBEDDING_MODEL,
+        inputCount: preparedTexts.length,
+        promptTokens: parsedResponse.data.usage?.prompt_tokens ?? null,
+        totalTokens: parsedResponse.data.usage?.total_tokens ?? null,
+        durationMs: Date.now() - startedAtMs,
       });
+
+      return orderedEmbeddings as number[][];
     } catch (error: unknown) {
-      const isAbortError =
-        (error instanceof Error && error.name === "AbortError") ||
-        (typeof error === "object" &&
-          error !== null &&
-          "name" in error &&
-          error.name === "AbortError");
-      if (isAbortError) {
-        throw new Error("OPENAI_TIMEOUT");
-      }
-      throw new Error("OPENAI_REQUEST_FAILED");
-    }
-
-    try {
-      responseBody = await response.json();
-    } catch (parseError: unknown) {
-      const isAbortError =
-        (parseError instanceof Error && parseError.name === "AbortError") ||
-        (typeof parseError === "object" &&
-          parseError !== null &&
-          "name" in parseError &&
-          parseError.name === "AbortError");
-      if (isAbortError) {
-        throw new Error("OPENAI_TIMEOUT");
-      }
-
-      const parseErrorMessage =
-        parseError instanceof Error ? parseError.message : "unknown parse error";
-      throw new Error(`OPENAI_RESPONSE_INVALID_JSON: ${parseErrorMessage}`);
+      logEmbeddingFailure(error, metadata, preparedTexts.length, startedAtMs);
+      throw error;
     }
   } finally {
     clearTimeout(timeoutId);
   }
-
-  if (!response.ok) {
-    const apiErrorMessage =
-      typeof responseBody === "object" &&
-      responseBody !== null &&
-      "error" in responseBody &&
-      typeof responseBody.error === "object" &&
-      responseBody.error !== null &&
-      "message" in responseBody.error &&
-      typeof responseBody.error.message === "string"
-        ? responseBody.error.message
-        : "OpenAI embedding request failed";
-
-    if (response.status === 429) {
-      throw new Error(`OPENAI_RATE_LIMIT: ${apiErrorMessage}`);
-    }
-
-    throw new Error(`OPENAI_API_ERROR_${response.status}: ${apiErrorMessage}`);
-  }
-
-  const parsedResponse = embeddingResponseSchema.safeParse(responseBody);
-  if (!parsedResponse.success) {
-    throw new Error("OPENAI_RESPONSE_PARSE_FAILED");
-  }
-
-  const orderedEmbeddings = Array.from({ length: preparedTexts.length }, () => null as number[] | null);
-  for (const embeddingData of parsedResponse.data.data) {
-    if (embeddingData.index < 0 || embeddingData.index >= preparedTexts.length) {
-      throw new Error("OPENAI_EMBEDDING_INDEX_OUT_OF_RANGE");
-    }
-
-    if (orderedEmbeddings[embeddingData.index] !== null) {
-      throw new Error("OPENAI_EMBEDDING_INDEX_DUPLICATE");
-    }
-
-    if (embeddingData.embedding.length !== OPENAI_EMBEDDING_DIMENSIONS) {
-      throw new Error("OPENAI_EMBEDDING_DIMENSION_MISMATCH");
-    }
-    orderedEmbeddings[embeddingData.index] = embeddingData.embedding;
-  }
-
-  if (orderedEmbeddings.some((embeddingValue) => embeddingValue === null)) {
-    throw new Error("OPENAI_EMBEDDING_RESPONSE_INCOMPLETE");
-  }
-
-  logger.info("embedding_client.generate_embeddings.completed", {
-    model: OPENAI_EMBEDDING_MODEL,
-    inputCount: preparedTexts.length,
-    promptTokens: parsedResponse.data.usage?.prompt_tokens ?? null,
-    totalTokens: parsedResponse.data.usage?.total_tokens ?? null,
-    durationMs: Date.now() - startedAtMs,
-  });
-
-  return orderedEmbeddings as number[][];
 }
