@@ -70,6 +70,26 @@ describe("analysisJobsRepository.enqueueAnalysisJobForUser", () => {
     );
   });
 
+  it("pins enqueue ordering to an explicit sequence instead of transaction-start created_at", () => {
+    const migrationSql = readFileSync(
+      ANALYSIS_JOBS_WORKER_CONTRACT_MIGRATION_PATH,
+      "utf8",
+    );
+
+    expect(migrationSql).toMatch(
+      /CREATE SEQUENCE IF NOT EXISTS public\.analysis_jobs_enqueue_order_seq/,
+    );
+    expect(migrationSql).toMatch(
+      /ADD COLUMN IF NOT EXISTS enqueue_order BIGINT/,
+    );
+    expect(migrationSql).toMatch(
+      /UPDATE public\.analysis_jobs\s+SET enqueue_order = nextval\('public\.analysis_jobs_enqueue_order_seq'\)\s+WHERE enqueue_order IS NULL;/,
+    );
+    expect(migrationSql).toMatch(
+      /ROW_NUMBER\(\) OVER \(\s*PARTITION BY job\.user_id\s*ORDER BY job\.enqueue_order ASC\s*\) AS pending_rank/,
+    );
+  });
+
   it("creates pending jobs through the enqueue RPC", async () => {
     const single = vi.fn().mockResolvedValue({ data: BASE_ROW, error: null });
     const rpc = vi.fn().mockReturnValue({ single });

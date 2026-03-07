@@ -42,6 +42,7 @@ export type Database = {
       analysis_jobs: {
         Row: {
           created_at: string
+          enqueue_order: number
           episode_id: string | null
           error: Json | null
           estimated_cost_krw: number | null
@@ -62,6 +63,7 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          enqueue_order?: number
           episode_id?: string | null
           error?: Json | null
           estimated_cost_krw?: number | null
@@ -82,6 +84,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          enqueue_order?: number
           episode_id?: string | null
           error?: Json | null
           estimated_cost_krw?: number | null
@@ -816,6 +819,7 @@ export type Database = {
         }
         Returns: {
           created_at: string
+          enqueue_order: number
           episode_id: string | null
           error: Json | null
           estimated_cost_krw: number | null
@@ -871,6 +875,7 @@ export type Database = {
         }
         Returns: {
           created_at: string
+          enqueue_order: number
           episode_id: string | null
           error: Json | null
           estimated_cost_krw: number | null
@@ -933,6 +938,7 @@ export type Database = {
         }
         Returns: {
           created_at: string
+          enqueue_order: number
           episode_id: string | null
           error: Json | null
           estimated_cost_krw: number | null
@@ -1005,6 +1011,7 @@ export type Database = {
         Args: { p_batch_size?: number; p_timeout_seconds?: number }
         Returns: {
           created_at: string
+          enqueue_order: number
           episode_id: string | null
           error: Json | null
           estimated_cost_krw: number | null

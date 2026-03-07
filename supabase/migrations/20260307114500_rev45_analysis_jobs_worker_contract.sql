@@ -1,3 +1,21 @@
+CREATE SEQUENCE IF NOT EXISTS public.analysis_jobs_enqueue_order_seq;
+
+ALTER TABLE public.analysis_jobs
+  ADD COLUMN IF NOT EXISTS enqueue_order BIGINT;
+
+ALTER SEQUENCE public.analysis_jobs_enqueue_order_seq
+  OWNED BY public.analysis_jobs.enqueue_order;
+
+ALTER TABLE public.analysis_jobs
+  ALTER COLUMN enqueue_order SET DEFAULT nextval('public.analysis_jobs_enqueue_order_seq');
+
+UPDATE public.analysis_jobs
+SET enqueue_order = nextval('public.analysis_jobs_enqueue_order_seq')
+WHERE enqueue_order IS NULL;
+
+ALTER TABLE public.analysis_jobs
+  ALTER COLUMN enqueue_order SET NOT NULL;
+
 CREATE OR REPLACE FUNCTION public.enqueue_analysis_job(
   p_user_id UUID,
   p_work_id UUID,
@@ -90,6 +108,7 @@ BEGIN
     status,
     input_params,
     input_hash,
+    enqueue_order,
     max_retries
   )
   VALUES (
@@ -100,6 +119,7 @@ BEGIN
     'pending',
     COALESCE(p_input_params, '{}'::jsonb),
     p_input_hash,
+    nextval('public.analysis_jobs_enqueue_order_seq'),
     -- Keep "2" in sync with ANALYSIS_JOB_DEFAULT_MAX_RETRIES in src/core/types/analysis-job.ts.
     LEAST(GREATEST(0, COALESCE(p_max_retries, 2)), 2)
   )
@@ -155,12 +175,12 @@ BEGIN
   ranked_pending_jobs AS (
     SELECT
       job.id,
-      job.created_at,
+      job.enqueue_order,
       job.user_id,
       COALESCE(running_counts.running_count, 0) AS running_count,
       ROW_NUMBER() OVER (
         PARTITION BY job.user_id
-        ORDER BY job.created_at ASC, job.id ASC
+        ORDER BY job.enqueue_order ASC
       ) AS pending_rank
     FROM public.analysis_jobs AS job
     LEFT JOIN running_counts
@@ -174,7 +194,7 @@ BEGIN
       ON ranked_pending_jobs.id = job.id
     -- Keep "2" in sync with ANALYSIS_JOB_ACTIVE_LIMIT in src/core/types/analysis-job.ts.
     WHERE ranked_pending_jobs.running_count + ranked_pending_jobs.pending_rank <= 2
-    ORDER BY ranked_pending_jobs.created_at ASC, ranked_pending_jobs.id ASC
+    ORDER BY ranked_pending_jobs.enqueue_order ASC
     LIMIT normalized_batch_size
     FOR UPDATE OF job SKIP LOCKED
   ),
@@ -190,7 +210,7 @@ BEGIN
   )
   SELECT *
   FROM updated_jobs
-  ORDER BY created_at ASC, id ASC;
+  ORDER BY enqueue_order ASC;
 END;
 $$;
 

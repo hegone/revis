@@ -52,6 +52,23 @@ describe("codexSuggestionsRepository.replacePendingExtractSettingsSuggestionsFor
     expect(replaceSql).toMatch(EXTRACT_SETTINGS_EPISODE_LOCK_PATTERN);
   });
 
+  it("orders stale-job replacement checks by enqueue_order instead of created_at", () => {
+    const replaceSql = readFileSync(
+      EXTRACT_SETTINGS_REPLACE_MIGRATION_PATH,
+      "utf8",
+    );
+
+    expect(replaceSql).toMatch(
+      /current_job_enqueue_order BIGINT/,
+    );
+    expect(replaceSql).toMatch(
+      /SELECT enqueue_order\s+INTO current_job_enqueue_order/,
+    );
+    expect(replaceSql).toMatch(
+      /newer_job\.enqueue_order > current_job_enqueue_order/,
+    );
+  });
+
   it("replaces pending extract-settings suggestions through one RPC call", async () => {
     const rpc = vi.fn().mockResolvedValue({
       data: [BASE_ROW],
