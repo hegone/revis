@@ -92,13 +92,23 @@ export const analysisJobRecordSchema = z.object({
 /**
  * Parses the public create-job request payload.
  */
-export const enqueueAnalysisJobInputSchema = z.object({
-  workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
-  type: analysisJobTypeSchema,
-  episodeId: z.string().uuid("회차 ID 형식이 올바르지 않습니다.").optional(),
-  params: analysisJobResultSummarySchema.optional(),
-  inputHash: z.string().trim().min(1).max(200).optional(),
-});
+export const enqueueAnalysisJobInputSchema = z
+  .object({
+    workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
+    type: analysisJobTypeSchema,
+    episodeId: z.string().uuid("회차 ID 형식이 올바르지 않습니다.").optional(),
+    params: analysisJobResultSummarySchema.optional(),
+    inputHash: z.string().trim().min(1).max(200).optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.type === "extract_settings" && !value.episodeId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["episodeId"],
+        message: "extract_settings 작업에는 회차 ID가 필요합니다.",
+      });
+    }
+  });
 
 /**
  * Parses a job-id lookup payload.

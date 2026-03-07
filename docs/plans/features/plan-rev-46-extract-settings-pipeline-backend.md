@@ -165,6 +165,7 @@
 | 2026-03-07 | approval 전에는 `codex_entries`를 수정하지 않는다 | 반자동 신뢰 루프의 핵심 경계이기 때문이다 |
 | 2026-03-07 | rerun 시 같은 episode의 pending extract_settings suggestion은 새 run 결과로 교체한다 | polling/UI에서 중복 pending suggestion이 누적되지 않도록 하기 위함 |
 | 2026-03-07 | rerun 교체는 delete+insert 순차 호출이 아니라 episode-scoped atomic replace RPC로 고정한다 | 중간 failure에서도 이전 pending suggestion set을 잃지 않기 위함 |
+| 2026-03-07 | overlapping rerun이 있을 때는 latest enqueued extract_settings job만 episode pending suggestion set을 쓸 수 있다 | older job이 늦게 끝나도 최신 rerun 결과를 되살아난 stale suggestion으로 덮어쓰지 않도록 하기 위함 |
 
 ## Risks & Open Questions
 

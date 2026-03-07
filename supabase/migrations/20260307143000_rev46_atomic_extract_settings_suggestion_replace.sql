@@ -11,6 +11,7 @@ SET search_path = public
 AS $$
 DECLARE
   normalized_suggestions JSONB := COALESCE(p_suggestions, '[]'::jsonb);
+  current_job_created_at TIMESTAMPTZ;
 BEGIN
   IF jsonb_typeof(normalized_suggestions) <> 'array' THEN
     RAISE EXCEPTION USING
@@ -31,17 +32,38 @@ BEGIN
       MESSAGE = 'episode_not_found';
   END IF;
 
-  PERFORM 1
+  SELECT created_at
+    INTO current_job_created_at
     FROM public.analysis_jobs
    WHERE id = p_job_id
      AND work_id = p_work_id
      AND episode_id = p_episode_id
      AND type = 'extract_settings';
 
-  IF NOT FOUND THEN
+  IF current_job_created_at IS NULL THEN
     RAISE EXCEPTION USING
       ERRCODE = 'P0001',
       MESSAGE = 'analysis_job_not_found_or_invalid';
+  END IF;
+
+  -- Policy: latest enqueued extract_settings job wins for an episode. Once a newer rerun
+  -- exists, older jobs must no-op instead of reviving stale pending suggestions, even if
+  -- the newer run later fails or is cancelled. A fresh rerun should create the next set.
+  IF EXISTS (
+    SELECT 1
+      FROM public.analysis_jobs AS newer_job
+     WHERE newer_job.work_id = p_work_id
+       AND newer_job.episode_id = p_episode_id
+       AND newer_job.type = 'extract_settings'
+       AND (
+         newer_job.created_at > current_job_created_at
+         OR (
+           newer_job.created_at = current_job_created_at
+           AND newer_job.id > p_job_id
+         )
+       )
+  ) THEN
+    RETURN;
   END IF;
 
   IF EXISTS (

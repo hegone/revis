@@ -37,6 +37,29 @@ describe("POST /api/analysis", () => {
     });
   });
 
+  it("rejects extract_settings requests missing episodeId before enqueue", async () => {
+    const response = await POST(
+      new Request("http://localhost:3000/api/analysis", {
+        method: "POST",
+        body: JSON.stringify({
+          workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+          type: "extract_settings",
+        }),
+        headers: { "content-type": "application/json" },
+      }) as unknown as NextRequest,
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body).toEqual({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "extract_settings 작업에는 회차 ID가 필요합니다.",
+      },
+    });
+    expect(enqueueAnalysisJobForUser).not.toHaveBeenCalled();
+  });
+
   it("returns job id and initial status on success", async () => {
     vi.mocked(requireAuthWithClient).mockResolvedValue({
       supabaseClient: {} as never,
@@ -76,6 +99,7 @@ describe("POST /api/analysis", () => {
         method: "POST",
         body: JSON.stringify({
           workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+          episodeId: "8d7d7c52-ae97-4c73-9d3a-7759ed600b31",
           type: "extract_settings",
         }),
         headers: { "content-type": "application/json" },
@@ -113,6 +137,7 @@ describe("POST /api/analysis", () => {
         method: "POST",
         body: JSON.stringify({
           workId: "ecafba6f-f6a4-412c-a507-9de05804d6dc",
+          episodeId: "8d7d7c52-ae97-4c73-9d3a-7759ed600b31",
           type: "extract_settings",
         }),
         headers: { "content-type": "application/json" },

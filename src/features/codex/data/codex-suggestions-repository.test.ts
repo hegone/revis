@@ -90,4 +90,30 @@ describe("codexSuggestionsRepository.replacePendingExtractSettingsSuggestionsFor
       },
     ]);
   });
+
+  it("treats stale-job no-op RPC responses as an empty replacement result", async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: [],
+      error: null,
+    });
+
+    const fakeSupabaseClient = {
+      rpc,
+    } as unknown as Parameters<
+      typeof codexSuggestionsRepository.replacePendingExtractSettingsSuggestionsForEpisode
+    >[0];
+
+    const suggestions =
+      await codexSuggestionsRepository.replacePendingExtractSettingsSuggestionsForEpisode(
+        fakeSupabaseClient,
+        {
+          workId: BASE_ROW.work_id,
+          jobId: BASE_ROW.job_id,
+          episodeId: BASE_ROW.episode_id,
+          suggestions: [],
+        },
+      );
+
+    expect(suggestions).toEqual([]);
+  });
 });
