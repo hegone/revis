@@ -320,15 +320,22 @@ async function resolveEntrySuggestionForWorkForUser(
   }
 
   if (input.resolution === "rejected") {
-    const updated = requireCompletedSuggestion(
-      await context.suggestionsRepository.completeResolution(
-        context.supabaseClient,
-        input.workId,
-        input.suggestionId,
+    let updated: CodexSuggestion;
+    try {
+      updated = requireCompletedSuggestion(
+        await context.suggestionsRepository.completeResolution(
+          context.supabaseClient,
+          input.workId,
+          input.suggestionId,
+          "rejected",
+        ),
         "rejected",
-      ),
-      "rejected",
-    );
+      );
+    } catch (error: unknown) {
+      await releaseSuggestionResolutionSafely(context, input);
+      throw error;
+    }
+
     return {
       success: true,
       data: { suggestion: updated },

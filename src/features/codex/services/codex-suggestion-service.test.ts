@@ -249,6 +249,54 @@ describe("resolveSuggestionForWorkForUser", () => {
     });
   });
 
+  it("releases a claimed suggestion when reject finalization fails before any codex side effect runs", async () => {
+    const payload: ExtractSettingsUpdateEntrySuggestionPayload = {
+      description: "거절 실패",
+      sourceParagraphs: [{ paragraphIndex: 0, excerpt: "제안 거절 중 오류" }],
+    };
+    const suggestion = createSuggestion({
+      suggestionType: "update_entry",
+      suggestedData: payload,
+    });
+
+    suggestionsRepository.getByIdForWork.mockResolvedValue(suggestion);
+    suggestionsRepository.claimResolution.mockResolvedValue({
+      ...suggestion,
+      status: "resolving",
+    });
+    suggestionsRepository.completeResolution.mockRejectedValue(new Error("reject finalize failed"));
+    suggestionsRepository.releaseResolution.mockResolvedValue({
+      ...suggestion,
+      status: "pending",
+    });
+
+    const result = await resolveSuggestionForWorkForUser(
+      {
+        workId: WORK_ID,
+        suggestionId: suggestion.id,
+        resolution: "rejected",
+      },
+      {
+        ...createContext(),
+      },
+    );
+
+    expect(createCodexEntry).not.toHaveBeenCalled();
+    expect(updateCodexEntry).not.toHaveBeenCalled();
+    expect(suggestionsRepository.releaseResolution).toHaveBeenCalledWith(
+      expect.anything(),
+      WORK_ID,
+      suggestion.id,
+    );
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "UNEXPECTED_ERROR",
+        message: "요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.",
+      },
+    });
+  });
+
   it("uses the modified payload for update_entry resolution and marks the suggestion modified only after the update succeeds", async () => {
     const storedPayload: ExtractSettingsUpdateEntrySuggestionPayload = {
       description: "원래 설명",
