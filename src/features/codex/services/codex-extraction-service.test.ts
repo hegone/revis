@@ -274,6 +274,39 @@ describe("extractSettingsSuggestionsFromEpisode", () => {
     ]);
   });
 
+  it("keeps common two-syllable nouns blocked while allowing Korean names", async () => {
+    const lookupCandidate = vi.fn(async () => ({
+      exactMatches: [],
+      hybridMatches: [],
+    }));
+
+    const result = await extractSettingsSuggestionsFromEpisode(
+      {
+        jobId: "0f92a7cf-665d-4b36-b737-6df4c7199b6e",
+        workId: WORK_ID,
+        episodeId: EPISODE_ID,
+        episodeNumber: 3,
+        contentText: "왕국은 흔들렸고 민수는 버텼다. 기사는 침묵했고 자신은 끝내 입을 열지 않았다.",
+      },
+      { lookupCandidate },
+    );
+
+    expect(lookupCandidate).toHaveBeenCalledTimes(1);
+    expect(lookupCandidate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        candidateName: "민수",
+      }),
+    );
+    expect(result.suggestions).toEqual([
+      expect.objectContaining({
+        suggestionType: "new_entry",
+        payload: expect.objectContaining({
+          name: "민수",
+        }),
+      }),
+    ]);
+  });
+
   it("caps merged source paragraphs at the payload schema limit", async () => {
     const contentText = Array.from({ length: 12 }, (_, index) => `김도현은 ${index}번째로 웃었다.`).join(
       "\n",
