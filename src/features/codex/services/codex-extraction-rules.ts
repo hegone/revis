@@ -46,6 +46,16 @@ const CATEGORY_HINTS: Array<{ category: CodexCategory; hints: string[] }> = [
   },
 ];
 
+const SHORT_HANGUL_CATEGORY_HINTS = new Set(
+  CATEGORY_HINTS.flatMap(({ hints }) =>
+    hints
+      .map((hint) => normalizeCandidateName(hint))
+      .filter((hint) => /^[가-힣]{2}$/u.test(hint)),
+  ),
+);
+
+const SHORT_HANGUL_COMMON_NOUNS = new Set(["기사", "자신"]);
+
 function normalizeCandidateName(name: string) {
   return name.replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase();
 }
@@ -64,8 +74,18 @@ function isPlausibleEntityToken(token: string) {
     return false;
   }
 
-  if (/^[가-힣]+$/u.test(normalized) && normalized.length < 3) {
-    return false;
+  if (/^[가-힣]+$/u.test(normalized)) {
+    if (normalized.length < 2) {
+      return false;
+    }
+
+    if (
+      normalized.length === 2 &&
+      (SHORT_HANGUL_CATEGORY_HINTS.has(normalized) ||
+        SHORT_HANGUL_COMMON_NOUNS.has(normalized))
+    ) {
+      return false;
+    }
   }
 
   return !ENTITY_STOPWORDS.has(token);
@@ -147,7 +167,9 @@ export function extractSettingsCandidates(
       };
 
       if (existing) {
-        existing.sourceParagraphs.push(sourceParagraph);
+        if (existing.sourceParagraphs.length < 10) {
+          existing.sourceParagraphs.push(sourceParagraph);
+        }
         continue;
       }
 

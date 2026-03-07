@@ -31,6 +31,19 @@ BEGIN
       MESSAGE = 'episode_not_found';
   END IF;
 
+  PERFORM 1
+    FROM public.analysis_jobs
+   WHERE id = p_job_id
+     AND work_id = p_work_id
+     AND episode_id = p_episode_id
+     AND type = 'extract_settings';
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION USING
+      ERRCODE = 'P0001',
+      MESSAGE = 'analysis_job_not_found_or_invalid';
+  END IF;
+
   IF EXISTS (
     SELECT 1
       FROM jsonb_to_recordset(normalized_suggestions) AS incoming(
@@ -44,6 +57,15 @@ BEGIN
         OR incoming."suggestionType" NOT IN ('new_entry', 'update_entry')
         OR incoming.category IS NULL
         OR incoming."suggestedData" IS NULL
+        OR jsonb_typeof(incoming."suggestedData") <> 'object'
+        OR (
+          incoming."suggestionType" = 'update_entry'
+          AND incoming."targetEntryId" IS NULL
+        )
+        OR (
+          incoming."suggestionType" = 'new_entry'
+          AND incoming."targetEntryId" IS NOT NULL
+        )
   ) THEN
     RAISE EXCEPTION USING
       ERRCODE = '22023',

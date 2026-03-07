@@ -23,12 +23,14 @@ export const supportedAnalysisJobHandlers: AnalysisJobRunnerRegistry = {
 export function createAnalysisJobHandlers(input: {
   extractSettingsContext?: Parameters<typeof runExtractSettingsJob>[1];
 }): AnalysisJobRunnerRegistry {
+  const extractSettingsContext = input.extractSettingsContext;
+
   return {
     ...supportedAnalysisJobHandlers,
-    ...(input.extractSettingsContext
+    ...(extractSettingsContext
       ? {
           extract_settings: (job) =>
-            runExtractSettingsJob(job, input.extractSettingsContext!),
+            runExtractSettingsJob(job, extractSettingsContext),
         }
       : {}),
   };

@@ -187,6 +187,98 @@ describe("classifyExtractSettingsCandidateWithLlm", () => {
     ).rejects.toBeInstanceOf(ExtractSettingsLlmResponseInvalidError);
   });
 
+  it("rejects new-entry decisions without normalized names", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      createResponsesApiResponse({
+        body: {
+          status: "completed",
+          model: "gpt-5-nano",
+          output: [
+            {
+              type: "message",
+              content: [
+                {
+                  type: "output_text",
+                  text: JSON.stringify({
+                    decision: "new_entry",
+                    matchedEntryId: null,
+                    normalizedName: null,
+                    reasoning: "새 항목으로 보입니다.",
+                  }),
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      classifyExtractSettingsCandidateWithLlm({
+        jobId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+        systemPrompt: "system prompt",
+        userPrompt: "user prompt",
+        promptCacheKey: "extract-settings:test-cache-key",
+        narrowedCandidates: [
+          {
+            id: "11111111-1111-4111-8111-111111111111",
+            category: "character",
+            name: "김도현",
+            description: null,
+            relevanceScore: 0.72,
+          },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(ExtractSettingsLlmResponseInvalidError);
+  });
+
+  it("rejects non-update decisions that still include matchedEntryId", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      createResponsesApiResponse({
+        body: {
+          status: "completed",
+          model: "gpt-5-nano",
+          output: [
+            {
+              type: "message",
+              content: [
+                {
+                  type: "output_text",
+                  text: JSON.stringify({
+                    decision: "skip",
+                    matchedEntryId: "11111111-1111-4111-8111-111111111111",
+                    normalizedName: null,
+                    reasoning: "건너뜁니다.",
+                  }),
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      classifyExtractSettingsCandidateWithLlm({
+        jobId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+        systemPrompt: "system prompt",
+        userPrompt: "user prompt",
+        promptCacheKey: "extract-settings:test-cache-key",
+        narrowedCandidates: [
+          {
+            id: "11111111-1111-4111-8111-111111111111",
+            category: "character",
+            name: "김도현",
+            description: null,
+            relevanceScore: 0.72,
+          },
+        ],
+      }),
+    ).rejects.toBeInstanceOf(ExtractSettingsLlmResponseInvalidError);
+  });
+
   it("classifies incomplete responses as terminal failures instead of silent invalid skips", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       createResponsesApiResponse({

@@ -7,6 +7,7 @@ import {
   parseExtractSettingsJobInput,
 } from "@/core/types/analysis-job";
 import type {
+  CodexCategory,
   ExtractSettingsNewEntrySuggestionPayload,
   ExtractSettingsUpdateEntrySuggestionPayload,
 } from "@/core/types/codex";
@@ -24,7 +25,7 @@ interface ExtractSettingsEpisodeSnapshot {
 
 interface ExtractSettingsSuggestionDraft {
   suggestionType: "new_entry" | "update_entry";
-  category: string;
+  category: CodexCategory;
   targetEntryId: string | null;
   payload:
     | ExtractSettingsNewEntrySuggestionPayload
@@ -83,7 +84,7 @@ export async function runExtractSettingsJob(
           episodeId: string;
           suggestions: Array<{
             suggestionType: "new_entry" | "update_entry";
-            category: string;
+            category: CodexCategory;
             targetEntryId: string | null;
             suggestedData: Record<string, unknown>;
             reasoning: string | null;

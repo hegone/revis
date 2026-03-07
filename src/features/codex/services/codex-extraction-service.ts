@@ -49,14 +49,14 @@ function mergeTokenUsage(
 }
 
 function toLlmCandidateOptions(
-  hybridMatches: CodexSearchResult[],
+  narrowedMatches: Array<CodexEntry | CodexSearchResult>,
 ): ExtractSettingsLlmCandidateOption[] {
-  return hybridMatches.slice(0, 5).map((match) => ({
+  return narrowedMatches.slice(0, 5).map((match) => ({
     id: match.id,
     category: match.category,
     name: match.name,
     description: match.description,
-    relevanceScore: match.relevanceScore,
+    relevanceScore: "relevanceScore" in match ? match.relevanceScore : 1,
   }));
 }
 
@@ -69,7 +69,7 @@ function toUpdatePayload(
     sourceParagraphs,
   };
 
-  if (matchedEntry.firstEpisode === null) {
+  if (matchedEntry.firstEpisode === null || matchedEntry.firstEpisode > episodeNumber) {
     payload.firstEpisode = episodeNumber;
   }
 
@@ -130,13 +130,14 @@ export async function extractSettingsSuggestionsFromEpisode(
       inferredCategory: candidate.inferredCategory,
     });
 
-    const exactMatch = lookupResult.exactMatches.find(
+    const exactMatches = lookupResult.exactMatches.filter(
       (entry) =>
         normalizeExtractSettingsCandidateName(entry.name) ===
         candidate.normalizedName,
     );
 
-    if (exactMatch) {
+    if (exactMatches.length === 1) {
+      const exactMatch = exactMatches[0]!;
       const payload = toUpdatePayload(
         exactMatch,
         input.episodeNumber,
@@ -158,7 +159,9 @@ export async function extractSettingsSuggestionsFromEpisode(
       continue;
     }
 
-    const narrowedCandidates = toLlmCandidateOptions(lookupResult.hybridMatches);
+    const narrowedMatches =
+      exactMatches.length > 1 ? exactMatches : lookupResult.hybridMatches;
+    const narrowedCandidates = toLlmCandidateOptions(narrowedMatches);
     if (context.assistCandidate && narrowedCandidates.length > 0) {
       try {
         const llmResult = await context.assistCandidate({
@@ -200,7 +203,7 @@ export async function extractSettingsSuggestionsFromEpisode(
           continue;
         }
 
-        const matchedCandidate = lookupResult.hybridMatches.find(
+        const matchedCandidate = narrowedMatches.find(
           (entry) => entry.id === llmResult.matchedEntryId,
         );
 
@@ -236,6 +239,11 @@ export async function extractSettingsSuggestionsFromEpisode(
 
         throw error;
       }
+    }
+
+    if (exactMatches.length > 1) {
+      skippedCount += 1;
+      continue;
     }
 
     const hybridMatch = lookupResult.hybridMatches[0];

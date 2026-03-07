@@ -130,18 +130,20 @@ describe("extractSettingsSuggestionsFromEpisode", () => {
         workId: WORK_ID,
         episodeId: EPISODE_ID,
         episodeNumber: 8,
-        contentText: "도현은 흑요성의 성문을 지나 안으로 들어갔다.",
+        contentText: "흑요성은 무너진 성채였다.",
       },
       { lookupCandidate },
     );
 
-    expect(result.suggestions).toEqual([
-      expect.objectContaining({
-        suggestionType: "update_entry",
-        category: "place",
-        targetEntryId: "22222222-2222-4222-8222-222222222222",
-      }),
-    ]);
+    expect(result.suggestions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          suggestionType: "update_entry",
+          category: "place",
+          targetEntryId: "22222222-2222-4222-8222-222222222222",
+        }),
+      ]),
+    );
   });
 
   it("uses llm assist to choose among narrowed hybrid matches", async () => {
@@ -165,7 +167,7 @@ describe("extractSettingsSuggestionsFromEpisode", () => {
         workId: WORK_ID,
         episodeId: EPISODE_ID,
         episodeNumber: 9,
-        contentText: "흑요성은 검은 첨탑과 이어진 오래된 성채였다.",
+        contentText: "흑요성은 오래된 성채였다.",
       },
       {
         lookupCandidate: vi.fn(async () => ({
@@ -191,13 +193,15 @@ describe("extractSettingsSuggestionsFromEpisode", () => {
     );
 
     expect(assistCandidate).toHaveBeenCalledTimes(1);
-    expect(result.suggestions).toEqual([
-      expect.objectContaining({
-        suggestionType: "update_entry",
-        category: "place",
-        targetEntryId: "33333333-3333-4333-8333-333333333333",
-      }),
-    ]);
+    expect(result.suggestions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          suggestionType: "update_entry",
+          category: "place",
+          targetEntryId: "33333333-3333-4333-8333-333333333333",
+        }),
+      ]),
+    );
     expect(result.model).toBe("gpt-5-nano");
     expect(result.tokenUsage).toEqual({
       promptTokens: 140,
@@ -214,7 +218,7 @@ describe("extractSettingsSuggestionsFromEpisode", () => {
         workId: WORK_ID,
         episodeId: EPISODE_ID,
         episodeNumber: 9,
-        contentText: "흑요성은 검은 첨탑과 이어진 오래된 성채였다.",
+        contentText: "흑요성은 오래된 성채였다.",
       },
       {
         lookupCandidate: vi.fn(async () => ({
@@ -240,5 +244,154 @@ describe("extractSettingsSuggestionsFromEpisode", () => {
 
     expect(result.suggestions).toEqual([]);
     expect(result.skippedCount).toBe(1);
+  });
+
+  it("allows two-syllable Korean character names as extraction candidates", async () => {
+    const result = await extractSettingsSuggestionsFromEpisode(
+      {
+        jobId: "0f92a7cf-665d-4b36-b737-6df4c7199b6e",
+        workId: WORK_ID,
+        episodeId: EPISODE_ID,
+        episodeNumber: 3,
+        contentText: "민수는 조용히 검을 거뒀다.",
+      },
+      {
+        lookupCandidate: vi.fn(async () => ({
+          exactMatches: [],
+          hybridMatches: [],
+        })),
+      },
+    );
+
+    expect(result.suggestions).toEqual([
+      expect.objectContaining({
+        suggestionType: "new_entry",
+        category: "character",
+        payload: expect.objectContaining({
+          name: "민수",
+        }),
+      }),
+    ]);
+  });
+
+  it("caps merged source paragraphs at the payload schema limit", async () => {
+    const contentText = Array.from({ length: 12 }, (_, index) => `김도현은 ${index}번째로 웃었다.`).join(
+      "\n",
+    );
+    const lookupCandidate = vi.fn(async () => ({
+      exactMatches: [
+        createCodexEntry({
+          id: "11111111-1111-4111-8111-111111111111",
+          name: "김도현",
+          lastEpisode: 1,
+        }),
+      ],
+      hybridMatches: [],
+    }));
+
+    const result = await extractSettingsSuggestionsFromEpisode(
+      {
+        jobId: "0f92a7cf-665d-4b36-b737-6df4c7199b6e",
+        workId: WORK_ID,
+        episodeId: EPISODE_ID,
+        episodeNumber: 12,
+        contentText,
+      },
+      { lookupCandidate },
+    );
+
+    expect(result.suggestions[0]).toMatchObject({
+      suggestionType: "update_entry",
+      payload: expect.objectContaining({
+        sourceParagraphs: expect.arrayContaining([
+          { paragraphIndex: 0, excerpt: "김도현은 0번째로 웃었다." },
+        ]),
+      }),
+    });
+    expect(
+      (result.suggestions[0] as Extract<Awaited<typeof result>["suggestions"][number], { suggestionType: "update_entry" }>).payload.sourceParagraphs,
+    ).toHaveLength(10);
+  });
+
+  it("updates firstEpisode when rerun finds an earlier appearance", async () => {
+    const lookupCandidate = vi.fn(async () => ({
+      exactMatches: [
+        createCodexEntry({
+          id: "11111111-1111-4111-8111-111111111111",
+          name: "김도현",
+          firstEpisode: 10,
+          lastEpisode: 15,
+        }),
+      ],
+      hybridMatches: [],
+    }));
+
+    const result = await extractSettingsSuggestionsFromEpisode(
+      {
+        jobId: "0f92a7cf-665d-4b36-b737-6df4c7199b6e",
+        workId: WORK_ID,
+        episodeId: EPISODE_ID,
+        episodeNumber: 8,
+        contentText: "김도현은 돌아왔다.",
+      },
+      { lookupCandidate },
+    );
+
+    expect(result.suggestions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          suggestionType: "update_entry",
+          payload: expect.objectContaining({
+            firstEpisode: 8,
+          }),
+        }),
+      ]),
+    );
+  });
+
+  it("uses llm assist instead of auto-selecting when exact-name matches are ambiguous", async () => {
+    const assistCandidate = vi.fn().mockResolvedValue({
+      decision: "update_entry",
+      matchedEntryId: "33333333-3333-4333-8333-333333333333",
+      normalizedName: null,
+      reasoning: "문맥상 기사단장이 아닌 주인공입니다.",
+      model: "gpt-5-nano",
+      tokenUsage: null,
+    });
+    const lookupCandidate = vi.fn(async () => ({
+      exactMatches: [
+        createCodexEntry({
+          id: "22222222-2222-4222-8222-222222222222",
+          name: "민수",
+          description: "기사단장",
+        }),
+        createCodexEntry({
+          id: "33333333-3333-4333-8333-333333333333",
+          name: "민수",
+          description: "주인공",
+          lastEpisode: 1,
+        }),
+      ],
+      hybridMatches: [],
+    }));
+
+    const result = await extractSettingsSuggestionsFromEpisode(
+      {
+        jobId: "0f92a7cf-665d-4b36-b737-6df4c7199b6e",
+        workId: WORK_ID,
+        episodeId: EPISODE_ID,
+        episodeNumber: 3,
+        contentText: "민수는 다시 검을 뽑았다.",
+      },
+      { lookupCandidate, assistCandidate },
+    );
+
+    expect(assistCandidate).toHaveBeenCalledTimes(1);
+    expect(result.suggestions).toEqual([
+      expect.objectContaining({
+        suggestionType: "update_entry",
+        targetEntryId: "33333333-3333-4333-8333-333333333333",
+      }),
+    ]);
   });
 });

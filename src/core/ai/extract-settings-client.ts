@@ -64,6 +64,20 @@ const extractSettingsLlmDecisionSchema = z
         message: "기존 항목 갱신 결정에는 matchedEntryId가 필요합니다.",
       });
     }
+
+    if (value.decision !== "update_entry" && value.matchedEntryId !== null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "신규 생성 또는 건너뛰기 결정에는 matchedEntryId가 없어야 합니다.",
+      });
+    }
+
+    if (value.decision === "new_entry" && value.normalizedName === null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "신규 항목 생성 결정에는 normalizedName이 필요합니다.",
+      });
+    }
   });
 
 export interface ExtractSettingsLlmCandidateOption {
