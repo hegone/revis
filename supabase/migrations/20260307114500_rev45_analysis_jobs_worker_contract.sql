@@ -15,6 +15,7 @@ AS $$
 DECLARE
   active_job_count INT;
   created_job public.analysis_jobs;
+  enabled_job_types TEXT[] := ARRAY[]::TEXT[];
 BEGIN
   IF auth.uid() IS NULL OR auth.uid() <> p_user_id THEN
     RAISE EXCEPTION USING
@@ -31,6 +32,28 @@ BEGIN
     RAISE EXCEPTION USING
       ERRCODE = '23503',
       MESSAGE = 'analysis_job_work_not_found';
+  END IF;
+
+  IF p_episode_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1
+    FROM public.episodes
+    WHERE id = p_episode_id
+      AND work_id = p_work_id
+  ) THEN
+    RAISE EXCEPTION USING
+      ERRCODE = 'P0001',
+      MESSAGE = 'analysis_job_episode_not_found',
+      DETAIL = format('episode_id=%s work_id=%s', p_episode_id, p_work_id),
+      HINT = 'ANALYSIS_JOB_EPISODE_NOT_FOUND';
+  END IF;
+
+  -- Keep direct RPC callers aligned with the currently deployed worker registry.
+  IF p_type IS NULL OR NOT (p_type = ANY(enabled_job_types)) THEN
+    RAISE EXCEPTION USING
+      ERRCODE = 'P0001',
+      MESSAGE = 'analysis_job_type_not_enabled',
+      DETAIL = format('type=%s', COALESCE(p_type, 'null')),
+      HINT = 'ANALYSIS_JOB_TYPE_NOT_ENABLED';
   END IF;
 
   -- Serialize per-user enqueue decisions so the active-job limit cannot race.
@@ -94,18 +117,18 @@ BEGIN
   SET
     retry_count = retry_count + 1,
     status = CASE
-      WHEN retry_count + 1 < max_retries THEN 'pending'
+      WHEN retry_count + 1 <= max_retries THEN 'pending'
       ELSE 'failed'
     END,
     error = jsonb_build_object(
       'code', 'JOB_TIMEOUT',
       'message', '작업 제한 시간을 초과했습니다.',
       'category', 'transient',
-      'retryable', retry_count + 1 < max_retries
+      'retryable', retry_count + 1 <= max_retries
     ),
     started_at = NULL,
     finished_at = CASE
-      WHEN retry_count + 1 < max_retries THEN NULL
+      WHEN retry_count + 1 <= max_retries THEN NULL
       ELSE now()
     END
   WHERE status = 'running'
@@ -224,7 +247,7 @@ BEGIN
   END IF;
 
   next_retry_count := current_job.retry_count + 1;
-  should_retry := p_retryable AND next_retry_count < current_job.max_retries;
+  should_retry := p_retryable AND next_retry_count <= current_job.max_retries;
 
   UPDATE public.analysis_jobs
   SET

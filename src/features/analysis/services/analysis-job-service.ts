@@ -29,6 +29,7 @@ import {
 import {
   createActiveAnalysisJobLimitExceededError,
   createAnalysisJobNotFoundError,
+  createUnsupportedAnalysisJobTypeError,
   createUnexpectedError,
   mapAnalysisJobRepositoryErrorToApiError,
 } from "@/features/analysis/services/analysis-job-errors";
@@ -146,13 +147,7 @@ export async function enqueueAnalysisJobForUser(
     if (!hasAnalysisJobRunner(input.type, handlers)) {
       return {
         success: false,
-        error: {
-          code: "UNSUPPORTED_ANALYSIS_JOB_TYPE",
-          message: "아직 지원하지 않는 분석 작업입니다.",
-          details: {
-            type: input.type,
-          },
-        },
+        error: createUnsupportedAnalysisJobTypeError(input.type),
       };
     }
 

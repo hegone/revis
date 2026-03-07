@@ -171,6 +171,89 @@ describe("analysis job service", () => {
     ).not.toHaveBeenCalled();
   });
 
+  it("maps SQL type gates back to UNSUPPORTED_ANALYSIS_JOB_TYPE", async () => {
+    vi.mocked(
+      analysisJobsRepository.countActiveAnalysisJobsForUser,
+    ).mockResolvedValue(0);
+    vi.mocked(
+      analysisJobsRepository.enqueueAnalysisJobForUser,
+    ).mockRejectedValue(
+      new RepositoryError(
+        "ANALYSIS_JOB_ENQUEUE_FAILED",
+        "enqueue failed",
+        "P0001",
+        {
+          hint: "ANALYSIS_JOB_TYPE_NOT_ENABLED",
+          details: "type=extract_settings",
+        },
+      ),
+    );
+
+    const result = await enqueueAnalysisJobForUser(
+      {
+        workId: baseJob.workId,
+        type: "extract_settings",
+      },
+      {
+        supabaseClient: {} as never,
+        user,
+        analysisJobsRepository,
+        handlers,
+      },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "UNSUPPORTED_ANALYSIS_JOB_TYPE",
+        message: "아직 지원하지 않는 분석 작업입니다.",
+        details: {
+          type: "extract_settings",
+        },
+      },
+    });
+  });
+
+  it("maps SQL episode ownership failures to NOT_FOUND", async () => {
+    vi.mocked(
+      analysisJobsRepository.countActiveAnalysisJobsForUser,
+    ).mockResolvedValue(0);
+    vi.mocked(
+      analysisJobsRepository.enqueueAnalysisJobForUser,
+    ).mockRejectedValue(
+      new RepositoryError(
+        "ANALYSIS_JOB_ENQUEUE_FAILED",
+        "enqueue failed",
+        "P0001",
+        {
+          hint: "ANALYSIS_JOB_EPISODE_NOT_FOUND",
+        },
+      ),
+    );
+
+    const result = await enqueueAnalysisJobForUser(
+      {
+        workId: baseJob.workId,
+        episodeId: "8d7d7c52-ae97-4c73-9d3a-7759ed600b31",
+        type: "extract_settings",
+      },
+      {
+        supabaseClient: {} as never,
+        user,
+        analysisJobsRepository,
+        handlers,
+      },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "NOT_FOUND",
+        message: "회차를 찾을 수 없습니다.",
+      },
+    });
+  });
+
   it("completes reserved jobs when the dispatcher succeeds", async () => {
     vi.mocked(analysisJobsRepository.reserveAnalysisJobs).mockResolvedValue([
       baseJob,

@@ -34,6 +34,25 @@ export function createActiveAnalysisJobLimitExceededError(): ApiError {
 }
 
 /**
+ * Builds the standardized unsupported-type error.
+ */
+export function createUnsupportedAnalysisJobTypeError(
+  type?: string,
+): ApiError {
+  return {
+    code: "UNSUPPORTED_ANALYSIS_JOB_TYPE",
+    message: "아직 지원하지 않는 분석 작업입니다.",
+    ...(type
+      ? {
+          details: {
+            type,
+          },
+        }
+      : {}),
+  };
+}
+
+/**
  * Builds the standardized worker-auth error.
  */
 export function createAnalysisWorkerUnauthorizedError(): ApiError {
@@ -54,6 +73,28 @@ export function mapAnalysisJobRepositoryErrorToApiError(
     error.code === "ANALYSIS_JOB_ACTIVE_LIMIT_EXCEEDED"
   ) {
     return createActiveAnalysisJobLimitExceededError();
+  }
+
+  if (
+    error.details?.hint === "ANALYSIS_JOB_TYPE_NOT_ENABLED" ||
+    error.code === "ANALYSIS_JOB_TYPE_NOT_ENABLED"
+  ) {
+    const type =
+      typeof error.details?.details === "string"
+        ? error.details.details.replace(/^type=/, "")
+        : undefined;
+
+    return createUnsupportedAnalysisJobTypeError(type);
+  }
+
+  if (
+    error.details?.hint === "ANALYSIS_JOB_EPISODE_NOT_FOUND" ||
+    error.code === "ANALYSIS_JOB_EPISODE_NOT_FOUND"
+  ) {
+    return {
+      code: "NOT_FOUND",
+      message: "회차를 찾을 수 없습니다.",
+    };
   }
 
   if (error.dbCode === "42501" || error.dbCode === "23503") {

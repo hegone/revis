@@ -86,4 +86,50 @@ describe("POST /api/internal/analysis/worker", () => {
       ],
     });
   });
+
+  it("rejects malformed JSON instead of defaulting to an empty batch request", async () => {
+    const response = await POST(
+      new Request("http://localhost:3000/api/internal/analysis/worker", {
+        method: "POST",
+        body: "{",
+        headers: {
+          "content-type": "application/json",
+          "x-revis-analysis-worker-secret": "shared-secret",
+        },
+      }) as unknown as NextRequest,
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body).toEqual({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "요청 본문이 올바르지 않습니다.",
+      },
+    });
+    expect(runAnalysisWorkerBatch).not.toHaveBeenCalled();
+  });
+
+  it("rejects body read failures before the worker executes", async () => {
+    const response = await POST({
+      headers: {
+        get(header: string) {
+          return header === "x-revis-analysis-worker-secret"
+            ? "shared-secret"
+            : null;
+        },
+      },
+      text: vi.fn().mockRejectedValue(new Error("stream failed")),
+    } as unknown as NextRequest);
+    const body = await response.json();
+
+    expect(response.status).toBe(400);
+    expect(body).toEqual({
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "요청 본문이 올바르지 않습니다.",
+      },
+    });
+    expect(runAnalysisWorkerBatch).not.toHaveBeenCalled();
+  });
 });

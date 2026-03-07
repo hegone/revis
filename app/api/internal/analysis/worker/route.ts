@@ -12,11 +12,42 @@ import { runAnalysisWorkerBatch } from "@/features/analysis/services/analysis-jo
 
 const ANALYSIS_WORKER_SECRET_HEADER = "x-revis-analysis-worker-secret";
 
-async function parseRequestBody(request: NextRequest): Promise<unknown> {
+async function parseRequestBody(
+  request: NextRequest,
+): Promise<
+  | {
+      success: true;
+      body: unknown;
+    }
+  | {
+      success: false;
+    }
+> {
+  let rawBody: string;
   try {
-    return await request.json();
+    rawBody = await request.text();
   } catch {
-    return {};
+    return {
+      success: false,
+    };
+  }
+
+  if (rawBody.trim().length === 0) {
+    return {
+      success: true,
+      body: {},
+    };
+  }
+
+  try {
+    return {
+      success: true,
+      body: JSON.parse(rawBody) as unknown,
+    };
+  } catch {
+    return {
+      success: false,
+    };
   }
 }
 
@@ -41,8 +72,15 @@ export async function POST(request: NextRequest) {
     });
   }
 
-  const rawBody = await parseRequestBody(request);
-  const parsedBody = analysisWorkerRequestSchema.safeParse(rawBody);
+  const parsedRequestBody = await parseRequestBody(request);
+  if (!parsedRequestBody.success) {
+    return createTypedErrorResponse(400, {
+      code: "VALIDATION_ERROR",
+      message: "요청 본문이 올바르지 않습니다.",
+    });
+  }
+
+  const parsedBody = analysisWorkerRequestSchema.safeParse(parsedRequestBody.body);
   if (!parsedBody.success) {
     return createTypedErrorResponse(400, {
       code: "VALIDATION_ERROR",
