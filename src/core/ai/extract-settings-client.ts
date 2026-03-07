@@ -347,6 +347,16 @@ export async function classifyExtractSettingsCandidateWithLlm(
       });
     }
 
+    if (
+      parsedResponseBody.data.status !== undefined &&
+      parsedResponseBody.data.status !== "completed"
+    ) {
+      throw new ExtractSettingsLlmTerminalError({
+        code: "EXTRACT_SETTINGS_LLM_FAILED",
+        message: `EXTRACT_SETTINGS_LLM_FAILED: status=${parsedResponseBody.data.status}`,
+      });
+    }
+
     const outputContent = extractOutputText(parsedResponseBody.data);
     if (outputContent.kind === "refusal") {
       throw new ExtractSettingsLlmTerminalError({

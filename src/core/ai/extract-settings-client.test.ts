@@ -351,6 +351,46 @@ describe("classifyExtractSettingsCandidateWithLlm", () => {
     } satisfies Partial<ExtractSettingsLlmTerminalError>);
   });
 
+  it("classifies failed responses as terminal failures instead of invalid-output skips", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      createResponsesApiResponse({
+        body: {
+          status: "failed",
+          model: "gpt-5-nano",
+          output: [],
+          usage: {
+            input_tokens: 20,
+            output_tokens: 0,
+            total_tokens: 20,
+          },
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(
+      classifyExtractSettingsCandidateWithLlm({
+        jobId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+        systemPrompt: "system prompt",
+        userPrompt: "user prompt",
+        promptCacheKey: "extract-settings:test-cache-key",
+        narrowedCandidates: [
+          {
+            id: "11111111-1111-4111-8111-111111111111",
+            category: "character",
+            name: "김도현",
+            description: null,
+            relevanceScore: 0.72,
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({
+      code: "EXTRACT_SETTINGS_LLM_FAILED",
+      category: "permanent",
+      retryable: false,
+    } satisfies Partial<ExtractSettingsLlmTerminalError>);
+  });
+
   it("classifies refusal responses as terminal failures", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       createResponsesApiResponse({

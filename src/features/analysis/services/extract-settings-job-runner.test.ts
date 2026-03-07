@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { RepositoryError } from "@/core/db/repository-error";
 import { runExtractSettingsJob } from "./extract-settings-job-runner";
 
 const baseJob = {
@@ -321,5 +322,36 @@ describe("runExtractSettingsJob", () => {
     expect(
       replacePendingExtractSettingsSuggestionsForEpisode,
     ).not.toHaveBeenCalled();
+  });
+
+  it("marks repository query failures as transient so worker retries can recover", async () => {
+    const result = await runExtractSettingsJob(baseJob, {
+      supabaseClient: {} as never,
+      readEpisode: vi.fn().mockRejectedValue(
+        new RepositoryError(
+          "EPISODE_QUERY_FAILED",
+          "회차를 조회하지 못했습니다.",
+          "08006",
+        ),
+      ),
+      extractSuggestions: vi.fn(),
+      suggestionsRepository: {
+        replacePendingExtractSettingsSuggestionsForEpisode: vi.fn(),
+      },
+    });
+
+    expect(result).toEqual({
+      success: false,
+      failure: {
+        code: "EPISODE_QUERY_FAILED",
+        message: "회차를 조회하지 못했습니다.",
+        category: "transient",
+        retryable: true,
+        details: {
+          repositoryCode: "EPISODE_QUERY_FAILED",
+          dbCode: "08006",
+        },
+      },
+    });
   });
 });

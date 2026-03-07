@@ -2,6 +2,7 @@ import type {
   AnalysisJob,
   CompleteAnalysisJobUpdate,
 } from "@/core/types/analysis-job";
+import { RepositoryError } from "@/core/db/repository-error";
 import {
   extractSettingsJobResultSummarySchema,
   parseExtractSettingsJobInput,
@@ -58,6 +59,27 @@ function createInvalidInputFailure() {
   };
 }
 
+function createRepositoryFailure(error: RepositoryError) {
+  const isParseFailure = error.code.endsWith("_PARSE_FAILED");
+  const category: "permanent" | "transient" = isParseFailure
+    ? "permanent"
+    : "transient";
+
+  return {
+    success: false as const,
+    failure: {
+      code: error.code,
+      message: error.message,
+      category,
+      retryable: !isParseFailure,
+      details: {
+        repositoryCode: error.code,
+        ...(error.dbCode ? { dbCode: error.dbCode } : {}),
+      },
+    },
+  };
+}
+
 /**
  * Executes the retrieval-first `extract_settings` worker pipeline for one job.
  */
@@ -107,45 +129,91 @@ export async function runExtractSettingsJob(
       };
     }
 > {
-  const parsedInput = parseExtractSettingsJobInput(job);
-  if (!parsedInput.success) {
-    return createInvalidInputFailure();
-  }
+  try {
+    const parsedInput = parseExtractSettingsJobInput(job);
+    if (!parsedInput.success) {
+      return createInvalidInputFailure();
+    }
 
-  const startedAt = Date.now();
-  const episode = await context.readEpisode(context.supabaseClient, {
-    workId: parsedInput.data.workId,
-    episodeId: parsedInput.data.episodeId,
-  });
+    const startedAt = Date.now();
+    const episode = await context.readEpisode(context.supabaseClient, {
+      workId: parsedInput.data.workId,
+      episodeId: parsedInput.data.episodeId,
+    });
 
-  if (!episode) {
-    return {
-      success: false,
-      failure: {
-        code: "ANALYSIS_JOB_EPISODE_NOT_FOUND",
-        message: "분석할 회차를 찾을 수 없습니다.",
-        category: "permanent",
-        retryable: false,
-      },
-    };
-  }
+    if (!episode) {
+      return {
+        success: false,
+        failure: {
+          code: "ANALYSIS_JOB_EPISODE_NOT_FOUND",
+          message: "분석할 회차를 찾을 수 없습니다.",
+          category: "permanent",
+          retryable: false,
+        },
+      };
+    }
 
-  if (episode.contentText.trim().length === 0) {
-    await context.suggestionsRepository.replacePendingExtractSettingsSuggestionsForEpisode(
+    if (episode.contentText.trim().length === 0) {
+      await context.suggestionsRepository.replacePendingExtractSettingsSuggestionsForEpisode(
+        context.supabaseClient,
+        {
+          workId: parsedInput.data.workId,
+          jobId: job.id,
+          episodeId: parsedInput.data.episodeId,
+          suggestions: [],
+        },
+      );
+
+      const resultSummary = extractSettingsJobResultSummarySchema.parse({
+        suggestionCount: 0,
+        newEntryCount: 0,
+        updateEntryCount: 0,
+        skippedCount: 0,
+        durationMs: Date.now() - startedAt,
+      });
+
+      return {
+        success: true,
+        completion: {
+          resultSummary,
+        },
+      };
+    }
+
+    const extractionResult = await context.extractSuggestions({
+      jobId: job.id,
+      workId: parsedInput.data.workId,
+      episodeId: parsedInput.data.episodeId,
+      episodeNumber: episode.episodeNumber,
+      contentText: episode.contentText,
+    });
+
+    const persistedSuggestions =
+      await context.suggestionsRepository.replacePendingExtractSettingsSuggestionsForEpisode(
       context.supabaseClient,
       {
         workId: parsedInput.data.workId,
         jobId: job.id,
         episodeId: parsedInput.data.episodeId,
-        suggestions: [],
+        suggestions: extractionResult.suggestions.map((suggestion) => ({
+          suggestionType: suggestion.suggestionType,
+          category: suggestion.category,
+          targetEntryId: suggestion.targetEntryId,
+          suggestedData: suggestion.payload,
+          reasoning: suggestion.reasoning,
+        })),
       },
     );
 
     const resultSummary = extractSettingsJobResultSummarySchema.parse({
-      suggestionCount: 0,
-      newEntryCount: 0,
-      updateEntryCount: 0,
-      skippedCount: 0,
+      suggestionCount: persistedSuggestions.length,
+      newEntryCount: persistedSuggestions.filter(
+        (suggestion) => suggestion.suggestionType === "new_entry",
+      ).length,
+      updateEntryCount: persistedSuggestions.filter(
+        (suggestion) => suggestion.suggestionType === "update_entry",
+      ).length,
+      skippedCount: extractionResult.skippedCount,
       durationMs: Date.now() - startedAt,
     });
 
@@ -153,55 +221,17 @@ export async function runExtractSettingsJob(
       success: true,
       completion: {
         resultSummary,
+        ...(extractionResult.model ? { model: extractionResult.model } : {}),
+        ...(extractionResult.tokenUsage
+          ? { tokenUsage: extractionResult.tokenUsage }
+          : {}),
       },
     };
+  } catch (error: unknown) {
+    if (error instanceof RepositoryError) {
+      return createRepositoryFailure(error);
+    }
+
+    throw error;
   }
-
-  const extractionResult = await context.extractSuggestions({
-    jobId: job.id,
-    workId: parsedInput.data.workId,
-    episodeId: parsedInput.data.episodeId,
-    episodeNumber: episode.episodeNumber,
-    contentText: episode.contentText,
-  });
-
-  const persistedSuggestions =
-    await context.suggestionsRepository.replacePendingExtractSettingsSuggestionsForEpisode(
-    context.supabaseClient,
-    {
-      workId: parsedInput.data.workId,
-      jobId: job.id,
-      episodeId: parsedInput.data.episodeId,
-      suggestions: extractionResult.suggestions.map((suggestion) => ({
-        suggestionType: suggestion.suggestionType,
-        category: suggestion.category,
-        targetEntryId: suggestion.targetEntryId,
-        suggestedData: suggestion.payload,
-        reasoning: suggestion.reasoning,
-      })),
-    },
-  );
-
-  const resultSummary = extractSettingsJobResultSummarySchema.parse({
-    suggestionCount: persistedSuggestions.length,
-    newEntryCount: persistedSuggestions.filter(
-      (suggestion) => suggestion.suggestionType === "new_entry",
-    ).length,
-    updateEntryCount: persistedSuggestions.filter(
-      (suggestion) => suggestion.suggestionType === "update_entry",
-    ).length,
-    skippedCount: extractionResult.skippedCount,
-    durationMs: Date.now() - startedAt,
-  });
-
-  return {
-    success: true,
-    completion: {
-      resultSummary,
-      ...(extractionResult.model ? { model: extractionResult.model } : {}),
-      ...(extractionResult.tokenUsage
-        ? { tokenUsage: extractionResult.tokenUsage }
-        : {}),
-    },
-  };
 }
