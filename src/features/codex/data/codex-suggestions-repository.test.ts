@@ -69,6 +69,20 @@ describe("codexSuggestionsRepository.replacePendingExtractSettingsSuggestionsFor
     );
   });
 
+  it("keeps the internal replace RPC executable only by the worker role", () => {
+    const replaceSql = readFileSync(
+      EXTRACT_SETTINGS_REPLACE_MIGRATION_PATH,
+      "utf8",
+    );
+
+    expect(replaceSql).toMatch(
+      /REVOKE EXECUTE ON FUNCTION public\.replace_pending_extract_settings_suggestions_for_episode\(UUID, UUID, UUID, JSONB\) FROM PUBLIC, anon, authenticated;/,
+    );
+    expect(replaceSql).toMatch(
+      /GRANT EXECUTE ON FUNCTION public\.replace_pending_extract_settings_suggestions_for_episode\(UUID, UUID, UUID, JSONB\) TO service_role;/,
+    );
+  });
+
   it("replaces pending extract-settings suggestions through one RPC call", async () => {
     const rpc = vi.fn().mockResolvedValue({
       data: [BASE_ROW],

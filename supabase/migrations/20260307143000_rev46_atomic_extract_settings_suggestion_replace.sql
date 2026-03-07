@@ -148,3 +148,6 @@ BEGIN
    ORDER BY created_at ASC, id ASC;
 END;
 $$;
+
+REVOKE EXECUTE ON FUNCTION public.replace_pending_extract_settings_suggestions_for_episode(UUID, UUID, UUID, JSONB) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.replace_pending_extract_settings_suggestions_for_episode(UUID, UUID, UUID, JSONB) TO service_role;
