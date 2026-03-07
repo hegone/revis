@@ -47,6 +47,21 @@ export interface CodexSuggestionsRepository {
     suggestionId: string,
     status: SuggestionStatus,
   ) => Promise<CodexSuggestion | null>;
+  replacePendingExtractSettingsSuggestionsForEpisode: (
+    supabaseClient: ServerSupabaseClient,
+    input: {
+      workId: string;
+      jobId: string;
+      episodeId: string;
+      suggestions: Array<{
+        suggestionType: Extract<SuggestionType, "new_entry" | "update_entry">;
+        category: string;
+        targetEntryId: string | null;
+        suggestedData: Record<string, unknown>;
+        reasoning: string | null;
+      }>;
+    },
+  ) => Promise<CodexSuggestion[]>;
 }
 
 export const codexSuggestionsRepository: CodexSuggestionsRepository = {
@@ -144,5 +159,41 @@ export const codexSuggestionsRepository: CodexSuggestionsRepository = {
     }
 
     return mapSuggestionRecord(parsed.data);
+  },
+
+  async replacePendingExtractSettingsSuggestionsForEpisode(supabaseClient, input) {
+    const { data, error } = await supabaseClient.rpc(
+      "replace_pending_extract_settings_suggestions_for_episode",
+      {
+        p_work_id: input.workId,
+        p_job_id: input.jobId,
+        p_episode_id: input.episodeId,
+        p_suggestions: input.suggestions.map((suggestion) => ({
+          suggestionType: suggestion.suggestionType,
+          category: suggestion.category,
+          targetEntryId: suggestion.targetEntryId,
+          suggestedData: suggestion.suggestedData,
+          reasoning: suggestion.reasoning,
+        })),
+      },
+    );
+
+    if (error) {
+      throw createRepositoryError(
+        "SUGGESTIONS_REPLACE_FOR_EPISODE_FAILED",
+        "같은 회차의 추출 제안을 교체하지 못했습니다.",
+        error,
+      );
+    }
+
+    const parsed = codexSuggestionRecordSchema.array().safeParse(data ?? []);
+    if (!parsed.success) {
+      throw new RepositoryError(
+        "SUGGESTIONS_REPLACE_FOR_EPISODE_PARSE_FAILED",
+        "추출 제안 교체 응답 파싱에 실패했습니다.",
+      );
+    }
+
+    return parsed.data.map(mapSuggestionRecord);
   },
 };

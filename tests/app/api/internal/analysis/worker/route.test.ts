@@ -1,7 +1,14 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { NextRequest } from "next/server";
 import { POST } from "../../../../../../app/api/internal/analysis/worker/route";
 import { runAnalysisWorkerBatch } from "@/features/analysis/services/analysis-job-service";
+
+const ANALYSIS_WORKER_ROUTE_PATH = resolve(
+  process.cwd(),
+  "app/api/internal/analysis/worker/route.ts",
+);
 
 vi.mock("@/core/config/env", () => ({
   getAnalysisWorkerEnvironment: vi.fn().mockReturnValue({
@@ -85,6 +92,14 @@ describe("POST /api/internal/analysis/worker", () => {
         },
       ],
     });
+  });
+
+  it("passes analysis job metadata into candidate embedding requests", () => {
+    const routeSource = readFileSync(ANALYSIS_WORKER_ROUTE_PATH, "utf8");
+
+    expect(routeSource).toMatch(
+      /generateEmbedding\(candidateName,\s*\{\s*jobId: input\.jobId,\s*type: "extract_settings",\s*\}\)/,
+    );
   });
 
   it("rejects malformed JSON instead of defaulting to an empty batch request", async () => {

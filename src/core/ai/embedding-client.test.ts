@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { generateEmbedding, generateEmbeddings } from "@/core/ai/embedding-client";
+import { logger } from "@/core/utils/logger";
 
 const EMBEDDING_DIMENSIONS = 1536;
 
@@ -64,6 +65,26 @@ describe("embedding client", () => {
     expect(requestBody.input).toEqual(["주인공 설정"]);
   });
 
+  it("logs job metadata when embedding generation is tied to an analysis job", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(createEmbeddingResponse());
+    vi.stubGlobal("fetch", fetchMock);
+    const loggerInfoSpy = vi.spyOn(logger, "info");
+
+    await generateEmbedding("주인공 설정", {
+      jobId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+      type: "extract_settings",
+    });
+
+    expect(loggerInfoSpy).toHaveBeenCalledWith(
+      "embedding_client.generate_embeddings.completed",
+      expect.objectContaining({
+        jobId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+        type: "extract_settings",
+        model: "text-embedding-3-small",
+      }),
+    );
+  });
+
   it("truncates oversized input before calling OpenAI", async () => {
     const fetchMock = vi.fn().mockResolvedValue(createEmbeddingResponse());
     vi.stubGlobal("fetch", fetchMock);
@@ -105,6 +126,21 @@ describe("embedding client", () => {
 
     await expect(generateEmbedding("server-error test")).rejects.toThrow(
       "OPENAI_API_ERROR_500",
+    );
+  });
+
+  it("preserves upstream 5xx classification when the error body is not json", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+      json: () => {
+        throw new Error("Unexpected token < in JSON at position 0");
+      },
+    } as unknown as Response);
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(generateEmbedding("server-error text body")).rejects.toThrow(
+      "OPENAI_API_ERROR_503",
     );
   });
 
@@ -181,5 +217,34 @@ describe("embedding client", () => {
     const promise = generateEmbedding("invalid json");
     await expect(promise).rejects.toThrow("OPENAI_RESPONSE_INVALID_JSON");
     await expect(promise).rejects.toThrow("Unexpected token < in JSON at position 0");
+  });
+
+  it("logs job metadata for invalid-json failures too", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: () => {
+        throw new Error("Unexpected token < in JSON at position 0");
+      },
+    } as unknown as Response);
+    vi.stubGlobal("fetch", fetchMock);
+    const loggerWarnSpy = vi.spyOn(logger, "warn");
+
+    await expect(
+      generateEmbedding("invalid json", {
+        jobId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+        type: "extract_settings",
+      }),
+    ).rejects.toThrow("OPENAI_RESPONSE_INVALID_JSON");
+
+    expect(loggerWarnSpy).toHaveBeenCalledWith(
+      "embedding_client.generate_embeddings.failed",
+      expect.objectContaining({
+        jobId: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
+        type: "extract_settings",
+        model: "text-embedding-3-small",
+      }),
+      expect.any(Error),
+    );
   });
 });

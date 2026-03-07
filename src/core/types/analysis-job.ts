@@ -90,15 +90,56 @@ export const analysisJobRecordSchema = z.object({
 });
 
 /**
+ * Parses `extract_settings`-specific optional job params.
+ */
+export const extractSettingsJobParamsSchema = z.object({
+  forceRefresh: z.boolean().optional(),
+});
+
+/**
  * Parses the public create-job request payload.
  */
-export const enqueueAnalysisJobInputSchema = z.object({
-  workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
-  type: analysisJobTypeSchema,
-  episodeId: z.string().uuid("회차 ID 형식이 올바르지 않습니다.").optional(),
-  params: analysisJobResultSummarySchema.optional(),
-  inputHash: z.string().trim().min(1).max(200).optional(),
-});
+export const enqueueAnalysisJobInputSchema = z
+  .object({
+    workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
+    type: analysisJobTypeSchema,
+    episodeId: z.string().uuid("회차 ID 형식이 올바르지 않습니다.").optional(),
+    params: analysisJobResultSummarySchema.optional(),
+    inputHash: z.string().trim().min(1).max(200).optional(),
+  })
+  .superRefine((value, ctx) => {
+    if (value.type === "extract_settings" && !value.episodeId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["episodeId"],
+        message: "extract_settings 작업에는 회차 ID가 필요합니다.",
+      });
+    }
+
+    if (value.type !== "extract_settings") {
+      return;
+    }
+
+    const paramsResult = extractSettingsJobParamsSchema.safeParse(
+      value.params ?? {},
+    );
+    if (paramsResult.success) {
+      return;
+    }
+
+    const forceRefreshIssue = paramsResult.error.issues.find(
+      (issue) => issue.path[0] === "forceRefresh",
+    );
+
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["params", "forceRefresh"],
+      message:
+        forceRefreshIssue !== undefined
+          ? "forceRefresh는 불리언이어야 합니다."
+          : "extract_settings 작업 params 형식이 올바르지 않습니다.",
+    });
+  });
 
 /**
  * Parses a job-id lookup payload.
@@ -143,6 +184,26 @@ export const failAnalysisJobUpdateSchema = z.object({
   details: recordOfUnknownSchema.optional(),
 });
 
+/**
+ * Normalizes the resolved worker input for `extract_settings`.
+ */
+export const extractSettingsJobInputSchema = z.object({
+  workId: z.string().uuid(),
+  episodeId: z.string().uuid(),
+  forceRefresh: z.boolean().default(false),
+});
+
+/**
+ * Parses the summarized `extract_settings` job result stored on `analysis_jobs.result`.
+ */
+export const extractSettingsJobResultSummarySchema = z.object({
+  suggestionCount: z.number().int().nonnegative(),
+  newEntryCount: z.number().int().nonnegative(),
+  updateEntryCount: z.number().int().nonnegative(),
+  skippedCount: z.number().int().nonnegative(),
+  durationMs: z.number().int().nonnegative(),
+});
+
 export type AnalysisJobType = z.infer<typeof analysisJobTypeSchema>;
 export type AnalysisJobStatus = z.infer<typeof analysisJobStatusSchema>;
 export type AnalysisJobFailureCategory = z.infer<
@@ -161,6 +222,15 @@ export type CompleteAnalysisJobUpdate = z.infer<
   typeof completeAnalysisJobUpdateSchema
 >;
 export type FailAnalysisJobUpdate = z.infer<typeof failAnalysisJobUpdateSchema>;
+export type ExtractSettingsJobParams = z.infer<
+  typeof extractSettingsJobParamsSchema
+>;
+export type ExtractSettingsJobInput = z.infer<
+  typeof extractSettingsJobInputSchema
+>;
+export type ExtractSettingsJobResultSummary = z.infer<
+  typeof extractSettingsJobResultSummarySchema
+>;
 
 /**
  * Represents the camel-cased analysis job model used by services and routes.
@@ -211,5 +281,34 @@ export function mapAnalysisJobRecord(
     startedAt: record.started_at,
     finishedAt: record.finished_at,
     estimatedCostKrw: record.estimated_cost_krw,
+  };
+}
+
+/**
+ * Parses one `extract_settings` job into a fully qualified worker input.
+ */
+export function parseExtractSettingsJobInput(job: Pick<AnalysisJob, "workId" | "episodeId" | "inputParams">) {
+  const paramsResult = extractSettingsJobParamsSchema.safeParse(job.inputParams ?? {});
+  if (!paramsResult.success || !job.episodeId) {
+    return {
+      success: false as const,
+    };
+  }
+
+  const parsedInput = extractSettingsJobInputSchema.safeParse({
+    workId: job.workId,
+    episodeId: job.episodeId,
+    forceRefresh: paramsResult.data.forceRefresh ?? false,
+  });
+
+  if (!parsedInput.success) {
+    return {
+      success: false as const,
+    };
+  }
+
+  return {
+    success: true as const,
+    data: parsedInput.data,
   };
 }

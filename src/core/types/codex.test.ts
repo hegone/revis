@@ -4,6 +4,8 @@ import {
   codexEntryRecordSchema,
   codexEntryLinkRecordSchema,
   createCodexEntryInputSchema,
+  extractSettingsNewEntrySuggestionPayloadSchema,
+  extractSettingsUpdateEntrySuggestionPayloadSchema,
   createEntryLinkInputSchema,
   getCodexChangelogInputSchema,
   getRecentCodexChangesInputSchema,
@@ -210,6 +212,39 @@ describe("codex schemas", () => {
       workId: WORK_ID,
       query: "주인공",
       threshold: 1.2,
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("accepts extract_settings new-entry suggestion payloads with source paragraphs", () => {
+    const parsed = extractSettingsNewEntrySuggestionPayloadSchema.safeParse({
+      name: "그림자보행",
+      description: "김도현이 새로 습득한 이동 스킬이다.",
+      attributes: {
+        origin: "마탑 비급",
+      },
+      firstEpisode: 12,
+      lastEpisode: 12,
+      sourceParagraphs: [
+        {
+          paragraphIndex: 3,
+          excerpt: "김도현은 새 스킬 그림자보행을 펼쳤다.",
+        },
+      ],
+    });
+
+    expect(parsed.success).toBe(true);
+  });
+
+  it("rejects extract_settings update-entry suggestion payloads without proposed changes", () => {
+    const parsed = extractSettingsUpdateEntrySuggestionPayloadSchema.safeParse({
+      sourceParagraphs: [
+        {
+          paragraphIndex: 3,
+          excerpt: "김도현은 다시 검을 쥐었다.",
+        },
+      ],
     });
 
     expect(parsed.success).toBe(false);

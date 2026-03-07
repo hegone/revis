@@ -401,6 +401,92 @@ export interface CodexSuggestion {
   createdAt: string;
 }
 
+export const extractSettingsSuggestionSourceParagraphSchema = z.object({
+  paragraphIndex: z.number().int().nonnegative(),
+  excerpt: z.string().trim().min(1).max(500),
+});
+
+const extractSettingsSuggestionBaseSchema = z.object({
+  sourceParagraphs: z
+    .array(extractSettingsSuggestionSourceParagraphSchema)
+    .min(1)
+    .max(10),
+});
+
+/**
+ * Validates `suggested_data` JSON for `extract_settings` -> `new_entry` suggestions.
+ */
+export const extractSettingsNewEntrySuggestionPayloadSchema =
+  extractSettingsSuggestionBaseSchema.extend({
+    name: z.string().trim().min(1).max(100),
+    description: z
+      .string()
+      .trim()
+      .max(2000)
+      .optional(),
+    attributes: z.record(z.string(), z.unknown()).optional(),
+    speechSamples: z
+      .array(
+        z
+          .string()
+          .trim()
+          .max(MAX_CODEX_SPEECH_SAMPLE_LENGTH),
+      )
+      .max(MAX_CODEX_SPEECH_SAMPLES)
+      .optional(),
+    firstEpisode: episodeRangeSchema.optional(),
+    lastEpisode: episodeRangeSchema.optional(),
+  });
+
+/**
+ * Validates `suggested_data` JSON for `extract_settings` -> `update_entry` suggestions.
+ */
+export const extractSettingsUpdateEntrySuggestionPayloadSchema =
+  extractSettingsSuggestionBaseSchema
+    .extend({
+      name: z.string().trim().min(1).max(100).optional(),
+      description: z
+        .string()
+        .trim()
+        .max(2000)
+        .nullable()
+        .optional(),
+      attributes: z.record(z.string(), z.unknown()).optional(),
+      speechSamples: z
+        .array(
+          z
+            .string()
+            .trim()
+            .max(MAX_CODEX_SPEECH_SAMPLE_LENGTH),
+        )
+        .max(MAX_CODEX_SPEECH_SAMPLES)
+        .optional(),
+      firstEpisode: nullableEpisodeRangeSchema.optional(),
+      lastEpisode: nullableEpisodeRangeSchema.optional(),
+    })
+    .refine(
+      (payload) =>
+        payload.name !== undefined ||
+        payload.description !== undefined ||
+        payload.attributes !== undefined ||
+        payload.speechSamples !== undefined ||
+        payload.firstEpisode !== undefined ||
+        payload.lastEpisode !== undefined,
+      {
+        message: "변경할 설정 필드가 하나 이상 필요합니다.",
+      },
+    );
+
+export type ExtractSettingsSuggestionSourceParagraph = z.infer<
+  typeof extractSettingsSuggestionSourceParagraphSchema
+>;
+export type ExtractSettingsNewEntrySuggestionPayload = z.infer<
+  typeof extractSettingsNewEntrySuggestionPayloadSchema
+>;
+export type ExtractSettingsUpdateEntrySuggestionPayload = z.infer<
+  typeof extractSettingsUpdateEntrySuggestionPayloadSchema
+>;
+
 /**
  * Validates the `suggested_data` JSON for `new_relation` suggestions.
  */

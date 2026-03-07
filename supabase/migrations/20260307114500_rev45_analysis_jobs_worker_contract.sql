@@ -1,3 +1,21 @@
+CREATE SEQUENCE IF NOT EXISTS public.analysis_jobs_enqueue_order_seq;
+
+ALTER TABLE public.analysis_jobs
+  ADD COLUMN IF NOT EXISTS enqueue_order BIGINT;
+
+ALTER SEQUENCE public.analysis_jobs_enqueue_order_seq
+  OWNED BY public.analysis_jobs.enqueue_order;
+
+ALTER TABLE public.analysis_jobs
+  ALTER COLUMN enqueue_order SET DEFAULT nextval('public.analysis_jobs_enqueue_order_seq');
+
+UPDATE public.analysis_jobs
+SET enqueue_order = nextval('public.analysis_jobs_enqueue_order_seq')
+WHERE enqueue_order IS NULL;
+
+ALTER TABLE public.analysis_jobs
+  ALTER COLUMN enqueue_order SET NOT NULL;
+
 CREATE OR REPLACE FUNCTION public.enqueue_analysis_job(
   p_user_id UUID,
   p_work_id UUID,
@@ -15,7 +33,7 @@ AS $$
 DECLARE
   active_job_count INT;
   created_job public.analysis_jobs;
-  enabled_job_types TEXT[] := ARRAY[]::TEXT[];
+  enabled_job_types TEXT[] := ARRAY['extract_settings']::TEXT[];
 BEGIN
   IF auth.uid() IS NULL OR auth.uid() <> p_user_id THEN
     RAISE EXCEPTION USING
@@ -47,6 +65,14 @@ BEGIN
       HINT = 'ANALYSIS_JOB_EPISODE_NOT_FOUND';
   END IF;
 
+  IF p_type = 'extract_settings' AND p_episode_id IS NULL THEN
+    RAISE EXCEPTION USING
+      ERRCODE = 'P0001',
+      MESSAGE = 'analysis_job_episode_required',
+      DETAIL = format('type=%s', p_type),
+      HINT = 'ANALYSIS_JOB_EPISODE_REQUIRED';
+  END IF;
+
   -- Keep direct RPC callers aligned with the currently deployed worker registry.
   IF p_type IS NULL OR NOT (p_type = ANY(enabled_job_types)) THEN
     RAISE EXCEPTION USING
@@ -54,6 +80,14 @@ BEGIN
       MESSAGE = 'analysis_job_type_not_enabled',
       DETAIL = format('type=%s', COALESCE(p_type, 'null')),
       HINT = 'ANALYSIS_JOB_TYPE_NOT_ENABLED';
+  END IF;
+
+  -- Serialize extract_settings enqueue ordering with episode-scoped replacement writes so
+  -- "latest enqueued job wins" cannot race against a stale replace transaction.
+  IF p_type = 'extract_settings' AND p_episode_id IS NOT NULL THEN
+    PERFORM pg_advisory_xact_lock(
+      hashtextextended(format('extract_settings_episode:%s:%s', p_work_id, p_episode_id), 0)
+    );
   END IF;
 
   -- Serialize per-user enqueue decisions so the active-job limit cannot race.
@@ -82,6 +116,7 @@ BEGIN
     status,
     input_params,
     input_hash,
+    enqueue_order,
     max_retries
   )
   VALUES (
@@ -92,6 +127,7 @@ BEGIN
     'pending',
     COALESCE(p_input_params, '{}'::jsonb),
     p_input_hash,
+    nextval('public.analysis_jobs_enqueue_order_seq'),
     -- Keep "2" in sync with ANALYSIS_JOB_DEFAULT_MAX_RETRIES in src/core/types/analysis-job.ts.
     LEAST(GREATEST(0, COALESCE(p_max_retries, 2)), 2)
   )
@@ -147,12 +183,12 @@ BEGIN
   ranked_pending_jobs AS (
     SELECT
       job.id,
-      job.created_at,
+      job.enqueue_order,
       job.user_id,
       COALESCE(running_counts.running_count, 0) AS running_count,
       ROW_NUMBER() OVER (
         PARTITION BY job.user_id
-        ORDER BY job.created_at ASC, job.id ASC
+        ORDER BY job.enqueue_order ASC
       ) AS pending_rank
     FROM public.analysis_jobs AS job
     LEFT JOIN running_counts
@@ -166,7 +202,7 @@ BEGIN
       ON ranked_pending_jobs.id = job.id
     -- Keep "2" in sync with ANALYSIS_JOB_ACTIVE_LIMIT in src/core/types/analysis-job.ts.
     WHERE ranked_pending_jobs.running_count + ranked_pending_jobs.pending_rank <= 2
-    ORDER BY ranked_pending_jobs.created_at ASC, ranked_pending_jobs.id ASC
+    ORDER BY ranked_pending_jobs.enqueue_order ASC
     LIMIT normalized_batch_size
     FOR UPDATE OF job SKIP LOCKED
   ),
@@ -182,7 +218,7 @@ BEGIN
   )
   SELECT *
   FROM updated_jobs
-  ORDER BY created_at ASC, id ASC;
+  ORDER BY enqueue_order ASC;
 END;
 $$;
 
