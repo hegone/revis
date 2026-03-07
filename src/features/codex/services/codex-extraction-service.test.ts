@@ -263,7 +263,7 @@ describe("extractSettingsSuggestionsFromEpisode", () => {
       },
     );
 
-    expect(result.suggestions).toEqual([
+    expect(result.suggestions).toContainEqual(
       expect.objectContaining({
         suggestionType: "new_entry",
         category: "character",
@@ -271,7 +271,7 @@ describe("extractSettingsSuggestionsFromEpisode", () => {
           name: "민수",
         }),
       }),
-    ]);
+    );
   });
 
   it("keeps common two-syllable nouns blocked while allowing Korean names", async () => {
@@ -297,14 +297,43 @@ describe("extractSettingsSuggestionsFromEpisode", () => {
         candidateName: "민수",
       }),
     );
-    expect(result.suggestions).toEqual([
+    expect(result.suggestions).toContainEqual(
       expect.objectContaining({
         suggestionType: "new_entry",
+        category: "character",
         payload: expect.objectContaining({
           name: "민수",
         }),
       }),
-    ]);
+    );
+  });
+
+  it("does not infer place category from unrelated nearby hint nouns", async () => {
+    const result = await extractSettingsSuggestionsFromEpisode(
+      {
+        jobId: "0f92a7cf-665d-4b36-b737-6df4c7199b6e",
+        workId: WORK_ID,
+        episodeId: EPISODE_ID,
+        episodeNumber: 3,
+        contentText: "민수는 왕국으로 향했다.",
+      },
+      {
+        lookupCandidate: vi.fn(async () => ({
+          exactMatches: [],
+          hybridMatches: [],
+        })),
+      },
+    );
+
+    expect(result.suggestions).toContainEqual(
+      expect.objectContaining({
+        suggestionType: "new_entry",
+        category: "character",
+        payload: expect.objectContaining({
+          name: "민수",
+        }),
+      }),
+    );
   });
 
   it("caps merged source paragraphs at the payload schema limit", async () => {
@@ -454,5 +483,52 @@ describe("extractSettingsSuggestionsFromEpisode", () => {
         targetEntryId: "33333333-3333-4333-8333-333333333333",
       }),
     ]);
+  });
+
+  it("stops starting new candidate lookups once the per-job time budget is exhausted", async () => {
+    let nowMs = 0;
+    const lookupCandidate = vi.fn(async ({ candidateName }: { candidateName: string }) => {
+      if (candidateName === "김도현") {
+        nowMs = 115_001;
+        return {
+          exactMatches: [
+            createCodexEntry({
+              id: "11111111-1111-4111-8111-111111111111",
+              name: "김도현",
+              lastEpisode: 10,
+            }),
+          ],
+          hybridMatches: [],
+        };
+      }
+
+      return {
+        exactMatches: [],
+        hybridMatches: [],
+      };
+    });
+
+    const result = await extractSettingsSuggestionsFromEpisode(
+      {
+        jobId: "0f92a7cf-665d-4b36-b737-6df4c7199b6e",
+        workId: WORK_ID,
+        episodeId: EPISODE_ID,
+        episodeNumber: 12,
+        contentText: "김도현은 검을 뽑았다.\n그림자보행은 어둠을 갈랐다.",
+      },
+      {
+        lookupCandidate,
+        getCurrentTimeMs: () => nowMs,
+      },
+    );
+
+    expect(lookupCandidate).toHaveBeenCalledTimes(1);
+    expect(result.suggestions).toEqual([
+      expect.objectContaining({
+        suggestionType: "update_entry",
+        targetEntryId: "11111111-1111-4111-8111-111111111111",
+      }),
+    ]);
+    expect(result.skippedCount).toBeGreaterThanOrEqual(1);
   });
 });

@@ -97,8 +97,7 @@ function inferCategoryFromContext(name: string, contextText: string): CodexCateg
       hints.some(
         (hint) =>
           contextText.includes(`${name}${hint}`) ||
-          contextText.includes(`${hint} ${name}`) ||
-          contextText.includes(hint),
+          contextText.includes(`${hint} ${name}`),
       )
     ) {
       return category;

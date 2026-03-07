@@ -1,4 +1,7 @@
 import {
+  ANALYSIS_JOB_TIMEOUT_SECONDS,
+} from "@/core/types/analysis-job";
+import {
   isExtractSettingsLlmResponseInvalidError,
   type ExtractSettingsLlmCandidateOption,
 } from "@/core/ai/extract-settings-client";
@@ -26,6 +29,8 @@ import {
 } from "./codex-extraction-rules";
 
 const HYBRID_MATCH_UPDATE_THRESHOLD = 0.9;
+const EXTRACT_SETTINGS_JOB_TIME_BUDGET_MS =
+  ANALYSIS_JOB_TIMEOUT_SECONDS * 1000 - 5_000;
 
 function mergeTokenUsage(
   currentUsage: ExtractSettingsSuggestionResult["tokenUsage"],
@@ -112,17 +117,26 @@ export async function extractSettingsSuggestionsFromEpisode(
   context: {
     lookupCandidate: ExtractSettingsLookupPort;
     assistCandidate?: ExtractSettingsLlmAssistPort;
+    getCurrentTimeMs?: () => number;
   },
 ): Promise<ExtractSettingsSuggestionResult> {
   const paragraphs = splitEpisodeIntoParagraphs(input.contentText);
   const candidates = extractSettingsCandidates(paragraphs);
+  const getCurrentTimeMs = context.getCurrentTimeMs ?? Date.now;
+  const startedAtMs = getCurrentTimeMs();
 
   const suggestions: ExtractSettingsSuggestionDraft[] = [];
   let skippedCount = 0;
   let model: string | null = null;
   let tokenUsage: ExtractSettingsSuggestionResult["tokenUsage"] = null;
 
-  for (const candidate of candidates) {
+  for (const [candidateIndex, candidate] of candidates.entries()) {
+    // Leave a small buffer for persistence and worker completion after extraction.
+    if (getCurrentTimeMs() - startedAtMs >= EXTRACT_SETTINGS_JOB_TIME_BUDGET_MS) {
+      skippedCount += candidates.length - candidateIndex;
+      break;
+    }
+
     const lookupResult = await context.lookupCandidate({
       workId: input.workId,
       candidateName: candidate.name,
@@ -162,6 +176,11 @@ export async function extractSettingsSuggestionsFromEpisode(
       exactMatches.length > 1 ? exactMatches : lookupResult.hybridMatches;
     const narrowedCandidates = toLlmCandidateOptions(narrowedMatches);
     if (context.assistCandidate && narrowedCandidates.length > 0) {
+      if (getCurrentTimeMs() - startedAtMs >= EXTRACT_SETTINGS_JOB_TIME_BUDGET_MS) {
+        skippedCount += candidates.length - candidateIndex;
+        break;
+      }
+
       try {
         const llmResult = await context.assistCandidate({
           jobId: input.jobId,
