@@ -124,9 +124,9 @@ export const MARKETING_FEATURES: MarketingFeature[] = [
   },
   {
     icon: MARKETING_ICONS.shield,
-    title: "문체 교정",
-    sub: "웹소설 문법을 이해하는 교정",
-    desc: '"으아아아아"를 오류로 잡지 않습니다. 진짜 오류만 정확히 잡아냅니다.',
+    title: "원고 보호",
+    sub: "자동 저장과 복구",
+    desc: "집필 중 변경 내용을 안전하게 저장하고, 예기치 않은 종료 뒤에도 복구 흐름을 제공합니다.",
     color: MARKETING_COLORS.accent4,
   },
   {
@@ -147,7 +147,7 @@ export const MARKETING_PLANS = [
     feats: [
       "웹소설 전용 에디터",
       "실시간 글자 수 카운터",
-      "기본 맞춤법 교정",
+      "자동 저장",
       "수동 설정 등록 (50개)",
       "1 작품",
     ],
