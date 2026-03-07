@@ -561,7 +561,7 @@ export async function resolveLinkSuggestionForWorkForUser(
   },
   context: CodexLinkServiceContext,
 ): Promise<ActionResult<{ suggestion: CodexSuggestion; link?: CodexEntryLink }>> {
-  let shouldReleaseClaim = true;
+  let shouldReleaseClaim = false;
 
   try {
     const suggestion = await context.suggestionsRepository.getByIdForWork(
@@ -616,10 +616,12 @@ export async function resolveLinkSuggestionForWorkForUser(
         success: false,
         error:
           currentSuggestion.status === "resolving"
+            || currentSuggestion.status === "pending"
             ? { code: "CONCURRENT_UPDATE", message: "다른 처리에서 이미 제안을 반영 중입니다." }
             : { code: "ALREADY_RESOLVED", message: "이미 처리된 제안입니다." },
       };
     }
+    shouldReleaseClaim = true;
 
     // Reject: just update status
     if (input.resolution === "rejected") {

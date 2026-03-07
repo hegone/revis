@@ -264,6 +264,13 @@ async function claimPendingSuggestionForResolution(
     };
   }
 
+  if (current.status === "pending") {
+    return {
+      success: false as const,
+      error: { code: "CONCURRENT_UPDATE", message: "다른 처리에서 이미 제안을 반영 중입니다." },
+    };
+  }
+
   return {
     success: false as const,
     error: { code: "ALREADY_RESOLVED", message: "이미 처리된 제안입니다." },

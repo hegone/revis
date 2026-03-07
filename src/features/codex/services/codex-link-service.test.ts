@@ -296,6 +296,98 @@ describe("resolveLinkSuggestionForWorkForUser", () => {
     expect(result.success).toBe(false);
   });
 
+  it("does not release the relation claim when an error happens before this request acquires it", async () => {
+    const suggestion = createSuggestion();
+    const codexRepository = {
+      getCodexEntryByIdForWork: vi.fn(),
+    };
+    const entryLinksRepository = {
+      getByIdForWork: vi.fn(),
+      listForWork: vi.fn(),
+      listForEntry: vi.fn(),
+      createForWork: vi.fn(),
+      updateForWork: vi.fn(),
+      deleteForWork: vi.fn(),
+    };
+    const suggestionsRepository = {
+      getByIdForWork: vi
+        .fn()
+        .mockResolvedValueOnce(suggestion)
+        .mockRejectedValueOnce(new Error("reload failed")),
+      listPendingForWork: vi.fn(),
+      updateStatus: vi.fn(),
+      claimResolution: vi.fn().mockResolvedValue(null),
+      completeResolution: vi.fn(),
+      releaseResolution: vi.fn(),
+    };
+
+    const result = await resolveLinkSuggestionForWorkForUser(
+      { workId: WORK_ID, suggestionId: suggestion.id, resolution: "approved" },
+      {
+        supabaseClient: {} as never,
+        user: USER,
+        codexRepository,
+        entryLinksRepository,
+        suggestionsRepository,
+      },
+    );
+
+    expect(suggestionsRepository.releaseResolution).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "UNEXPECTED_ERROR",
+        message: "요청 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.",
+      },
+    });
+  });
+
+  it("returns CONCURRENT_UPDATE when a failed relation claim is re-read as pending after another resolver releases it", async () => {
+    const suggestion = createSuggestion();
+    const codexRepository = {
+      getCodexEntryByIdForWork: vi.fn(),
+    };
+    const entryLinksRepository = {
+      getByIdForWork: vi.fn(),
+      listForWork: vi.fn(),
+      listForEntry: vi.fn(),
+      createForWork: vi.fn(),
+      updateForWork: vi.fn(),
+      deleteForWork: vi.fn(),
+    };
+    const suggestionsRepository = {
+      getByIdForWork: vi
+        .fn()
+        .mockResolvedValueOnce(suggestion)
+        .mockResolvedValueOnce({ ...suggestion, status: "pending" }),
+      listPendingForWork: vi.fn(),
+      updateStatus: vi.fn(),
+      claimResolution: vi.fn().mockResolvedValue(null),
+      completeResolution: vi.fn(),
+      releaseResolution: vi.fn(),
+    };
+
+    const result = await resolveLinkSuggestionForWorkForUser(
+      { workId: WORK_ID, suggestionId: suggestion.id, resolution: "approved" },
+      {
+        supabaseClient: {} as never,
+        user: USER,
+        codexRepository,
+        entryLinksRepository,
+        suggestionsRepository,
+      },
+    );
+
+    expect(suggestionsRepository.releaseResolution).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "CONCURRENT_UPDATE",
+        message: "다른 처리에서 이미 제안을 반영 중입니다.",
+      },
+    });
+  });
+
   it("keeps a relation suggestion claimed when completion fails after the link write succeeds", async () => {
     const suggestion = createSuggestion();
     const codexRepository = {

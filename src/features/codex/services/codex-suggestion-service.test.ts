@@ -297,6 +297,45 @@ describe("resolveSuggestionForWorkForUser", () => {
     });
   });
 
+  it("returns CONCURRENT_UPDATE when a failed claim is re-read as pending after another resolver releases it", async () => {
+    const payload: ExtractSettingsUpdateEntrySuggestionPayload = {
+      description: "경합 중",
+      sourceParagraphs: [{ paragraphIndex: 0, excerpt: "다른 처리에서 먼저 잡았다가 놓음" }],
+    };
+    const suggestion = createSuggestion({
+      suggestionType: "update_entry",
+      suggestedData: payload,
+    });
+
+    suggestionsRepository.getByIdForWork
+      .mockResolvedValueOnce(suggestion)
+      .mockResolvedValueOnce({
+        ...suggestion,
+        status: "pending",
+      });
+    suggestionsRepository.claimResolution.mockResolvedValue(null);
+
+    const result = await resolveSuggestionForWorkForUser(
+      {
+        workId: WORK_ID,
+        suggestionId: suggestion.id,
+        resolution: "approved",
+      },
+      {
+        ...createContext(),
+      },
+    );
+
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "CONCURRENT_UPDATE",
+        message: "다른 처리에서 이미 제안을 반영 중입니다.",
+      },
+    });
+    expect(suggestionsRepository.releaseResolution).not.toHaveBeenCalled();
+  });
+
   it("uses the modified payload for update_entry resolution and marks the suggestion modified only after the update succeeds", async () => {
     const storedPayload: ExtractSettingsUpdateEntrySuggestionPayload = {
       description: "원래 설명",
