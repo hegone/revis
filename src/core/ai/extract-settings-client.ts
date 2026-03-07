@@ -239,6 +239,7 @@ export async function classifyExtractSettingsCandidateWithLlm(
             text: {
               format: {
                 type: "json_schema",
+                name: "extract_settings_decision",
                 strict: true,
                 schema: {
                   type: "object",

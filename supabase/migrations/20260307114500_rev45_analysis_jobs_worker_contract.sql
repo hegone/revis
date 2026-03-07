@@ -15,7 +15,7 @@ AS $$
 DECLARE
   active_job_count INT;
   created_job public.analysis_jobs;
-  enabled_job_types TEXT[] := ARRAY[]::TEXT[];
+  enabled_job_types TEXT[] := ARRAY['extract_settings']::TEXT[];
 BEGIN
   IF auth.uid() IS NULL OR auth.uid() <> p_user_id THEN
     RAISE EXCEPTION USING

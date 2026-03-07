@@ -1,5 +1,12 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { analysisJobsRepository } from "./analysis-jobs-repository";
+
+const ANALYSIS_JOBS_WORKER_CONTRACT_MIGRATION_PATH = resolve(
+  process.cwd(),
+  "supabase/migrations/20260307114500_rev45_analysis_jobs_worker_contract.sql",
+);
 
 const BASE_ROW = {
   id: "5f8f3831-58b8-4940-b789-4fa0c9f8d4ef",
@@ -52,6 +59,17 @@ describe("analysisJobsRepository.countActiveAnalysisJobsForUser", () => {
 });
 
 describe("analysisJobsRepository.enqueueAnalysisJobForUser", () => {
+  it("keeps extract_settings enabled in the enqueue RPC allowlist migration", () => {
+    const migrationSql = readFileSync(
+      ANALYSIS_JOBS_WORKER_CONTRACT_MIGRATION_PATH,
+      "utf8",
+    );
+
+    expect(migrationSql).toMatch(
+      /enabled_job_types TEXT\[] := ARRAY\['extract_settings'\]::TEXT\[];/,
+    );
+  });
+
   it("creates pending jobs through the enqueue RPC", async () => {
     const single = vi.fn().mockResolvedValue({ data: BASE_ROW, error: null });
     const rpc = vi.fn().mockReturnValue({ single });

@@ -77,10 +77,9 @@ function toUpdatePayload(
     payload.lastEpisode = episodeNumber;
   }
 
-  const parsedPayload =
-    Object.keys(payload).length > 1
-      ? payload
-      : null;
+  const hasEpisodeChange =
+    payload.firstEpisode !== undefined || payload.lastEpisode !== undefined;
+  const parsedPayload = hasEpisodeChange ? payload : null;
 
   return parsedPayload;
 }

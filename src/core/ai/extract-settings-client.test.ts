@@ -94,6 +94,7 @@ describe("classifyExtractSettingsCandidateWithLlm", () => {
     expect(requestBody.input).toBe("user prompt");
     expect(requestBody.prompt_cache_key).toBe("extract-settings:test-cache-key");
     expect(requestBody.text.format.type).toBe("json_schema");
+    expect(requestBody.text.format.name).toBe("extract_settings_decision");
     expect(requestBody.text.format.strict).toBe(true);
     expect(requestBody.text.format.schema.additionalProperties).toBe(false);
     expect(requestBody.text.format.schema.required).toEqual([

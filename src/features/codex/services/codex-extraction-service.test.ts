@@ -382,6 +382,34 @@ describe("extractSettingsSuggestionsFromEpisode", () => {
     );
   });
 
+  it("skips exact matches when the episode is already within the stored range", async () => {
+    const lookupCandidate = vi.fn(async () => ({
+      exactMatches: [
+        createCodexEntry({
+          id: "11111111-1111-4111-8111-111111111111",
+          name: "김도현",
+          firstEpisode: 1,
+          lastEpisode: 10,
+        }),
+      ],
+      hybridMatches: [],
+    }));
+
+    const result = await extractSettingsSuggestionsFromEpisode(
+      {
+        jobId: "0f92a7cf-665d-4b36-b737-6df4c7199b6e",
+        workId: WORK_ID,
+        episodeId: EPISODE_ID,
+        episodeNumber: 5,
+        contentText: "김도현은 다시 걸었다.",
+      },
+      { lookupCandidate },
+    );
+
+    expect(result.suggestions).toEqual([]);
+    expect(result.skippedCount).toBe(1);
+  });
+
   it("uses llm assist instead of auto-selecting when exact-name matches are ambiguous", async () => {
     const assistCandidate = vi.fn().mockResolvedValue({
       decision: "update_entry",
