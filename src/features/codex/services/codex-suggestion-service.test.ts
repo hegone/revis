@@ -413,6 +413,38 @@ describe("resolveSuggestionForWorkForUser", () => {
     });
   });
 
+  it("returns a validation error when a modified relation payload does not match the link suggestion schema", async () => {
+    const suggestion = createSuggestion({
+      suggestionType: "new_relation",
+      suggestedData: {
+        toEntryId: "bc7ef22f-4b62-4a0d-9dd5-a52c0ca13a33",
+        presetKey: "related",
+      } satisfies LinkSuggestionPayload,
+    });
+    suggestionsRepository.getByIdForWork.mockResolvedValue(suggestion);
+
+    const result = await resolveSuggestionForWorkForUser(
+      {
+        workId: WORK_ID,
+        suggestionId: suggestion.id,
+        resolution: "modified",
+        modifiedPayload: { presetKey: "related" },
+      },
+      {
+        ...createContext(),
+      },
+    );
+
+    expect(resolveLinkSuggestion).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      success: false,
+      error: {
+        code: "VALIDATION_ERROR",
+        message: "제안 데이터 형식이 올바르지 않습니다.",
+      },
+    });
+  });
+
   it("releases a claimed suggestion back to pending when the codex write fails before completion", async () => {
     const payload: ExtractSettingsUpdateEntrySuggestionPayload = {
       description: "실패 케이스",

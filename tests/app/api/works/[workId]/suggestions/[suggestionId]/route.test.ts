@@ -1,10 +1,20 @@
 import { describe, expect, it, vi } from "vitest";
 import type { NextRequest } from "next/server";
 import { PATCH, POST } from "../../../../../../../app/api/works/[workId]/suggestions/[suggestionId]/route";
+import { logger } from "@/core/utils/logger";
 import { resolveSuggestionAction } from "@/features/codex/actions";
 
 vi.mock("@/features/codex/actions", () => ({
   resolveSuggestionAction: vi.fn(),
+}));
+
+vi.mock("@/core/utils/logger", () => ({
+  logger: {
+    debug: vi.fn(),
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+  },
 }));
 
 describe("POST/PATCH /api/works/:workId/suggestions/:suggestionId", () => {
@@ -31,6 +41,13 @@ describe("POST/PATCH /api/works/:workId/suggestions/:suggestionId", () => {
         message: "요청 본문 형식이 올바르지 않습니다.",
       },
     });
+    expect(logger.warn).toHaveBeenCalledWith(
+      "suggestions_route.parse_json_body.failed",
+      expect.objectContaining({
+        method: "POST",
+      }),
+      expect.any(SyntaxError),
+    );
   });
 
   it("resolves approve/reject requests through resolveSuggestionAction", async () => {

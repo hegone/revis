@@ -187,7 +187,7 @@ describe("updateEntryLinkForWorkForUser", () => {
 });
 
 describe("resolveLinkSuggestionForWorkForUser", () => {
-  it("claims and finalizes a relation suggestion before creating the link", async () => {
+  it("claims a relation suggestion, creates the link, and then finalizes it", async () => {
     const suggestion = createSuggestion();
     const codexRepository = {
       getCodexEntryByIdForWork: vi

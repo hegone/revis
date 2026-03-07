@@ -868,12 +868,26 @@ export const listPendingSuggestionsInputSchema = z.object({
   suggestionType: suggestionTypeSchema.optional(),
 });
 
-export const resolveSuggestionInputSchema = z.object({
+const resolveSuggestionInputBaseShape = {
   workId: z.string().uuid("작품 ID 형식이 올바르지 않습니다."),
   suggestionId: z.string().uuid("제안 ID 형식이 올바르지 않습니다."),
-  resolution: z.enum(["approved", "rejected", "modified"]),
-  modifiedPayload: z.record(z.string(), z.unknown()).optional(),
-});
+} as const;
+
+export const resolveSuggestionInputSchema = z.discriminatedUnion("resolution", [
+  z.object({
+    ...resolveSuggestionInputBaseShape,
+    resolution: z.literal("approved"),
+  }).strict(),
+  z.object({
+    ...resolveSuggestionInputBaseShape,
+    resolution: z.literal("rejected"),
+  }).strict(),
+  z.object({
+    ...resolveSuggestionInputBaseShape,
+    resolution: z.literal("modified"),
+    modifiedPayload: z.record(z.string(), z.unknown()),
+  }).strict(),
+]);
 
 export type CreateEntryLinkInput = z.infer<typeof createEntryLinkInputSchema>;
 export type UpdateEntryLinkInput = z.infer<typeof updateEntryLinkInputSchema>;

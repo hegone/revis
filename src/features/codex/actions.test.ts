@@ -115,6 +115,23 @@ describe("codex actions", () => {
           modifiedPayload: "invalid",
         },
       },
+      {
+        action: resolveSuggestionAction,
+        invalidInput: {
+          workId: WORK_ID,
+          suggestionId: ENTRY_ID,
+          resolution: "modified",
+        },
+      },
+      {
+        action: resolveSuggestionAction,
+        invalidInput: {
+          workId: WORK_ID,
+          suggestionId: ENTRY_ID,
+          resolution: "approved",
+          modifiedPayload: { name: "불필요한 페이로드" },
+        },
+      },
       { action: semanticSearchCodexAction, invalidInput: { workId: WORK_ID, query: "   " } },
       { action: refreshCodexEmbeddingsAction, invalidInput: { workId: "invalid-uuid" } },
     ];

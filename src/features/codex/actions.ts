@@ -496,7 +496,7 @@ export async function deleteEntryLinkAction(
 }
 
 // ---------------------------------------------------------------------------
-// Suggestion Resolution (REV-38)
+// Suggestion Resolution (REV-47)
 // ---------------------------------------------------------------------------
 
 export async function listPendingSuggestionsAction(

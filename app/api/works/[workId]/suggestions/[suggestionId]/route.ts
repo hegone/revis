@@ -6,6 +6,7 @@ import {
   createValidationErrorResponse,
   mapServiceErrorToStatus,
 } from "@/core/utils/api-route-helpers";
+import { logger } from "@/core/utils/logger";
 import { resolveSuggestionAction } from "@/features/codex/actions";
 
 const suggestionParamsSchema = z.object({
@@ -24,7 +25,12 @@ const modifySuggestionBodySchema = z.object({
 async function parseJsonBody(request: NextRequest) {
   try {
     return await request.json();
-  } catch {
+  } catch (error: unknown) {
+    logger.warn(
+      "suggestions_route.parse_json_body.failed",
+      { url: request.url, method: request.method },
+      error,
+    );
     return null;
   }
 }

@@ -485,12 +485,20 @@ export async function resolveSuggestionForWorkForUser(
 
     if (suggestion.suggestionType === "new_relation") {
       if (input.resolution === "modified" && input.modifiedPayload) {
+        const modifiedPayloadResult = linkSuggestionPayloadSchema.safeParse(input.modifiedPayload);
+        if (!modifiedPayloadResult.success) {
+          return {
+            success: false,
+            error: { code: "VALIDATION_ERROR", message: "제안 데이터 형식이 올바르지 않습니다." },
+          };
+        }
+
         return await context.resolveLinkSuggestionForWorkForUser(
           {
             workId: input.workId,
             suggestionId: input.suggestionId,
             resolution: input.resolution,
-            modifiedPayload: linkSuggestionPayloadSchema.parse(input.modifiedPayload),
+            modifiedPayload: modifiedPayloadResult.data,
           },
           buildLinkContext(context),
         );
