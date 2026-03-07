@@ -9,7 +9,6 @@ function TestConsumer() {
     <>
       <button onClick={() => addToast("성공 메시지")}>success</button>
       <button onClick={() => addToast("오류 메시지", "error")}>error</button>
-      <button onClick={() => addToast("경고 메시지", "warning")}>warning</button>
     </>
   );
 }
@@ -73,20 +72,6 @@ describe("ToastProvider", () => {
 
     expect(screen.getByText("성공 메시지")).toBeInTheDocument();
     expect(screen.getByText("오류 메시지")).toBeInTheDocument();
-  });
-
-  it("renders a warning toast variant", async () => {
-    render(
-      <ToastProvider>
-        <TestConsumer />
-      </ToastProvider>,
-    );
-
-    await act(async () => {
-      screen.getByText("warning").click();
-    });
-
-    expect(screen.getByText("경고 메시지")).toBeInTheDocument();
   });
 });
 

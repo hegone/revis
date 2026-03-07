@@ -87,8 +87,6 @@ interface EditorDisplayState {
   documentSettings: EditorDocumentSettings;
   targetChars: number;
   charCounts: EditorCharCounts;
-  proofreadState: "idle" | "requesting";
-  proofreadWarningMessage: string | null;
 }
 
 interface EditorActionHandlers {
@@ -122,7 +120,6 @@ interface EditorDisplayHandlers {
   onDocumentSettingsChange: (settings: EditorDocumentSettings) => void;
   onExportTxt: () => void;
   onTargetChange: (target: number) => void;
-  onRequestProofread: () => Promise<void>;
 }
 
 interface EditorPagePresentationProps {
@@ -185,8 +182,6 @@ export function EditorPagePresentation({
     documentSettings,
     targetChars,
     charCounts,
-    proofreadState,
-    proofreadWarningMessage,
   } = display;
   const {
     onTitleChange,
@@ -211,7 +206,6 @@ export function EditorPagePresentation({
     onDocumentSettingsChange,
     onExportTxt,
     onTargetChange,
-    onRequestProofread,
   } = displayActions;
 
   return (
@@ -260,15 +254,10 @@ export function EditorPagePresentation({
           fontId={fontId}
           fontSize={fontSize}
           documentSettings={documentSettings}
-          proofreadState={proofreadState}
-          proofreadWarningMessage={proofreadWarningMessage}
           onFontChange={onFontChange}
           onFontSizeChange={onFontSizeChange}
           onDocumentSettingsChange={onDocumentSettingsChange}
           onExportTxt={onExportTxt}
-          onRequestProofread={() => {
-            void onRequestProofread();
-          }}
         />
       )}
 

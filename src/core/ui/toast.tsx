@@ -5,11 +5,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 interface Toast {
   id: string;
   message: string;
-  type: "success" | "error" | "warning";
+  type: "success" | "error";
 }
 
 interface ToastContextValue {
-  addToast: (message: string, type?: "success" | "error" | "warning") => void;
+  addToast: (message: string, type?: "success" | "error") => void;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -29,7 +29,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const addToast = useCallback(
-    (message: string, type: "success" | "error" | "warning" = "success") => {
+    (message: string, type: "success" | "error" = "success") => {
       const id = crypto.randomUUID();
       setToasts((prev) => [...prev, { id, message, type }]);
       const timerId = setTimeout(() => {
@@ -50,11 +50,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={toast.id}
             className={`animate-slide-up rounded-lg px-4 py-2 text-sm font-medium text-white shadow-lg ${
-              toast.type === "error"
-                ? "bg-[var(--error)]"
-                : toast.type === "warning"
-                  ? "bg-[var(--warning)]"
-                  : "bg-[var(--ink)]"
+              toast.type === "error" ? "bg-[var(--error)]" : "bg-[var(--ink)]"
             }`}
           >
             {toast.message}
