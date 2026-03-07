@@ -126,3 +126,75 @@ describe("analysisJobsRepository.reserveAnalysisJobs", () => {
     });
   });
 });
+
+describe("analysisJobsRepository.releaseReservedAnalysisJob", () => {
+  it("returns untouched reserved jobs to pending without spending retry budget", async () => {
+    const maybeSingle = vi.fn().mockResolvedValue({
+      data: {
+        ...BASE_ROW,
+        status: "pending",
+        started_at: null,
+        error: {
+          code: "ANALYSIS_JOB_BATCH_ABORTED",
+          message: "batch halted",
+          category: "transient",
+          retryable: true,
+        },
+      },
+      error: null,
+    });
+    const select = vi.fn().mockReturnValue({ maybeSingle });
+    const startedAtEq = vi.fn().mockReturnValue({ select });
+    const statusEq = vi.fn().mockReturnValue({ eq: startedAtEq });
+    const idEq = vi.fn().mockReturnValue({ eq: statusEq });
+    const update = vi.fn().mockReturnValue({ eq: idEq });
+    const from = vi.fn().mockReturnValue({ update });
+
+    const fakeSupabaseClient = {
+      from,
+    } as unknown as Parameters<
+      typeof analysisJobsRepository.releaseReservedAnalysisJob
+    >[0];
+
+    const job = await analysisJobsRepository.releaseReservedAnalysisJob(
+      fakeSupabaseClient,
+      {
+        jobId: BASE_ROW.id,
+        startedAt: "2026-03-07T00:00:01.000Z",
+        error: {
+          code: "ANALYSIS_JOB_BATCH_ABORTED",
+          message: "batch halted",
+          category: "transient",
+          retryable: true,
+        },
+      },
+    );
+
+    expect(from).toHaveBeenCalledWith("analysis_jobs");
+    expect(update).toHaveBeenCalledWith({
+      status: "pending",
+      started_at: null,
+      finished_at: null,
+      error: {
+        code: "ANALYSIS_JOB_BATCH_ABORTED",
+        message: "batch halted",
+        category: "transient",
+        retryable: true,
+      },
+    });
+    expect(idEq).toHaveBeenCalledWith("id", BASE_ROW.id);
+    expect(statusEq).toHaveBeenCalledWith("status", "running");
+    expect(startedAtEq).toHaveBeenCalledWith(
+      "started_at",
+      "2026-03-07T00:00:01.000Z",
+    );
+    expect(select).toHaveBeenCalledWith(
+      "id, work_id, user_id, episode_id, type, status, input_params, input_hash, result, model, token_usage, error, retry_count, max_retries, created_at, started_at, finished_at, estimated_cost_krw",
+    );
+    expect(job).toMatchObject({
+      id: BASE_ROW.id,
+      status: "pending",
+      retryCount: 0,
+    });
+  });
+});

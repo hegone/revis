@@ -26,7 +26,8 @@ async function parseRequestBody(
   let rawBody: string;
   try {
     rawBody = await request.text();
-  } catch {
+  } catch (error: unknown) {
+    logger.warn("analysis_worker_route.post.body_read_failed", undefined, error);
     return {
       success: false,
     };
@@ -44,7 +45,8 @@ async function parseRequestBody(
       success: true,
       body: JSON.parse(rawBody) as unknown,
     };
-  } catch {
+  } catch (error: unknown) {
+    logger.warn("analysis_worker_route.post.invalid_json", undefined, error);
     return {
       success: false,
     };

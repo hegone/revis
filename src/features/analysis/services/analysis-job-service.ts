@@ -9,7 +9,6 @@ import {
   type AnalysisJob,
   type AnalysisJobError,
   type AnalysisJobFailureCategory,
-  type AnalysisJobResultSummary,
   type AnalysisWorkerRequest,
   type EnqueueAnalysisJobInput,
 } from "@/core/types/analysis-job";
@@ -34,13 +33,12 @@ import {
   mapAnalysisJobRepositoryErrorToApiError,
 } from "@/features/analysis/services/analysis-job-errors";
 
-type AnalysisJobErrorPayload = AnalysisJobError & AnalysisJobResultSummary;
-
 const TRANSIENT_ERROR_CODES = new Set([
   "JOB_TIMEOUT",
   "OPENAI_TIMEOUT",
   "OPENAI_REQUEST_FAILED",
   "OPENAI_RATE_LIMIT",
+  "OPENAI_API_ERROR_408",
   "OPENAI_API_ERROR_500",
   "OPENAI_API_ERROR_502",
   "OPENAI_API_ERROR_503",
@@ -72,10 +70,129 @@ function getAnalysisJobsRepository(
   return context.analysisJobsRepository ?? defaultAnalysisJobsRepository;
 }
 
+async function failReservedAnalysisJobSafely(
+  analysisJobsRepository: AnalysisJobsRepository,
+  context: AnalysisWorkerServiceContext,
+  input: {
+    job: AnalysisJob;
+    error: AnalysisJobError;
+    retryable: boolean;
+  },
+): Promise<
+  | {
+      success: true;
+      job: AnalysisJob | null;
+    }
+  | {
+      success: false;
+    }
+> {
+  try {
+    return {
+      success: true,
+      job: await analysisJobsRepository.failReservedAnalysisJob(
+        context.supabaseClient,
+        {
+          jobId: input.job.id,
+          startedAt: input.job.startedAt ?? input.job.createdAt,
+          error: input.error,
+          retryable: input.retryable,
+        },
+      ),
+    };
+  } catch (error: unknown) {
+    logger.error(
+      "analysis_job_service.worker.fail_transition_failed",
+      { jobId: input.job.id, type: input.job.type, code: input.error.code },
+      error,
+    );
+    return {
+      success: false,
+    };
+  }
+}
+
+async function releaseUndispatchedReservedJobs(
+  reservedJobs: AnalysisJob[],
+  startIndex: number,
+  analysisJobsRepository: AnalysisJobsRepository,
+  context: AnalysisWorkerServiceContext,
+): Promise<
+  Array<{
+    jobId: string;
+    type: AnalysisJob["type"];
+    status: AnalysisJob["status"] | "lease_expired";
+    errorCode: string;
+  }>
+> {
+  const batchAbortFailure: AnalysisJobError = {
+    code: "ANALYSIS_JOB_BATCH_ABORTED",
+    message: "다른 작업 상태 전환 저장에 실패해 이번 배치를 중단했습니다.",
+    category: "transient",
+    retryable: true,
+  };
+
+  const releasedJobs: Array<{
+    jobId: string;
+    type: AnalysisJob["type"];
+    status: AnalysisJob["status"] | "lease_expired";
+    errorCode: string;
+  }> = [];
+
+  for (const reservedJob of reservedJobs.slice(startIndex)) {
+    try {
+      const releasedJob = await analysisJobsRepository.releaseReservedAnalysisJob(
+        context.supabaseClient,
+        {
+          jobId: reservedJob.id,
+          startedAt: reservedJob.startedAt ?? reservedJob.createdAt,
+          error: batchAbortFailure,
+        },
+      );
+
+      if (!releasedJob) {
+        releasedJobs.push({
+          jobId: reservedJob.id,
+          type: reservedJob.type,
+          status: "lease_expired",
+          errorCode: batchAbortFailure.code,
+        });
+        continue;
+      }
+
+      releasedJobs.push({
+        jobId: releasedJob.id,
+        type: releasedJob.type,
+        status: releasedJob.status,
+        errorCode: batchAbortFailure.code,
+      });
+    } catch (error: unknown) {
+      logger.error(
+        "analysis_job_service.worker.release_transition_failed",
+        {
+          jobId: reservedJob.id,
+          type: reservedJob.type,
+          code: batchAbortFailure.code,
+        },
+        error,
+      );
+
+      releasedJobs.push({
+        jobId: reservedJob.id,
+        type: reservedJob.type,
+        status: "lease_expired",
+        errorCode: batchAbortFailure.code,
+      });
+    }
+  }
+
+  return releasedJobs;
+}
+
 /**
  * Classifies thrown worker errors into retryable or permanent job failures.
  */
-export function classifyAnalysisJobFailure(error: unknown): AnalysisJobErrorPayload {
+export function classifyAnalysisJobFailure(error: unknown): AnalysisJobError {
   if (
     error &&
     typeof error === "object" &&
@@ -287,18 +404,18 @@ export async function runAnalysisWorkerBatch(
       errorCode?: string;
     }> = [];
 
-    for (const job of reservedJobs) {
+    for (const [jobIndex, job] of reservedJobs.entries()) {
       let dispatchResult: AnalysisJobDispatchResult;
 
       try {
         dispatchResult = await dispatchAnalysisJob(job, handlers);
       } catch (error: unknown) {
         const failure = classifyAnalysisJobFailure(error);
-        const failedJob = await analysisJobsRepository.failReservedAnalysisJob(
-          context.supabaseClient,
+        const failedJobResult = await failReservedAnalysisJobSafely(
+          analysisJobsRepository,
+          context,
           {
-            jobId: job.id,
-            startedAt: job.startedAt ?? job.createdAt,
+            job,
             error: failure,
             retryable: failure.retryable,
           },
@@ -310,6 +427,33 @@ export async function runAnalysisWorkerBatch(
           error,
         );
 
+        if (!failedJobResult.success) {
+          jobs.push({
+            jobId: job.id,
+            type: job.type,
+            status: "lease_expired",
+            errorCode: failure.code,
+          });
+          failedCount += 1;
+
+          const releasedJobs = await releaseUndispatchedReservedJobs(
+            reservedJobs,
+            jobIndex + 1,
+            analysisJobsRepository,
+            context,
+          );
+
+          for (const releasedJob of releasedJobs) {
+            jobs.push(releasedJob);
+            if (releasedJob.status !== "pending") {
+              failedCount += 1;
+            }
+          }
+
+          break;
+        }
+
+        const failedJob = failedJobResult.job;
         if (!failedJob) {
           jobs.push({
             jobId: job.id,
@@ -381,16 +525,43 @@ export async function runAnalysisWorkerBatch(
             retryable: false,
           };
 
-          const failedJob = await analysisJobsRepository.failReservedAnalysisJob(
-            context.supabaseClient,
+          const failedJobResult = await failReservedAnalysisJobSafely(
+            analysisJobsRepository,
+            context,
             {
-              jobId: job.id,
-              startedAt: job.startedAt ?? job.createdAt,
+              job,
               error: finalizationFailure,
               retryable: false,
             },
           );
 
+          if (!failedJobResult.success) {
+            jobs.push({
+              jobId: job.id,
+              type: job.type,
+              status: "lease_expired",
+              errorCode: finalizationFailure.code,
+            });
+            failedCount += 1;
+
+            const releasedJobs = await releaseUndispatchedReservedJobs(
+              reservedJobs,
+              jobIndex + 1,
+              analysisJobsRepository,
+              context,
+            );
+
+            for (const releasedJob of releasedJobs) {
+              jobs.push(releasedJob);
+              if (releasedJob.status !== "pending") {
+                failedCount += 1;
+              }
+            }
+
+            break;
+          }
+
+          const failedJob = failedJobResult.job;
           if (!failedJob) {
             jobs.push({
               jobId: job.id,
@@ -414,16 +585,42 @@ export async function runAnalysisWorkerBatch(
         continue;
       }
 
-      const failedJob = await analysisJobsRepository.failReservedAnalysisJob(
-        context.supabaseClient,
+      const failedJobResult = await failReservedAnalysisJobSafely(
+        analysisJobsRepository,
+        context,
         {
-          jobId: job.id,
-          startedAt: job.startedAt ?? job.createdAt,
+          job,
           error: dispatchResult.failure,
           retryable: dispatchResult.failure.retryable,
         },
       );
 
+      if (!failedJobResult.success) {
+        jobs.push({
+          jobId: job.id,
+          type: job.type,
+          status: "lease_expired",
+          errorCode: dispatchResult.failure.code,
+        });
+        failedCount += 1;
+        const releasedJobs = await releaseUndispatchedReservedJobs(
+          reservedJobs,
+          jobIndex + 1,
+          analysisJobsRepository,
+          context,
+        );
+
+        for (const releasedJob of releasedJobs) {
+          jobs.push(releasedJob);
+          if (releasedJob.status !== "pending") {
+            failedCount += 1;
+          }
+        }
+
+        break;
+      }
+
+      const failedJob = failedJobResult.job;
       if (!failedJob) {
         jobs.push({
           jobId: job.id,

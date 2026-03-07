@@ -76,6 +76,14 @@ export interface AnalysisJobsRepository {
       retryable: boolean;
     },
   ) => Promise<AnalysisJob | null>;
+  releaseReservedAnalysisJob: (
+    supabaseClient: ServerSupabaseClient,
+    input: {
+      jobId: string;
+      startedAt: string;
+      error: AnalysisJobResultSummary;
+    },
+  ) => Promise<AnalysisJob | null>;
 }
 
 /**
@@ -250,6 +258,44 @@ export const analysisJobsRepository: AnalysisJobsRepository = {
       throw new RepositoryError(
         "ANALYSIS_JOB_FAIL_PARSE_FAILED",
         "실패 처리된 분석 잡 응답 파싱에 실패했습니다.",
+      );
+    }
+
+    return mapAnalysisJobRecord(parsed.data);
+  },
+
+  async releaseReservedAnalysisJob(supabaseClient, input) {
+    const { data, error } = await supabaseClient
+      .from("analysis_jobs")
+      .update({
+        status: "pending",
+        started_at: null,
+        finished_at: null,
+        error: input.error,
+      })
+      .eq("id", input.jobId)
+      .eq("status", "running")
+      .eq("started_at", input.startedAt)
+      .select(ANALYSIS_JOB_SELECT_COLUMNS)
+      .maybeSingle();
+
+    if (error) {
+      throw createAnalysisJobsRepositoryError(
+        "ANALYSIS_JOB_RELEASE_FAILED",
+        "예약된 분석 잡을 다시 대기 상태로 되돌리지 못했습니다.",
+        error,
+      );
+    }
+
+    if (!data) {
+      return null;
+    }
+
+    const parsed = analysisJobRecordSchema.safeParse(data);
+    if (!parsed.success) {
+      throw new RepositoryError(
+        "ANALYSIS_JOB_RELEASE_PARSE_FAILED",
+        "재대기 처리된 분석 잡 응답 파싱에 실패했습니다.",
       );
     }
 

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { RepositoryError } from "@/core/db/repository-error";
 import {
+  classifyAnalysisJobFailure,
   enqueueAnalysisJobForUser,
   getAnalysisJobForUser,
   runAnalysisWorkerBatch,
@@ -44,6 +45,7 @@ describe("analysis job service", () => {
     reserveAnalysisJobs: vi.fn(),
     completeReservedAnalysisJob: vi.fn(),
     failReservedAnalysisJob: vi.fn(),
+    releaseReservedAnalysisJob: vi.fn(),
   };
 
   beforeEach(() => {
@@ -346,5 +348,95 @@ describe("analysis job service", () => {
         ],
       },
     });
+  });
+
+  it("treats OPENAI_API_ERROR_408 failures as retryable transient errors", () => {
+    expect(
+      classifyAnalysisJobFailure(
+        new Error("OPENAI_API_ERROR_408: OpenAI embedding request timed out"),
+      ),
+    ).toEqual({
+      code: "OPENAI_API_ERROR_408",
+      message: "OPENAI_API_ERROR_408: OpenAI embedding request timed out",
+      category: "transient",
+      retryable: true,
+    });
+  });
+
+  it("halts new dispatches and requeues untouched jobs when fail transition logging throws", async () => {
+    const secondJob = {
+      ...baseJob,
+      id: "01972b2b-2f21-4e82-82fe-9c0d25901b8e",
+      createdAt: "2026-03-07T00:00:02.000Z",
+      startedAt: "2026-03-07T00:00:03.000Z",
+    };
+
+    vi.mocked(analysisJobsRepository.reserveAnalysisJobs).mockResolvedValue([
+      baseJob,
+      secondJob,
+    ]);
+    vi.mocked(
+      analysisJobsRepository.failReservedAnalysisJob,
+    ).mockRejectedValueOnce(new Error("db unavailable"));
+    vi.mocked(
+      analysisJobsRepository.releaseReservedAnalysisJob,
+    ).mockResolvedValueOnce({
+        ...secondJob,
+        status: "pending",
+        retryCount: 0,
+        startedAt: null,
+        error: {
+          code: "ANALYSIS_JOB_BATCH_ABORTED",
+          message: "다른 작업 상태 전환 저장에 실패해 이번 배치를 중단했습니다.",
+          category: "transient",
+          retryable: true,
+        },
+      });
+    const dispatchAnalysisJob = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("OPENAI_TIMEOUT"))
+      .mockResolvedValueOnce({
+        success: true,
+        completion: {
+          resultSummary: { suggestions: 1 },
+        },
+      });
+
+    const result = await runAnalysisWorkerBatch(
+      { batchSize: 2 },
+      {
+        supabaseClient: {} as never,
+        analysisJobsRepository,
+        dispatchAnalysisJob,
+      },
+    );
+
+    expect(result).toEqual({
+      success: true,
+      data: {
+        reservedCount: 2,
+        completedCount: 0,
+        failedCount: 1,
+        retriedCount: 0,
+        jobs: [
+          {
+            jobId: baseJob.id,
+            type: baseJob.type,
+            status: "lease_expired",
+            errorCode: "OPENAI_TIMEOUT",
+          },
+          {
+            jobId: secondJob.id,
+            type: secondJob.type,
+            status: "pending",
+            errorCode: "ANALYSIS_JOB_BATCH_ABORTED",
+          },
+        ],
+      },
+    });
+    expect(dispatchAnalysisJob).toHaveBeenCalledTimes(1);
+    expect(
+      analysisJobsRepository.completeReservedAnalysisJob,
+    ).not.toHaveBeenCalled();
   });
 });
